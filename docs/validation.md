@@ -1,6 +1,9 @@
 # Проверки
 
-Повторно выполнены в локальной тестовой среде: исходники T1 firmware и monitor совпали с историческими SHA-256; Git blob hashes совпали при импорте. C++11 host simulation с путями репозитория — PASS; Python parser/logger — 2 теста PASS. Это тесты точного импортированного firmware/monitor с Arduino заглушками, не AVR и не железо. EasyEDA JSON прочитан, 103 shape, netlist перенесён; не ERC и не проверка редактором. Интеграционные тесты скриптов и CI добавляются отдельно; результат фиксировать только после фактического выполнения.
+Повторно выполнены в локальной тестовой среде: исходники T1 firmware и monitor совпали с историческими SHA-256; Git blob hashes совпали при импорте. C++11 host simulation с путями репозитория — PASS; Python parser/logger — 2 теста PASS. Это тесты точного импортированного firmware/monitor с Arduino заглушками, не AVR и не железо. EasyEDA JSON прочитан, 103 shape, netlist перенесён; не ERC и не проверка редактором. 
+## CI
+
+[Успешный запуск 46865932222](https://github.com/naked-singularity/charge-05/actions/runs/46865932222), commit 3f60e8036edbfc4692b9149924f2f74a200ab600. C++ simulation, 2 теста monitor и 6 tests/scripts (калибровка, JSON/netlist, профиль, синтаксис, имитация SSH/SCP и ошибки) — PASS. AVR: Atmel AVR 5.3.0, ATmega328P 8 MHz; Flash 9182/30720 B (29.9%), статическая RAM 298/2048 B (14.6%, не измерение стека). SVG восстановлен с оригинальным SHA-256 `17ccc7d64c38d4391a6f638fba3fbc0dbce2b9578079713e38bdc7c531c565d7`. Это не проверка EasyEDA/ERC и не аппаратные испытания.
 
 ## До физических операций (P0)
 

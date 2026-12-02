@@ -18,3 +18,12 @@ jobs:
       - run: python -m pip install platformio
       - run: make test
       - run: make build
+      - run: python -m pip install -r hardware/schematic/requirements.txt
+      - run: make schematic-png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Charge-05-Rev1-schematic
+          path: |
+            hardware/schematic/Charge-05_Rev1.svg
+            build/Charge-05_Rev1.png
+          if-no-files-found: error

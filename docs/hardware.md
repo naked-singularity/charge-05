@@ -1,6 +1,6 @@
 # Аппаратная часть Rev.1 (реконструкция as-built)
 
-[EasyEDA Standard](../hardware/schematic/Charge-05_Rev1_EasyEDA.json), [netlist](../hardware/netlist.txt). Схема модульная, расположение блоков приблизительно соответствует плате, это не карта пайки. Импорт EasyEDA/ERC не проверен. Оригинальные SVG/PNG пока не импортированы.
+[EasyEDA Standard](../hardware/schematic/Charge-05_Rev1_EasyEDA.json), [SVG](../hardware/schematic/Charge-05_Rev1.svg), [netlist](../hardware/netlist.txt). Схема модульная, расположение блоков приблизительно соответствует плате, это не карта пайки. Импорт EasyEDA/ERC не проверен. SVG совпадает с оригиналом по SHA-256. PNG экспортируется из SVG (make schematic-png); побайтное совпадение с историческим PNG не подтверждено.
 
 - VIN+ общий PSU/BAT, питание 7805 и делителя напряжения. PSU− — GND логики, BAT− связан с ним только через ACS712. Не шунтировать датчик внешней землёй.
 - 7805 OUT → VCC ACS712, X9C, RAW Pro Mini. VCC Pro Mini отдельно не показан. Пользователь сообщал о 3.3 V логике; физическое измерение не приложено.

@@ -9,7 +9,7 @@
 - [Архитектура](docs/architecture.md) · [Аппаратная часть](docs/hardware.md) · [Калибровка](docs/calibration.md)
 - [Прошивка](docs/firmware.md) · [GPIO UART](docs/flashing.md) · [Телеметрия](docs/telemetry.md)
 - [Проверки](docs/validation.md) · [Принятые решения](docs/decisions/README.md)
-- [EasyEDA Standard](hardware/schematic/Charge-05_Rev1_EasyEDA.json) · [Netlist](hardware/netlist.txt) · [BOM](hardware/BOM.md)
+- [EasyEDA Standard](hardware/schematic/Charge-05_Rev1_EasyEDA.json) · [Изображение SVG](hardware/schematic/Charge-05_Rev1.svg) · [Netlist](hardware/netlist.txt) · [BOM](hardware/BOM.md)
 - [Исторические handoff](docs/history/README.md) — не текущие инструкции.
 
 ## Разработка
@@ -20,6 +20,8 @@
 make test
 make build
 ```
+
+Для растрового экспорта схемы: `python3 -m pip install -r hardware/schematic/requirements.txt`, затем `make schematic-png`. PNG также публикуется как артефакт CI.
 
 Orange Pi One собирает телеметрию T1 и прошивает готовый HEX через GPIO UART3 с PA6/C945. Установка и эксплуатация — в docs/flashing.md. USB не штатный интерфейс.
 

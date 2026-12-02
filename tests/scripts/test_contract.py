@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import unittest
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -35,6 +36,8 @@ class ContractTest(unittest.TestCase):
         doc = json.loads((ROOT / 'hardware/schematic/Charge-05_Rev1_EasyEDA.json').read_text())
         self.assertEqual(str(doc['head']['docType']), '1')
         self.assertTrue(doc['shape'])
+        svg = ET.parse(ROOT / 'hardware/schematic/Charge-05_Rev1.svg').getroot()
+        self.assertTrue(svg.tag.endswith('svg'))
         net = (ROOT / 'hardware/netlist.txt').read_text()
         self.assertIn('BAT-:', net)
         self.assertIn('GND:', net)

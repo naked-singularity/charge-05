@@ -42,3 +42,64 @@ class ScriptTest(unittest.TestCase):
             result = subprocess.run(['bash', str(ROOT / 'scripts/remote.sh'), 'backup', str(path)], env=dict(os.environ, CHARGE_HOST='glia'))
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(path.read_text(), 'existing')
+
+    def test_probe_restores_logger_on_failure_and_refuses_busy_uart(self):
+        """Isolated fake systemctl/avrdude/fuser, with real flock."""
+        import fcntl
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            lock = p / 'locks'
+            lock.mkdir()
+            for name in ('operation.lock', 'uart.lock'):
+                (lock / name).touch()
+            config = p / 'conf.sh'
+            config.write_text('export CHARGE_PORT=/dev/null CHARGE_GPIOCHIP=/dev/zero\n')
+            fake = p / 'bin'
+            fake.mkdir()
+            commands = {
+                'systemctl': '''#!/bin/sh
+printf 'systemctl %s\\n' "$*" >> "$TRACE"
+case "$*" in
+  *"ActiveState"*) echo "${MOCK_STATE:-active}";;
+  *"LoadState"*) echo loaded;;
+  is-active*) exit 1;;
+  start*) flock -n "$UART_LOCK" true;;
+esac
+''',
+                'avrdude': '#!/bin/sh\nexit 99\n',
+                'runuser': '#!/bin/sh\nexit 99\n',
+                'fuser': '#!/bin/sh\nexit "${MOCK_FUSER:-1}"\n',
+                'charge05-avrdude': '#!/bin/sh\nprintf "flash %s\\n" "$*" >> "$TRACE"\nexit "${MOCK_FLASH_RC:-0}"\n',
+            }
+            for name, body in commands.items():
+                (fake / name).write_text(body)
+                (fake / name).chmod(0o755)
+            source = (ROOT / 'scripts/opi/charge05-uart').read_text()
+            source = source.replace('[[ $EUID == 0 ]]', 'true', 1)
+            source = source.replace('/etc/charge05/charge05.conf.sh', str(config))
+            source = source.replace('/run/lock/charge05/', str(lock) + '/')
+            source = source.replace('/usr/local/bin/charge05-avrdude', str(fake / 'charge05-avrdude'))
+            script = p / 'coordinator'
+            script.write_text(source)
+            for label, code, overrides, expect_flash, expect_restore in (
+                ('success', 0, {}, True, True),
+                ('flash-error', 9, {'MOCK_FLASH_RC': '9'}, True, True),
+                ('port-busy', 1, {'MOCK_FUSER': '0'}, False, True),
+                ('inactive', 0, {'MOCK_STATE': 'inactive'}, True, False),
+            ):
+                trace = p / label
+                env = dict(os.environ, PATH=f'{fake}:{os.environ["PATH"]}',
+                           TRACE=str(trace), UART_LOCK=str(lock/'uart.lock'), SUDO_USER='operator', **overrides)
+                proc = subprocess.run(['bash', str(script), 'probe'], env=env)
+                self.assertEqual(proc.returncode, code, label)
+                log = trace.read_text()
+                self.assertEqual('flash -v -n' in log, expect_flash, label)
+                self.assertEqual('systemctl start charge05-monitor@operator.service' in log, expect_restore, label)
+            trace = p / 'operation-busy'
+            with (lock/'operation.lock').open('r+') as held:
+                fcntl.flock(held.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                env = dict(os.environ, PATH=f'{fake}:{os.environ["PATH"]}', TRACE=str(trace),
+                           UART_LOCK=str(lock/'uart.lock'), SUDO_USER='operator')
+                proc = subprocess.run(['bash', str(script), 'probe'], env=env)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertFalse(trace.exists(), 'must not stop service or reset with operation lock held')

@@ -19,3 +19,8 @@ backup:
 	bash scripts/remote.sh backup "$(BACKUP)"
 monitor:
 	bash scripts/remote.sh monitor
+
+.PHONY: schematic-png
+schematic-png:
+	mkdir -p build
+	$(PYTHON) -m cairosvg hardware/schematic/Charge-05_Rev1.svg -s 2 -o build/Charge-05_Rev1.png

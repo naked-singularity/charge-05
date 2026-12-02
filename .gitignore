@@ -8,3 +8,5 @@ charge05-data/
 *.log
 samples-*.csv
 events-*.jsonl
+
+build/
