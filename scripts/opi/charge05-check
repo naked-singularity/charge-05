@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -u
+source /etc/charge05/charge05.conf.sh
+rc=0
+for cmd in avrdude gpiodetect gpioinfo picocom flock fuser python3; do command -v "$cmd" >/dev/null || { echo "Missing: $cmd" >&2; rc=1; }; done
+for device in "$CHARGE_PORT" "$CHARGE_GPIOCHIP"; do [[ -c $device ]] || { echo "Not a character device: $device" >&2; rc=1; }; done
+[[ -r $CHARGE_PORT && -w $CHARGE_PORT ]] || { echo 'Current user lacks UART access' >&2; rc=1; }
+python3 -c 'import gpiod, serial' || rc=1
+for f in /usr/local/bin/charge05-avrdude /usr/local/bin/charge05-uart /run/lock/charge05/uart.lock /run/lock/charge05/operation.lock; do [[ -e $f ]] || { echo "Missing: $f" >&2; rc=1; }; done
+printf 'UART=%s GPIO=%s offset=%s boot=%s monitor=%s\n' "$CHARGE_PORT" "$CHARGE_GPIOCHIP" "$CHARGE_RESET_LINE" "$CHARGE_BOOT_BAUD" "$CHARGE_MONITOR_BAUD"
+port=${CHARGE_PORT##*/}
+if systemctl is-active --quiet "serial-getty@$port.service" || systemctl is-active --quiet "getty@$port.service" || grep -Eq "(^| )console=$port(,| |$)" /proc/cmdline; then echo 'UART is used as console/getty' >&2; rc=1; fi
+echo 'Non-destructive software check only; no reset or GPIO request.'
+exit "$rc"

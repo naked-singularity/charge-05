@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Explicit bootloader operations. Serialize flash jobs and arbitrate UART access.
+set -euo pipefail
+umask 077
+[[ $EUID == 0 ]] || { echo 'Run via sudo as the designated monitor user.' >&2; exit 2; }
+user=${SUDO_USER:-}
+[[ $user =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ && $user != root ]] || { echo 'Non-root SUDO_USER required.' >&2; exit 2; }
+source /etc/charge05/charge05.conf.sh
+unit="charge05-monitor@$user.service"
+case ${1:-} in
+  probe) [[ $# == 1 ]] || exit 2; args=(-v -n);;
+  write|backup)
+    [[ $# == 2 && $2 == /tmp/charge05.*/?*.hex && -f $2 && ! -L $2 ]] || { echo 'Expected regular HEX in private staging.' >&2; exit 2; }
+    dir=$(dirname -- "$2")
+    [[ $(dirname -- "$dir") == /tmp && ! -L $dir && $(stat -c '%U:%a' -- "$dir") == "$user:700" && $(stat -c '%U:%h' -- "$2") == "$user:1" ]] || { echo 'Invalid staging ownership/mode.' >&2; exit 2; }
+    ;;
+  *) echo 'Usage: charge05-uart probe | write HEX | backup HEX' >&2; exit 2;;
+esac
+for cmd in avrdude flock fuser systemctl runuser; do command -v "$cmd" >/dev/null || { echo "Missing: $cmd" >&2; exit 1; }; done
+[[ -c $CHARGE_PORT && -c $CHARGE_GPIOCHIP ]] || { echo 'UART or GPIO chip missing.' >&2; exit 1; }
+rootdir=$(mktemp -d /tmp/charge05-root.XXXXXXXX)
+resume=0
+cleanup() {
+  local rc=$?
+  trap - EXIT
+  if [[ -v uartfd ]]; then flock -u "$uartfd" || true; fi
+  if (( resume )); then systemctl start "$unit" || { echo "Failed to restore $unit" >&2; (( rc != 0 )) || rc=1; }; fi
+  rm -rf -- "$rootdir"
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+case $1 in
+  write) runuser -u "$user" -- cat -- "$2" > "$rootdir/firmware.hex"; args=(-U "flash:w:$rootdir/firmware.hex:i");;
+  backup) args=(-U "flash:r:$rootdir/backup.hex:i");;
+esac
+exec {opfd}<>/run/lock/charge05/operation.lock
+flock -n "$opfd" || { echo 'Another UART operation in progress.' >&2; exit 1; }
+state=$(systemctl show -p ActiveState --value "$unit" 2>/dev/null || true)
+case $state in active|activating|reloading) resume=1;; esac
+if [[ $(systemctl show -p LoadState --value "$unit" 2>/dev/null || true) == loaded ]]; then systemctl stop "$unit"; fi
+exec {uartfd}<>/run/lock/charge05/uart.lock
+flock -n "$uartfd" || { echo 'UART locked by another logger/manual monitor.' >&2; exit 1; }
+port=${CHARGE_PORT##*/}
+if systemctl is-active --quiet "serial-getty@$port.service" || systemctl is-active --quiet "getty@$port.service" || grep -Eq "(^| )console=$port(,| |$)" /proc/cmdline; then
+    echo 'UART used as console/getty; abort before reset.' >&2; exit 1
+fi
+if fuser "$CHARGE_PORT" >/dev/null 2>&1; then echo 'UART open by another process; abort before reset.' >&2; exit 1; fi
+/usr/local/bin/charge05-avrdude "${args[@]}"
+if [[ $1 == backup ]]; then
+    [[ -s $rootdir/backup.hex ]]
+    runuser -u "$user" -- tee "$2" < "$rootdir/backup.hex" >/dev/null
+fi

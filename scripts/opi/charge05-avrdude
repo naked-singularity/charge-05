@@ -1,0 +1,68 @@
+#!/usr/bin/python3
+import os
+import sys
+import time
+import gpiod
+
+CHIP = os.environ.get("CHARGE_GPIOCHIP", "/dev/gpiochip0")
+RESET = int(os.environ.get("CHARGE_RESET_LINE", "6"))  # PA6
+PORT = os.environ.get("CHARGE_PORT", "/dev/ttyS3")
+BAUD = os.environ.get("CHARGE_BOOT_BAUD", "57600")
+
+# PA6 -> C945 -> RESET Arduino Pro Mini
+# HIGH = удерживать RESET, LOW = отпустить RESET
+
+def pulse_reset():
+    if hasattr(gpiod, "request_lines"):
+        # libgpiod 2.x
+        from gpiod.line import Direction, Value
+        with gpiod.request_lines(
+            CHIP,
+            consumer="charge05-reset",
+            config={
+                RESET: gpiod.LineSettings(
+                    direction=Direction.OUTPUT,
+                    output_value=Value.ACTIVE
+                )
+            }
+        ) as request:
+            time.sleep(0.05)
+            request.set_value(RESET, Value.INACTIVE)
+            time.sleep(0.05)
+    else:
+        # libgpiod 1.x
+        chip = gpiod.Chip(CHIP)
+        line = chip.get_line(RESET)
+        line.request(
+            consumer="charge05-reset",
+            type=gpiod.LINE_REQ_DIR_OUT,
+            default_vals=[1]
+        )
+        time.sleep(0.05)
+        line.set_value(0)
+        time.sleep(0.05)
+        line.release()
+        chip.close()
+
+
+def main():
+    extended = os.environ.get("CHARGE_AVRDUDE_EXTENDED", "")
+    if extended not in ("", "noautoreset"):
+        raise SystemExit("Unsupported extended option")
+    if RESET < 0 or not BAUD.isdecimal() or int(BAUD) <= 0:
+        raise SystemExit("Invalid RESET offset or bootloader baud")
+    pulse_reset()
+    os.execvp("avrdude", [
+        "avrdude",
+        "-p", "m328p",
+        "-c", "arduino",
+        "-P", PORT,
+        "-b", BAUD,
+        "-D",
+        *(["-x", extended] if extended else []),
+        *sys.argv[1:]
+    ])
+
+
+if __name__ == "__main__":
+    main()
