@@ -17,4 +17,8 @@
 
 ### CI 46866514590
 
-[Успешный запуск](https://github.com/naked-singularity/charge-05/actions/runs/46866514590), commit `2a16f19`: C++ simulation и 9 Python tests (включая освобождение UART и восстановление logger при ошибке с fake systemctl/avrdude и реальным flock), AVR build — Flash 9182 B, RAM 298 B, SVG→PNG и [артефакт](https://github.com/naked-singularity/charge-05/actions/runs/46866514590/artifacts/15597060697). Новые тесты HEX/PTY ожидают отдельного CI. PTY не эквивалентен физическому UART3.
+[Успешный запуск](https://github.com/naked-singularity/charge-05/actions/runs/46866514590), commit `2a16f19`: C++ simulation и 9 Python tests (включая освобождение UART и восстановление logger при ошибке с fake systemctl/avrdude и реальным flock), AVR build — Flash 9182 B, RAM 298 B, SVG→PNG и [артефакт](https://github.com/naked-singularity/charge-05/actions/runs/46866514590/artifacts/15597060697). PTY не эквивалентен физическому UART3.
+
+### CI 46872711571
+
+[Успешный запуск](https://github.com/naked-singularity/charge-05/actions/runs/46872711571), commit `8cc83c5`: C++ simulation, 3 теста monitor, 9 тестов scripts/contract; AVR build (9182 B Flash, 298 B RAM), PNG export — PASS. Новый тест Linux PTY запускает реальный monitor.py с pyserial, проверяет фрагментацию, silence/resume, отбрасывание суффикса длинной строки, пропуск seq, знак и завершение SIGTERM. HEX-тесты проверяют структуру и отсутствие SSH при невалидном входе. Системные команды flash координации остаются имитированными. Реальный UART/bootloader/плата не проверялись. MCU-код не изменён (blob 90eb3bf7969e671d3317adfdfedb323ed5df04a6).
