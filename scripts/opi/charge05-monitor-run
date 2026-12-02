@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+source /etc/charge05/charge05.conf.sh
+args=()
+if [[ -n $CHARGE_SIGN ]]; then args+=(--charge-sign "$CHARGE_SIGN"); fi
+exec flock -n /run/lock/charge05/uart.lock /usr/bin/python3 /opt/charge05/monitor.py --port "$CHARGE_PORT" --baud "$CHARGE_MONITOR_BAUD" "${args[@]}" "$@"

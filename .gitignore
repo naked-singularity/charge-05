@@ -1,3 +1,12 @@
 .pio
 .vscode
+__pycache__/
+*.pyc
+.venv/
+backups/
+charge05-data/
+*.log
+samples-*.csv
+events-*.jsonl
+
 build/

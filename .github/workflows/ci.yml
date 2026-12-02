@@ -1,9 +1,9 @@
-name: Rev.1 baseline validation
+name: Rev.1.1 validation
 on:
   push:
-    branches: [main, rev-1]
+    branches: [main, rev-1.1, 'feature/**']
   pull_request:
-    branches: [main, rev-1]
+    branches: [main, rev-1.1]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,15 +12,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify original firmware and PlatformIO inputs
-        run: git diff --exit-code a62b067704e9a4d862cabfaaa14f388d5c331b47 HEAD -- src lib platformio.ini
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install platformio -r hardware/schematic/requirements.txt
+      - run: python -m pip install platformio -r monitor/requirements.txt
+      - run: make test
       - run: make build
+      - run: python -m pip install -r hardware/schematic/requirements.txt
       - run: make schematic-png
       - uses: actions/upload-artifact@v4
         with:
