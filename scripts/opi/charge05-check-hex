@@ -1,0 +1,65 @@
+#!/usr/bin/python3
+"""Verify the Intel HEX container before resetting an ATmega328P.
+
+This is not a firmware signature, fuse check or compatibility guarantee.
+Full flash dumps (including a bootloader region) are allowed as backups.
+"""
+import argparse
+import re
+from pathlib import Path
+
+FLASH_BYTES = 32768
+
+def validate(path):
+    base = 0
+    eof = False
+    addresses = set()
+    with Path(path).open(encoding='ascii') as stream:
+        for index, line in enumerate(stream, 1):
+            line = line.rstrip('\r\n')
+            if not line:
+                continue
+            if eof:
+                raise ValueError(f'line {index}: record after EOF')
+            if len(line) < 11 or len(line) > 521 or not re.fullmatch(r':[0-9a-fA-F]+', line):
+                raise ValueError(f'line {index}: invalid record')
+            raw = bytes.fromhex(line[1:])
+            count, address, kind = raw[0], int.from_bytes(raw[1:3], 'big'), raw[3]
+            data = raw[4:-1]
+            if len(raw) != count + 5 or sum(raw) & 255:
+                raise ValueError(f'line {index}: length/checksum mismatch')
+            if kind == 0:
+                start = base + address
+                end = start + count
+                if address + count > 0x10000 or end > FLASH_BYTES:
+                    raise ValueError(f'line {index}: address outside ATmega328P flash')
+                region = set(range(start, end))
+                if addresses & region:
+                    raise ValueError(f'line {index}: overlapping data')
+                addresses.update(region)
+            elif kind == 1 and address == 0 and count == 0:
+                eof = True
+            elif kind in (2, 4) and address == 0 and count == 2:
+                base = int.from_bytes(data, 'big') << (4 if kind == 2 else 16)
+            elif kind in (3, 5) and address == 0 and count == 4:
+                # Optional execution start metadata, not flash content.
+                pass
+            else:
+                raise ValueError(f'line {index}: invalid/unsupported record type {kind}')
+    if not eof or not addresses:
+        raise ValueError('missing EOF or flash data')
+    return len(addresses)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('hexfile')
+    args = parser.parse_args()
+    try:
+        size = validate(args.hexfile)
+    except (OSError, ValueError) as exc:
+        parser.exit(2, f'Invalid HEX: {exc}\n')
+    print(f'HEX OK: {size} flash bytes')
+    return 0
+
+if __name__ == '__main__':
+    raise SystemExit(main())

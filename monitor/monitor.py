@@ -161,6 +161,7 @@ def main():
         while not stop:
             device = None
             pending = bytearray()
+            discarding = False
             try:
                 device = serial.Serial(port=None, baudrate=args.baud, timeout=0.5,
                                        exclusive=True, rtscts=False, dsrdtr=False)
@@ -181,6 +182,9 @@ def main():
                         while b'\n' in pending:
                             line, _, rest = pending.partition(b'\n')
                             pending = bytearray(rest)
+                            if discarding:
+                                discarding = False
+                                continue
                             if len(line) > 512:
                                 log.event('oversize_line', len(line))
                             else:
@@ -194,8 +198,10 @@ def main():
                                         silent = False
                                         retry = 2
                         if len(pending) > 512:
-                            log.event('oversize_fragment', len(pending))
+                            if not discarding:
+                                log.event('oversize_fragment', len(pending))
                             pending.clear()
+                            discarding = True
                     if args.idle_seconds and not silent and time.monotonic() - last_sample >= args.idle_seconds:
                         silent = True
                         log.event('telemetry_silent', round(time.monotonic() - last_sample, 3))

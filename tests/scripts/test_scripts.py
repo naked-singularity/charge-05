@@ -15,6 +15,7 @@ class ScriptTest(unittest.TestCase):
                 'charge05-uart', 'charge05-monitor-run', 'charge05-manual-monitor', 'charge05-check')):
                 subprocess.run(['bash', '-n', str(path)], check=True)
         ast.parse((ROOT / 'scripts/opi/charge05-avrdude').read_text())
+        ast.parse((ROOT / 'scripts/opi/charge05-check-hex').read_text())
 
     def test_upload_and_failure_cleanup(self):
         with tempfile.TemporaryDirectory() as d:
@@ -24,7 +25,7 @@ class ScriptTest(unittest.TestCase):
             for name in ('ssh', 'scp'):
                 (p / name).chmod(0o755)
             fw = p / 'test image.hex'
-            fw.write_text(':00000001FF\n')
+            fw.write_text(':0100000000FF\n:00000001FF\n')
             for code in (0, 7):
                 trace = p / f'trace-{code}'
                 env = dict(os.environ, PATH=f'{p}:{os.environ["PATH"]}', TRACE=str(trace), MOCK_RC=str(code), CHARGE_HOST='glia')
@@ -103,3 +104,35 @@ esac
                 proc = subprocess.run(['bash', str(script), 'probe'], env=env)
                 self.assertNotEqual(proc.returncode, 0)
                 self.assertFalse(trace.exists(), 'must not stop service or reset with operation lock held')
+
+    def test_hex_validation(self):
+        import runpy
+        validate = runpy.run_path(str(ROOT / 'scripts/opi/charge05-check-hex'))['validate']
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'sample.hex'
+            for sample, good in (
+                (':0100000000FF\n:00000001FF\n', True),
+                (':0100000000FE\n:00000001FF\n', False),
+                (':00000001FF\n', False),
+                (':0100000000FF\n', False),
+                (':01800000007F\n:00000001FF\n', False),
+                (':0100000000FF\n:0100000000FF\n:00000001FF\n', False),
+                (':0100000000FF\n:00000001FF\n:0100010000FE\n', False),
+            ):
+                path.write_text(sample)
+                if good:
+                    self.assertEqual(validate(path), 1)
+                else:
+                    with self.assertRaises(ValueError):
+                        validate(path)
+
+    def test_invalid_hex_never_calls_ssh(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d)
+            (p/'ssh').write_text('#!/bin/sh\nexit 99\n')
+            (p/'ssh').chmod(0o755)
+            path = p/'bad.hex'
+            path.write_text('not an Intel HEX\n')
+            env = dict(os.environ, PATH=f'{p}:{os.environ["PATH"]}', CHARGE_HOST='glia')
+            result = subprocess.run(['bash', str(ROOT/'scripts/remote.sh'), 'write', str(path)], env=env)
+            self.assertEqual(result.returncode, 2)

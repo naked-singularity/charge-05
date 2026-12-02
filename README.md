@@ -17,6 +17,7 @@
 На рабочей станции: PlatformIO, GNU Make, g++, Python 3.
 
 ```sh
+python3 -m pip install -r monitor/requirements.txt
 make test
 make build
 ```

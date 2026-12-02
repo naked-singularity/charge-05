@@ -5,6 +5,7 @@
 - T1 и read-only GPIO UART3 logger, systemd.
 - GPIO UART flash/backup через SSH, PA6/C945, блокировки и восстановление monitor.
 - EasyEDA JSON/netlist, тесты, правила агентов, ADR, исходные handoff.
+- Проверка HEX до RESET и при бэкапе, настройка знака ACS712 в systemd, отбрасывание повреждённых длинных строк T1 и PTY-тест.
 - Не проверены аппаратная установка, импорт EasyEDA и фактическая стабильность.
 
 ## Legacy

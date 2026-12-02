@@ -32,7 +32,9 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 case $1 in
-  write) runuser -u "$user" -- cat -- "$2" > "$rootdir/firmware.hex"; args=(-U "flash:w:$rootdir/firmware.hex:i");;
+  write) runuser -u "$user" -- cat -- "$2" > "$rootdir/firmware.hex"
+    /usr/local/bin/charge05-check-hex "$rootdir/firmware.hex"
+    args=(-U "flash:w:$rootdir/firmware.hex:i");;
   backup) args=(-U "flash:r:$rootdir/backup.hex:i");;
 esac
 exec {opfd}<>/run/lock/charge05/operation.lock
@@ -49,6 +51,6 @@ fi
 if fuser "$CHARGE_PORT" >/dev/null 2>&1; then echo 'UART open by another process; abort before reset.' >&2; exit 1; fi
 /usr/local/bin/charge05-avrdude "${args[@]}"
 if [[ $1 == backup ]]; then
-    [[ -s $rootdir/backup.hex ]]
+    /usr/local/bin/charge05-check-hex "$rootdir/backup.hex"
     runuser -u "$user" -- tee "$2" < "$rootdir/backup.hex" >/dev/null
 fi

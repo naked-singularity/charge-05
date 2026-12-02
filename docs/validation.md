@@ -1,6 +1,6 @@
 # Проверки
 
-Повторно выполнены в локальной тестовой среде: исходники T1 firmware и monitor совпали с историческими SHA-256; Git blob hashes совпали при импорте. C++11 host simulation с путями репозитория — PASS; Python parser/logger — 2 теста PASS. Это тесты точного импортированного firmware/monitor с Arduino заглушками, не AVR и не железо. EasyEDA JSON прочитан, 103 shape, netlist перенесён; не ERC и не проверка редактором. 
+При импорте исходники T1 firmware и monitor сверены с историческими SHA-256/Git blob hashes. C++11 host simulation и Python parser/logger проверены в GitHub Actions (см. ниже). Это тесты точного импортированного firmware/monitor с Arduino заглушками, не AVR и не железо. EasyEDA JSON прочитан, 103 shape, netlist перенесён; не ERC и не проверка редактором. 
 ## CI
 
 [Успешный запуск 46865932222](https://github.com/naked-singularity/charge-05/actions/runs/46865932222), commit 3f60e8036edbfc4692b9149924f2f74a200ab600. C++ simulation, 2 теста monitor и 6 tests/scripts (калибровка, JSON/netlist, профиль, синтаксис, имитация SSH/SCP и ошибки) — PASS. AVR: Atmel AVR 5.3.0, ATmega328P 8 MHz; Flash 9182/30720 B (29.9%), статическая RAM 298/2048 B (14.6%, не измерение стека). SVG восстановлен с оригинальным SHA-256 `17ccc7d64c38d4391a6f638fba3fbc0dbce2b9578079713e38bdc7c531c565d7`. Это не проверка EasyEDA/ERC и не аппаратные испытания.
@@ -14,3 +14,7 @@
 5. Сверить V/I мультиметром, знак ACS712, tap, режимы, LED, T1; проверить восстановление logger после успеха/ошибки. Не подключать батарею до удовлетворительной проверки. 8 A и ADC_RAIL/limited не являются независимым аппаратным отключением.
 
 В docs/measurements фиксировать дату, оборудование, условия, точки, результаты и фотографии. Отдельно software-tested и hardware-verified.
+
+### CI 46866514590
+
+[Успешный запуск](https://github.com/naked-singularity/charge-05/actions/runs/46866514590), commit `2a16f19`: C++ simulation и 9 Python tests (включая освобождение UART и восстановление logger при ошибке с fake systemctl/avrdude и реальным flock), AVR build — Flash 9182 B, RAM 298 B, SVG→PNG и [артефакт](https://github.com/naked-singularity/charge-05/actions/runs/46866514590/artifacts/15597060697). Новые тесты HEX/PTY ожидают отдельного CI. PTY не эквивалентен физическому UART3.
