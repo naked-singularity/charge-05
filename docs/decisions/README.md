@@ -24,4 +24,6 @@
 
 | ADR-0014 | [Rev.2: high-side ACS712](0014-rev2-high-side-current-sensor.md) | accepted 2026-12-04; только для Rev.2, аппаратно не реализовано |
 
+| ADR-0015 | [Rev.2: раздельное измерение V_PSU и V_BAT](0015-rev2-dual-voltage-sense.md) | accepted 2026-12-04; обязательно для Rev.2, аппаратно не реализовано |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
