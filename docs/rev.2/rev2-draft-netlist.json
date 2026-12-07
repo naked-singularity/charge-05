@@ -1,0 +1,1083 @@
+{
+  "revision": "Rev.2 design draft",
+  "status": "NOT FOR ASSEMBLY WITH BATTERY; FB proposed; physical pinout and safe startup open",
+  "basis": "6d5992ec1a9b64f92b51ec6d7ea6bb8fc3837f74",
+  "notes": [
+    "Logical nets include external wiring and contact pads, not only the perfboard. Reference designators are draft, not final physical layout.",
+    "Two-contact J_FB retained; R0 at PSU, Rlim at PSU-adjacent FB zone. If long ADJ wire, separately agree local Rlim wiring before assembly.",
+    "J_ACS is logical pad grouping only; connector order/mechanics provisional.",
+    "No INV branch drawn: connects separately across BAT_POS/GND, not through ACS. No mains wiring shown."
+  ],
+  "components": [
+    {
+      "ref": "PSU1",
+      "value": "LRS-100-12",
+      "block": "power",
+      "placement": "external",
+      "pins": [
+        {
+          "pin": "+",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "-",
+          "net": "GND"
+        },
+        {
+          "pin": "ADJ",
+          "net": "ADJ"
+        },
+        {
+          "pin": "RET",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "External low-voltage terminals only; ADJ connection per measurements."
+    },
+    {
+      "ref": "BAT1",
+      "value": "12V battery bank",
+      "block": "power",
+      "placement": "external",
+      "pins": [
+        {
+          "pin": "+",
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "-",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "Exact models, voltage profile and safe integration open."
+    },
+    {
+      "ref": "F1",
+      "value": "TBD DC fuse",
+      "block": "power",
+      "placement": "near battery",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_OUT_POWER"
+        },
+        {
+          "pin": "2",
+          "net": "BAT_POS"
+        }
+      ],
+      "status": "open",
+      "note": "Rated to wiring, interrupt capacity and load; not precise OCP."
+    },
+    {
+      "ref": "F2",
+      "value": "TBD DC branch fuse",
+      "block": "power",
+      "placement": "near PSU source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "2",
+          "net": "PSU_AUX"
+        }
+      ],
+      "status": "open",
+      "note": "Can be existing adequate source protection."
+    },
+    {
+      "ref": "F3",
+      "value": "TBD DC branch fuse",
+      "block": "power",
+      "placement": "near BAT source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "2",
+          "net": "BAT_AUX"
+        }
+      ],
+      "status": "open",
+      "note": "Can be existing adequate source protection."
+    },
+    {
+      "ref": "W1",
+      "value": "Removable power link",
+      "block": "power",
+      "placement": "external",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "2",
+          "net": "ACS_IN_POWER"
+        }
+      ],
+      "status": "accepted",
+      "note": "Reserved accessible segment for future protection; no active protection now."
+    },
+    {
+      "ref": "J_PWR",
+      "value": "3-pin pads/header",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_AUX"
+        },
+        {
+          "pin": "2",
+          "net": "BAT_AUX"
+        },
+        {
+          "pin": "3",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "Low-current protected branches only."
+    },
+    {
+      "ref": "D1",
+      "value": "1N4007",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_AUX"
+        },
+        {
+          "pin": "2",
+          "net": "VIN_OR"
+        }
+      ],
+      "status": "accepted",
+      "note": "1 anode; 2 cathode, stripe at VIN_OR."
+    },
+    {
+      "ref": "D2",
+      "value": "1N4007",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "BAT_AUX"
+        },
+        {
+          "pin": "2",
+          "net": "VIN_OR"
+        }
+      ],
+      "status": "accepted",
+      "note": "1 anode; 2 cathode, stripe at VIN_OR."
+    },
+    {
+      "ref": "U1",
+      "value": "L7805CV / LM7805 TO-220",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VIN_OR"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "net": "VDD5"
+        }
+      ],
+      "status": "accepted",
+      "note": "Confirm actual manufacturer pinout; tab GND for assumed L7805CV."
+    },
+    {
+      "ref": "C1",
+      "value": "330nF / 50V",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VIN_OR"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C2",
+      "value": "100nF / 16V+",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C3",
+      "value": "10uF / 16V+",
+      "block": "power",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "If polarized pin1 positive."
+    },
+    {
+      "ref": "U2",
+      "value": "ATtiny404 SOIC-14",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "V_PSU_ADC"
+        },
+        {
+          "pin": "3",
+          "net": "NTC"
+        },
+        {
+          "pin": "4",
+          "net": "V_BAT_ADC"
+        },
+        {
+          "pin": "5",
+          "net": "I_ACS_ADC"
+        },
+        {
+          "pin": "6",
+          "net": "FB_PWM"
+        },
+        {
+          "pin": "7",
+          "net": "HW_FAULT"
+        },
+        {
+          "pin": "8",
+          "net": "I2C_SDA"
+        },
+        {
+          "pin": "9",
+          "net": "I2C_SCL"
+        },
+        {
+          "pin": "10",
+          "net": "UPDI"
+        },
+        {
+          "pin": "11",
+          "net": "UART_TX"
+        },
+        {
+          "pin": "12",
+          "net": "UART_RX"
+        },
+        {
+          "pin": "13",
+          "net": "CHARGE_EN"
+        },
+        {
+          "pin": "14",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C4",
+      "value": "100nF / 16V+",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "J_UART",
+      "value": "4-pin pads/header",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "UART_TX"
+        },
+        {
+          "pin": "3",
+          "net": "UART_RX"
+        },
+        {
+          "pin": "4",
+          "net": "VDD5"
+        }
+      ],
+      "status": "accepted",
+      "note": "5V_REF only; external level shifter as needed."
+    },
+    {
+      "ref": "J_UPDI",
+      "value": "3-pin pads/header",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "UPDI"
+        },
+        {
+          "pin": "3",
+          "net": "VDD5"
+        }
+      ],
+      "status": "accepted",
+      "note": "VDD_REF only, no parallel supplies."
+    },
+    {
+      "ref": "J_TWI",
+      "value": "4-pin pads/header",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "VDD5"
+        },
+        {
+          "pin": "3",
+          "net": "I2C_SDA"
+        },
+        {
+          "pin": "4",
+          "net": "I2C_SCL"
+        }
+      ],
+      "status": "accepted",
+      "note": "No active devices now."
+    },
+    {
+      "ref": "J_PROT",
+      "value": "4-pin pads/header",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND"
+        },
+        {
+          "pin": "2",
+          "net": "VDD5"
+        },
+        {
+          "pin": "3",
+          "net": "CHARGE_EN"
+        },
+        {
+          "pin": "4",
+          "net": "HW_FAULT"
+        }
+      ],
+      "status": "accepted",
+      "note": "Reserve only, not an installed protection."
+    },
+    {
+      "ref": "R1",
+      "value": "4.7k",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "I2C_SDA"
+        }
+      ],
+      "status": "DNP",
+      "note": "Optional future pull-up."
+    },
+    {
+      "ref": "R2",
+      "value": "4.7k",
+      "block": "MCU",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "I2C_SCL"
+        }
+      ],
+      "status": "DNP",
+      "note": "Optional future pull-up."
+    },
+    {
+      "ref": "R3",
+      "value": "15k",
+      "block": "sense",
+      "placement": "near PSU source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "2",
+          "net": "V_PSU_ADC"
+        }
+      ],
+      "status": "accepted",
+      "note": "Upper resistor at source, insulated."
+    },
+    {
+      "ref": "R4",
+      "value": "4.7k",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_PSU_ADC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C5",
+      "value": "100nF",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_PSU_ADC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "R5",
+      "value": "15k",
+      "block": "sense",
+      "placement": "near BAT source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "2",
+          "net": "V_BAT_ADC"
+        }
+      ],
+      "status": "accepted",
+      "note": "Upper resistor at battery, insulated."
+    },
+    {
+      "ref": "R6",
+      "value": "4.7k",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_BAT_ADC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C6",
+      "value": "100nF",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_BAT_ADC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "J_SENSE",
+      "value": "2-pin pads/header",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_PSU_ADC"
+        },
+        {
+          "pin": "2",
+          "net": "V_BAT_ADC"
+        }
+      ],
+      "status": "accepted",
+      "note": "After upper resistors; not raw 12V."
+    },
+    {
+      "ref": "U3",
+      "value": "ACS712 SOIC-8 (variant TBD)",
+      "block": "sense",
+      "placement": "external module",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_IN_POWER"
+        },
+        {
+          "pin": "2",
+          "net": "ACS_IN_POWER"
+        },
+        {
+          "pin": "3",
+          "net": "ACS_OUT_POWER"
+        },
+        {
+          "pin": "4",
+          "net": "ACS_OUT_POWER"
+        },
+        {
+          "pin": "5",
+          "net": "GND"
+        },
+        {
+          "pin": "6",
+          "net": "ACS_FILTER"
+        },
+        {
+          "pin": "7",
+          "net": "ACS_RAW"
+        },
+        {
+          "pin": "8",
+          "net": "VDD5"
+        }
+      ],
+      "status": "accepted",
+      "note": "Identify range; both pairs of power pins connected; no power current on main perfboard."
+    },
+    {
+      "ref": "C7",
+      "value": "100nF",
+      "block": "sense",
+      "placement": "external module",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_FILTER"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "Account for existing module filter capacitor."
+    },
+    {
+      "ref": "C8",
+      "value": "100nF",
+      "block": "sense",
+      "placement": "external module",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "Account for existing module bypass."
+    },
+    {
+      "ref": "J_ACS",
+      "value": "3-pin pads/header",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        },
+        {
+          "pin": "3",
+          "net": "ACS_RAW"
+        }
+      ],
+      "status": "accepted",
+      "note": "Proposed pad grouping of accepted external ACS signals, not mandatory connector."
+    },
+    {
+      "ref": "R7",
+      "value": "1k",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_RAW"
+        },
+        {
+          "pin": "2",
+          "net": "I_ACS_ADC"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C9",
+      "value": "100nF",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "I_ACS_ADC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "R8",
+      "value": "10k",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "NTC"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "C10",
+      "value": "100nF",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "NTC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "J_NTC",
+      "value": "2-pin pads/header",
+      "block": "sense",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "NTC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": ""
+    },
+    {
+      "ref": "TH1",
+      "value": "NTC 10k B3950",
+      "block": "sense",
+      "placement": "secondary heatsink",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "NTC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "Electrically insulated; secondary side confirmed safe."
+    },
+    {
+      "ref": "J_FB",
+      "value": "2-pin pads/header",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ADJ"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "accepted",
+      "note": "Two-contact ADJ/RET interface accepted. FB zone must be close to PSU; fixed limiter placement open if separated."
+    },
+    {
+      "ref": "R9",
+      "value": "6.2k",
+      "block": "FB",
+      "placement": "near PSU ADJ",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ADJ"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "proposed",
+      "note": "Permanent passive R0; startup verify."
+    },
+    {
+      "ref": "R10",
+      "value": "1.5k (initial); 430R (future candidate)",
+      "block": "FB",
+      "placement": "PSU-adjacent FB zone",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ADJ"
+        },
+        {
+          "pin": "2",
+          "net": "FB_LIMIT"
+        }
+      ],
+      "status": "proposed",
+      "note": "Initial 1.5k only; no lower value until elevated-voltage qualification; local limiter placement unresolved if remote."
+    },
+    {
+      "ref": "RV1",
+      "value": "1k trimmer",
+      "block": "FB",
+      "placement": "PSU-adjacent FB zone",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_LIMIT"
+        },
+        {
+          "pin": "2",
+          "net": "FB_DRAIN"
+        },
+        {
+          "pin": "3",
+          "net": "FB_DRAIN"
+        }
+      ],
+      "status": "proposed",
+      "note": "Wiper 2 tied to end 3; initial maximum, actual terminal numbering verify."
+    },
+    {
+      "ref": "Q1",
+      "value": "S72 SOT-23 N-MOSFET",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "G",
+          "net": "FB_GATE"
+        },
+        {
+          "pin": "S",
+          "net": "GND"
+        },
+        {
+          "pin": "D",
+          "net": "FB_DRAIN"
+        }
+      ],
+      "status": "proposed",
+      "note": "Logical pin names only: identify physical G/S/D on actual specimen."
+    },
+    {
+      "ref": "U4",
+      "value": "LM258DR2G SOIC-8",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_OP_OUT"
+        },
+        {
+          "pin": "2",
+          "net": "V_CMD"
+        },
+        {
+          "pin": "3",
+          "net": "ADJ"
+        },
+        {
+          "pin": "4",
+          "net": "GND"
+        },
+        {
+          "pin": "5",
+          "net": "GND"
+        },
+        {
+          "pin": "6",
+          "net": "FB_UNUSED_OUT"
+        },
+        {
+          "pin": "7",
+          "net": "FB_UNUSED_OUT"
+        },
+        {
+          "pin": "8",
+          "net": "VDD5"
+        }
+      ],
+      "status": "proposed",
+      "note": "A controls ADJ, B follower at GND."
+    },
+    {
+      "ref": "R11",
+      "value": "47k",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_PWM"
+        },
+        {
+          "pin": "2",
+          "net": "V_CMD"
+        }
+      ],
+      "status": "proposed",
+      "note": ""
+    },
+    {
+      "ref": "R12",
+      "value": "10k",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_CMD"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "proposed",
+      "note": ""
+    },
+    {
+      "ref": "C11",
+      "value": "10uF / 16V+",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_CMD"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "proposed",
+      "note": "X7R preferred, effective C verify; if polarized pin1 positive."
+    },
+    {
+      "ref": "R13",
+      "value": "1k",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_OP_OUT"
+        },
+        {
+          "pin": "2",
+          "net": "FB_GATE"
+        }
+      ],
+      "status": "proposed",
+      "note": ""
+    },
+    {
+      "ref": "R14",
+      "value": "100k",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_GATE"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "proposed",
+      "note": ""
+    },
+    {
+      "ref": "R15",
+      "value": "4.7k",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "FB_PWM"
+        }
+      ],
+      "status": "proposed",
+      "note": ""
+    },
+    {
+      "ref": "C12",
+      "value": "100nF",
+      "block": "FB",
+      "placement": "board",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "status": "proposed",
+      "note": ""
+    }
+  ]
+}

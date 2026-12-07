@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1640" height="1840" viewBox="0 0 1640 1840"><rect width="1640" height="1840" fill="#fff"/><style>text{font-family:monospace;fill:#183147}.title{font-size:25px;font-weight:bold}.head{font-size:18px;font-weight:bold}.label{font-size:13px}.net{font-size:13px;fill:#056050}.ref{font-size:14px;font-weight:bold}.note{font-size:14px;fill:#a14c13}.wire{stroke:#056050;stroke-width:1.5;fill:none}.part{stroke:#183147;stroke-width:1.4;fill:white}</style><text class="title" x="30" y="35">CHARGE-05 REV.2 / ELECTRICAL CONNECTIVITY DRAFT</text><text class="note" x="30" y="60">Named nets are global. FB proposed. Fuses TBD. Not a battery assembly release.</text>
+<rect x="20" y="80" width="395" height="1735" rx="6" fill="#f7f9fa" stroke="#b2bdc6"/><text x="32" y="103" class="head">01  POWER / EXTERNAL</text>
+<text x="32" y="122" class="ref">PSU1 LRS-100-12</text><rect x="32" y="130" width="98" height="72" class="part"/>
+<text x="42" y="149" class="label">+</text><path d="M130 145 H157" class="wire"/><text x="162" y="149" class="net">PSU_POS</text>
+<text x="42" y="166" class="label">-</text><path d="M130 162 H157" class="wire"/><text x="162" y="166" class="net">GND</text>
+<text x="42" y="183" class="label">ADJ</text><path d="M130 179 H157" class="wire"/><text x="162" y="183" class="net">ADJ</text>
+<text x="42" y="200" class="label">RET</text><path d="M130 196 H157" class="wire"/><text x="162" y="200" class="net">GND</text>
+<text x="32" y="226" class="ref">BAT1 12V battery bank</text><rect x="32" y="234" width="98" height="38" class="part"/>
+<text x="42" y="253" class="label">+</text><path d="M130 249 H157" class="wire"/><text x="162" y="253" class="net">BAT_POS</text>
+<text x="42" y="270" class="label">-</text><path d="M130 266 H157" class="wire"/><text x="162" y="270" class="net">GND</text>
+<text x="32" y="295" class="ref">F1 TBD DC fuse</text><text x="32" y="316" class="net">ACS_OUT_POWER</text><text x="403" y="316" text-anchor="end" class="net">BAT_POS</text><path d="M142 312 H154 M266 312 H278" class="wire"/>
+<path d="M154 312 H190 M230 312 H266" class="wire"/><rect x="190" y="305" width="40" height="14" class="part"/>
+<text x="32" y="345" class="ref">F2 TBD DC branch fuse</text><text x="32" y="366" class="net">PSU_POS</text><text x="403" y="366" text-anchor="end" class="net">PSU_AUX</text><path d="M142 362 H154 M266 362 H278" class="wire"/>
+<path d="M154 362 H190 M230 362 H266" class="wire"/><rect x="190" y="355" width="40" height="14" class="part"/>
+<text x="32" y="395" class="ref">F3 TBD DC branch fuse</text><text x="32" y="416" class="net">BAT_POS</text><text x="403" y="416" text-anchor="end" class="net">BAT_AUX</text><path d="M142 412 H154 M266 412 H278" class="wire"/>
+<path d="M154 412 H190 M230 412 H266" class="wire"/><rect x="190" y="405" width="40" height="14" class="part"/>
+<text x="32" y="445" class="ref">W1 Removable power link</text><text x="32" y="466" class="net">PSU_POS</text><text x="403" y="466" text-anchor="end" class="net">ACS_IN_POWER</text><path d="M142 462 H154 M266 462 H278" class="wire"/>
+<path d="M154 462 H190 M230 462 H266" class="wire"/><rect x="190" y="455" width="40" height="14" class="part"/>
+<text x="32" y="496" class="ref">J_PWR 3-pin pads/header</text><rect x="32" y="504" width="98" height="55" class="part"/>
+<text x="42" y="523" class="label">1</text><path d="M130 519 H157" class="wire"/><text x="162" y="523" class="net">PSU_AUX</text>
+<text x="42" y="540" class="label">2</text><path d="M130 536 H157" class="wire"/><text x="162" y="540" class="net">BAT_AUX</text>
+<text x="42" y="557" class="label">3</text><path d="M130 553 H157" class="wire"/><text x="162" y="557" class="net">GND</text>
+<text x="32" y="582" class="ref">D1 1N4007</text><text x="32" y="603" class="net">PSU_AUX</text><text x="403" y="603" text-anchor="end" class="net">VIN_OR</text><path d="M142 599 H154 M266 599 H278" class="wire"/>
+<path d="M154 599 H196 M196 590 L215 599 L196 608 Z M216 589 V609 M216 599 H266" class="part"/>
+<text x="32" y="632" class="ref">D2 1N4007</text><text x="32" y="653" class="net">BAT_AUX</text><text x="403" y="653" text-anchor="end" class="net">VIN_OR</text><path d="M142 649 H154 M266 649 H278" class="wire"/>
+<path d="M154 649 H196 M196 640 L215 649 L196 658 Z M216 639 V659 M216 649 H266" class="part"/>
+<text x="32" y="683" class="ref">U1 L7805CV / LM7805 TO-220</text><rect x="32" y="691" width="98" height="55" class="part"/>
+<text x="42" y="710" class="label">1</text><path d="M130 706 H157" class="wire"/><text x="162" y="710" class="net">VIN_OR</text>
+<text x="42" y="727" class="label">2</text><path d="M130 723 H157" class="wire"/><text x="162" y="727" class="net">GND</text>
+<text x="42" y="744" class="label">3</text><path d="M130 740 H157" class="wire"/><text x="162" y="744" class="net">VDD5</text>
+<text x="32" y="769" class="ref">C1 330nF / 50V</text><text x="32" y="790" class="net">VIN_OR</text><text x="403" y="790" text-anchor="end" class="net">GND</text><path d="M142 786 H154 M266 786 H278" class="wire"/>
+<path d="M154 786 H205 M205 777 V795 M215 777 V795 M215 786 H266" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="32" y="819" class="ref">C2 100nF / 16V+</text><text x="32" y="840" class="net">VDD5</text><text x="403" y="840" text-anchor="end" class="net">GND</text><path d="M142 836 H154 M266 836 H278" class="wire"/>
+<path d="M154 836 H205 M205 827 V845 M215 827 V845 M215 836 H266" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="32" y="869" class="ref">C3 10uF / 16V+</text><text x="32" y="890" class="net">VDD5</text><text x="403" y="890" text-anchor="end" class="net">GND</text><path d="M142 886 H154 M266 886 H278" class="wire"/>
+<path d="M154 886 H205 M205 877 V895 M215 877 V895 M215 886 H266" stroke="#183147" fill="none" stroke-width="1.4"/>
+<rect x="425" y="80" width="395" height="1735" rx="6" fill="#f7f9fa" stroke="#b2bdc6"/><text x="437" y="103" class="head">02  MCU / INTERFACES</text>
+<text x="437" y="122" class="ref">U2 ATtiny404 SOIC-14</text><rect x="437" y="130" width="98" height="242" class="part"/>
+<text x="447" y="149" class="label">1</text><path d="M535 145 H562" class="wire"/><text x="567" y="149" class="net">VDD5</text>
+<text x="447" y="166" class="label">2</text><path d="M535 162 H562" class="wire"/><text x="567" y="166" class="net">V_PSU_ADC</text>
+<text x="447" y="183" class="label">3</text><path d="M535 179 H562" class="wire"/><text x="567" y="183" class="net">NTC</text>
+<text x="447" y="200" class="label">4</text><path d="M535 196 H562" class="wire"/><text x="567" y="200" class="net">V_BAT_ADC</text>
+<text x="447" y="217" class="label">5</text><path d="M535 213 H562" class="wire"/><text x="567" y="217" class="net">I_ACS_ADC</text>
+<text x="447" y="234" class="label">6</text><path d="M535 230 H562" class="wire"/><text x="567" y="234" class="net">FB_PWM</text>
+<text x="447" y="251" class="label">7</text><path d="M535 247 H562" class="wire"/><text x="567" y="251" class="net">HW_FAULT</text>
+<text x="447" y="268" class="label">8</text><path d="M535 264 H562" class="wire"/><text x="567" y="268" class="net">I2C_SDA</text>
+<text x="447" y="285" class="label">9</text><path d="M535 281 H562" class="wire"/><text x="567" y="285" class="net">I2C_SCL</text>
+<text x="447" y="302" class="label">10</text><path d="M535 298 H562" class="wire"/><text x="567" y="302" class="net">UPDI</text>
+<text x="447" y="319" class="label">11</text><path d="M535 315 H562" class="wire"/><text x="567" y="319" class="net">UART_TX</text>
+<text x="447" y="336" class="label">12</text><path d="M535 332 H562" class="wire"/><text x="567" y="336" class="net">UART_RX</text>
+<text x="447" y="353" class="label">13</text><path d="M535 349 H562" class="wire"/><text x="567" y="353" class="net">CHARGE_EN</text>
+<text x="447" y="370" class="label">14</text><path d="M535 366 H562" class="wire"/><text x="567" y="370" class="net">GND</text>
+<text x="437" y="395" class="ref">C4 100nF / 16V+</text><text x="437" y="416" class="net">VDD5</text><text x="808" y="416" text-anchor="end" class="net">GND</text><path d="M547 412 H559 M671 412 H683" class="wire"/>
+<path d="M559 412 H610 M610 403 V421 M620 403 V421 M620 412 H671" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="437" y="446" class="ref">J_UART 4-pin pads/header</text><rect x="437" y="454" width="98" height="72" class="part"/>
+<text x="447" y="473" class="label">1</text><path d="M535 469 H562" class="wire"/><text x="567" y="473" class="net">GND</text>
+<text x="447" y="490" class="label">2</text><path d="M535 486 H562" class="wire"/><text x="567" y="490" class="net">UART_TX</text>
+<text x="447" y="507" class="label">3</text><path d="M535 503 H562" class="wire"/><text x="567" y="507" class="net">UART_RX</text>
+<text x="447" y="524" class="label">4</text><path d="M535 520 H562" class="wire"/><text x="567" y="524" class="net">VDD5</text>
+<text x="437" y="550" class="ref">J_UPDI 3-pin pads/header</text><rect x="437" y="558" width="98" height="55" class="part"/>
+<text x="447" y="577" class="label">1</text><path d="M535 573 H562" class="wire"/><text x="567" y="577" class="net">GND</text>
+<text x="447" y="594" class="label">2</text><path d="M535 590 H562" class="wire"/><text x="567" y="594" class="net">UPDI</text>
+<text x="447" y="611" class="label">3</text><path d="M535 607 H562" class="wire"/><text x="567" y="611" class="net">VDD5</text>
+<text x="437" y="637" class="ref">J_TWI 4-pin pads/header</text><rect x="437" y="645" width="98" height="72" class="part"/>
+<text x="447" y="664" class="label">1</text><path d="M535 660 H562" class="wire"/><text x="567" y="664" class="net">GND</text>
+<text x="447" y="681" class="label">2</text><path d="M535 677 H562" class="wire"/><text x="567" y="681" class="net">VDD5</text>
+<text x="447" y="698" class="label">3</text><path d="M535 694 H562" class="wire"/><text x="567" y="698" class="net">I2C_SDA</text>
+<text x="447" y="715" class="label">4</text><path d="M535 711 H562" class="wire"/><text x="567" y="715" class="net">I2C_SCL</text>
+<text x="437" y="741" class="ref">J_PROT 4-pin pads/header</text><rect x="437" y="749" width="98" height="72" class="part"/>
+<text x="447" y="768" class="label">1</text><path d="M535 764 H562" class="wire"/><text x="567" y="768" class="net">GND</text>
+<text x="447" y="785" class="label">2</text><path d="M535 781 H562" class="wire"/><text x="567" y="785" class="net">VDD5</text>
+<text x="447" y="802" class="label">3</text><path d="M535 798 H562" class="wire"/><text x="567" y="802" class="net">CHARGE_EN</text>
+<text x="447" y="819" class="label">4</text><path d="M535 815 H562" class="wire"/><text x="567" y="819" class="net">HW_FAULT</text>
+<text x="437" y="844" class="ref">R1 4.7k [DNP]</text><text x="437" y="865" class="net">VDD5</text><text x="808" y="865" text-anchor="end" class="net">I2C_SDA</text><path d="M547 861 H559 M671 861 H683" class="wire"/>
+<path d="M559 861 H595 M635 861 H671" class="wire"/><rect x="595" y="854" width="40" height="14" class="part"/>
+<text x="437" y="894" class="ref">R2 4.7k [DNP]</text><text x="437" y="915" class="net">VDD5</text><text x="808" y="915" text-anchor="end" class="net">I2C_SCL</text><path d="M547 911 H559 M671 911 H683" class="wire"/>
+<path d="M559 911 H595 M635 911 H671" class="wire"/><rect x="595" y="904" width="40" height="14" class="part"/>
+<rect x="830" y="80" width="395" height="1735" rx="6" fill="#f7f9fa" stroke="#b2bdc6"/><text x="842" y="103" class="head">03  MEASUREMENT</text>
+<text x="842" y="121" class="ref">R3 15k</text><text x="842" y="142" class="net">PSU_POS</text><text x="1213" y="142" text-anchor="end" class="net">V_PSU_ADC</text><path d="M952 138 H964 M1076 138 H1088" class="wire"/>
+<path d="M964 138 H1000 M1040 138 H1076" class="wire"/><rect x="1000" y="131" width="40" height="14" class="part"/>
+<text x="842" y="171" class="ref">R4 4.7k</text><text x="842" y="192" class="net">V_PSU_ADC</text><text x="1213" y="192" text-anchor="end" class="net">GND</text><path d="M952 188 H964 M1076 188 H1088" class="wire"/>
+<path d="M964 188 H1000 M1040 188 H1076" class="wire"/><rect x="1000" y="181" width="40" height="14" class="part"/>
+<text x="842" y="221" class="ref">C5 100nF</text><text x="842" y="242" class="net">V_PSU_ADC</text><text x="1213" y="242" text-anchor="end" class="net">GND</text><path d="M952 238 H964 M1076 238 H1088" class="wire"/>
+<path d="M964 238 H1015 M1015 229 V247 M1025 229 V247 M1025 238 H1076" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="842" y="271" class="ref">R5 15k</text><text x="842" y="292" class="net">BAT_POS</text><text x="1213" y="292" text-anchor="end" class="net">V_BAT_ADC</text><path d="M952 288 H964 M1076 288 H1088" class="wire"/>
+<path d="M964 288 H1000 M1040 288 H1076" class="wire"/><rect x="1000" y="281" width="40" height="14" class="part"/>
+<text x="842" y="321" class="ref">R6 4.7k</text><text x="842" y="342" class="net">V_BAT_ADC</text><text x="1213" y="342" text-anchor="end" class="net">GND</text><path d="M952 338 H964 M1076 338 H1088" class="wire"/>
+<path d="M964 338 H1000 M1040 338 H1076" class="wire"/><rect x="1000" y="331" width="40" height="14" class="part"/>
+<text x="842" y="371" class="ref">C6 100nF</text><text x="842" y="392" class="net">V_BAT_ADC</text><text x="1213" y="392" text-anchor="end" class="net">GND</text><path d="M952 388 H964 M1076 388 H1088" class="wire"/>
+<path d="M964 388 H1015 M1015 379 V397 M1025 379 V397 M1025 388 H1076" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="842" y="422" class="ref">J_SENSE 2-pin pads/header</text><rect x="842" y="430" width="98" height="38" class="part"/>
+<text x="852" y="449" class="label">1</text><path d="M940 445 H967" class="wire"/><text x="972" y="449" class="net">V_PSU_ADC</text>
+<text x="852" y="466" class="label">2</text><path d="M940 462 H967" class="wire"/><text x="972" y="466" class="net">V_BAT_ADC</text>
+<text x="842" y="492" class="ref">U3 ACS712 SOIC-8 (variant TBD)</text><rect x="842" y="500" width="98" height="140" class="part"/>
+<text x="852" y="519" class="label">1</text><path d="M940 515 H967" class="wire"/><text x="972" y="519" class="net">ACS_IN_POWER</text>
+<text x="852" y="536" class="label">2</text><path d="M940 532 H967" class="wire"/><text x="972" y="536" class="net">ACS_IN_POWER</text>
+<text x="852" y="553" class="label">3</text><path d="M940 549 H967" class="wire"/><text x="972" y="553" class="net">ACS_OUT_POWER</text>
+<text x="852" y="570" class="label">4</text><path d="M940 566 H967" class="wire"/><text x="972" y="570" class="net">ACS_OUT_POWER</text>
+<text x="852" y="587" class="label">5</text><path d="M940 583 H967" class="wire"/><text x="972" y="587" class="net">GND</text>
+<text x="852" y="604" class="label">6</text><path d="M940 600 H967" class="wire"/><text x="972" y="604" class="net">ACS_FILTER</text>
+<text x="852" y="621" class="label">7</text><path d="M940 617 H967" class="wire"/><text x="972" y="621" class="net">ACS_RAW</text>
+<text x="852" y="638" class="label">8</text><path d="M940 634 H967" class="wire"/><text x="972" y="638" class="net">VDD5</text>
+<text x="842" y="663" class="ref">C7 100nF</text><text x="842" y="684" class="net">ACS_FILTER</text><text x="1213" y="684" text-anchor="end" class="net">GND</text><path d="M952 680 H964 M1076 680 H1088" class="wire"/>
+<path d="M964 680 H1015 M1015 671 V689 M1025 671 V689 M1025 680 H1076" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="842" y="713" class="ref">C8 100nF</text><text x="842" y="734" class="net">VDD5</text><text x="1213" y="734" text-anchor="end" class="net">GND</text><path d="M952 730 H964 M1076 730 H1088" class="wire"/>
+<path d="M964 730 H1015 M1015 721 V739 M1025 721 V739 M1025 730 H1076" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="842" y="764" class="ref">J_ACS 3-pin pads/header</text><rect x="842" y="772" width="98" height="55" class="part"/>
+<text x="852" y="791" class="label">1</text><path d="M940 787 H967" class="wire"/><text x="972" y="791" class="net">VDD5</text>
+<text x="852" y="808" class="label">2</text><path d="M940 804 H967" class="wire"/><text x="972" y="808" class="net">GND</text>
+<text x="852" y="825" class="label">3</text><path d="M940 821 H967" class="wire"/><text x="972" y="825" class="net">ACS_RAW</text>
+<text x="842" y="850" class="ref">R7 1k</text><text x="842" y="871" class="net">ACS_RAW</text><text x="1213" y="871" text-anchor="end" class="net">I_ACS_ADC</text><path d="M952 867 H964 M1076 867 H1088" class="wire"/>
+<path d="M964 867 H1000 M1040 867 H1076" class="wire"/><rect x="1000" y="860" width="40" height="14" class="part"/>
+<text x="842" y="900" class="ref">C9 100nF</text><text x="842" y="921" class="net">I_ACS_ADC</text><text x="1213" y="921" text-anchor="end" class="net">GND</text><path d="M952 917 H964 M1076 917 H1088" class="wire"/>
+<path d="M964 917 H1015 M1015 908 V926 M1025 908 V926 M1025 917 H1076" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="842" y="950" class="ref">R8 10k</text><text x="842" y="971" class="net">VDD5</text><text x="1213" y="971" text-anchor="end" class="net">NTC</text><path d="M952 967 H964 M1076 967 H1088" class="wire"/>
+<path d="M964 967 H1000 M1040 967 H1076" class="wire"/><rect x="1000" y="960" width="40" height="14" class="part"/>
+<text x="842" y="1000" class="ref">C10 100nF</text><text x="842" y="1021" class="net">NTC</text><text x="1213" y="1021" text-anchor="end" class="net">GND</text><path d="M952 1017 H964 M1076 1017 H1088" class="wire"/>
+<path d="M964 1017 H1015 M1015 1008 V1026 M1025 1008 V1026 M1025 1017 H1076" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="842" y="1051" class="ref">J_NTC 2-pin pads/header</text><rect x="842" y="1059" width="98" height="38" class="part"/>
+<text x="852" y="1078" class="label">1</text><path d="M940 1074 H967" class="wire"/><text x="972" y="1078" class="net">NTC</text>
+<text x="852" y="1095" class="label">2</text><path d="M940 1091 H967" class="wire"/><text x="972" y="1095" class="net">GND</text>
+<text x="842" y="1120" class="ref">TH1 NTC 10k B3950</text><text x="842" y="1141" class="net">NTC</text><text x="1213" y="1141" text-anchor="end" class="net">GND</text><path d="M952 1137 H964 M1076 1137 H1088" class="wire"/>
+<path d="M964 1137 H1000 M1040 1137 H1076" class="wire"/><rect x="1000" y="1130" width="40" height="14" class="part"/>
+<rect x="1235" y="80" width="395" height="1735" rx="6" fill="#f7f9fa" stroke="#b2bdc6"/><text x="1247" y="103" class="head">04  FB — PROPOSED</text>
+<text x="1247" y="122" class="ref">J_FB 2-pin pads/header</text><rect x="1247" y="130" width="98" height="38" class="part"/>
+<text x="1257" y="149" class="label">1</text><path d="M1345 145 H1372" class="wire"/><text x="1377" y="149" class="net">ADJ</text>
+<text x="1257" y="166" class="label">2</text><path d="M1345 162 H1372" class="wire"/><text x="1377" y="166" class="net">GND</text>
+<text x="1247" y="191" class="ref">R9 6.2k</text><text x="1247" y="212" class="net">ADJ</text><text x="1618" y="212" text-anchor="end" class="net">GND</text><path d="M1357 208 H1369 M1481 208 H1493" class="wire"/>
+<path d="M1369 208 H1405 M1445 208 H1481" class="wire"/><rect x="1405" y="201" width="40" height="14" class="part"/>
+<text x="1247" y="241" class="ref">R10 1.5k (initial); 430R (future candidate)</text><text x="1247" y="262" class="net">ADJ</text><text x="1618" y="262" text-anchor="end" class="net">FB_LIMIT</text><path d="M1357 258 H1369 M1481 258 H1493" class="wire"/>
+<path d="M1369 258 H1405 M1445 258 H1481" class="wire"/><rect x="1405" y="251" width="40" height="14" class="part"/>
+<text x="1247" y="292" class="ref">RV1 1k trimmer</text><rect x="1247" y="300" width="98" height="55" class="part"/>
+<text x="1257" y="319" class="label">1</text><path d="M1345 315 H1372" class="wire"/><text x="1377" y="319" class="net">FB_LIMIT</text>
+<text x="1257" y="336" class="label">2</text><path d="M1345 332 H1372" class="wire"/><text x="1377" y="336" class="net">FB_DRAIN</text>
+<text x="1257" y="353" class="label">3</text><path d="M1345 349 H1372" class="wire"/><text x="1377" y="353" class="net">FB_DRAIN</text>
+<text x="1247" y="379" class="ref">Q1 S72 SOT-23 N-MOSFET</text><rect x="1247" y="387" width="98" height="55" class="part"/>
+<text x="1257" y="406" class="label">G</text><path d="M1345 402 H1372" class="wire"/><text x="1377" y="406" class="net">FB_GATE</text>
+<text x="1257" y="423" class="label">S</text><path d="M1345 419 H1372" class="wire"/><text x="1377" y="423" class="net">GND</text>
+<text x="1257" y="440" class="label">D</text><path d="M1345 436 H1372" class="wire"/><text x="1377" y="440" class="net">FB_DRAIN</text>
+<text x="1247" y="466" class="ref">U4 LM258DR2G SOIC-8</text><rect x="1247" y="474" width="98" height="140" class="part"/>
+<text x="1257" y="493" class="label">1</text><path d="M1345 489 H1372" class="wire"/><text x="1377" y="493" class="net">FB_OP_OUT</text>
+<text x="1257" y="510" class="label">2</text><path d="M1345 506 H1372" class="wire"/><text x="1377" y="510" class="net">V_CMD</text>
+<text x="1257" y="527" class="label">3</text><path d="M1345 523 H1372" class="wire"/><text x="1377" y="527" class="net">ADJ</text>
+<text x="1257" y="544" class="label">4</text><path d="M1345 540 H1372" class="wire"/><text x="1377" y="544" class="net">GND</text>
+<text x="1257" y="561" class="label">5</text><path d="M1345 557 H1372" class="wire"/><text x="1377" y="561" class="net">GND</text>
+<text x="1257" y="578" class="label">6</text><path d="M1345 574 H1372" class="wire"/><text x="1377" y="578" class="net">FB_UNUSED_OUT</text>
+<text x="1257" y="595" class="label">7</text><path d="M1345 591 H1372" class="wire"/><text x="1377" y="595" class="net">FB_UNUSED_OUT</text>
+<text x="1257" y="612" class="label">8</text><path d="M1345 608 H1372" class="wire"/><text x="1377" y="612" class="net">VDD5</text>
+<text x="1247" y="637" class="ref">R11 47k</text><text x="1247" y="658" class="net">FB_PWM</text><text x="1618" y="658" text-anchor="end" class="net">V_CMD</text><path d="M1357 654 H1369 M1481 654 H1493" class="wire"/>
+<path d="M1369 654 H1405 M1445 654 H1481" class="wire"/><rect x="1405" y="647" width="40" height="14" class="part"/>
+<text x="1247" y="687" class="ref">R12 10k</text><text x="1247" y="708" class="net">V_CMD</text><text x="1618" y="708" text-anchor="end" class="net">GND</text><path d="M1357 704 H1369 M1481 704 H1493" class="wire"/>
+<path d="M1369 704 H1405 M1445 704 H1481" class="wire"/><rect x="1405" y="697" width="40" height="14" class="part"/>
+<text x="1247" y="737" class="ref">C11 10uF / 16V+</text><text x="1247" y="758" class="net">V_CMD</text><text x="1618" y="758" text-anchor="end" class="net">GND</text><path d="M1357 754 H1369 M1481 754 H1493" class="wire"/>
+<path d="M1369 754 H1420 M1420 745 V763 M1430 745 V763 M1430 754 H1481" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="1247" y="787" class="ref">R13 1k</text><text x="1247" y="808" class="net">FB_OP_OUT</text><text x="1618" y="808" text-anchor="end" class="net">FB_GATE</text><path d="M1357 804 H1369 M1481 804 H1493" class="wire"/>
+<path d="M1369 804 H1405 M1445 804 H1481" class="wire"/><rect x="1405" y="797" width="40" height="14" class="part"/>
+<text x="1247" y="837" class="ref">R14 100k</text><text x="1247" y="858" class="net">FB_GATE</text><text x="1618" y="858" text-anchor="end" class="net">GND</text><path d="M1357 854 H1369 M1481 854 H1493" class="wire"/>
+<path d="M1369 854 H1405 M1445 854 H1481" class="wire"/><rect x="1405" y="847" width="40" height="14" class="part"/>
+<text x="1247" y="887" class="ref">R15 4.7k</text><text x="1247" y="908" class="net">VDD5</text><text x="1618" y="908" text-anchor="end" class="net">FB_PWM</text><path d="M1357 904 H1369 M1481 904 H1493" class="wire"/>
+<path d="M1369 904 H1405 M1445 904 H1481" class="wire"/><rect x="1405" y="897" width="40" height="14" class="part"/>
+<text x="1247" y="937" class="ref">C12 100nF</text><text x="1247" y="958" class="net">VDD5</text><text x="1618" y="958" text-anchor="end" class="net">GND</text><path d="M1357 954 H1369 M1481 954 H1493" class="wire"/>
+<path d="M1369 954 H1420 M1420 945 V963 M1430 945 V963 M1430 954 H1481" stroke="#183147" fill="none" stroke-width="1.4"/>
+<text x="30" y="1828" class="note">Source: rev2-draft-netlist.json. No physical placement implied. Confirm all proposed values before use.</text></svg>

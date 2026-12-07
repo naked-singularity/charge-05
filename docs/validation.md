@@ -93,3 +93,6 @@
 
 ### Rev.2 — приоритет сборки и уточнение FB
 [ADR-0026](decisions/0026-rev2-build-first-charge-tuning.md), [расчёт FB](rev.2/lrs100-fb-actuator-calculation.md). Проверены статические эквивалентные сопротивления и headroom на основе исторических замеров. Холодный старт PWM RC не гарантирует безопасную команду; динамические проверки обязательны. Новых аппаратных/firmware испытаний нет; номиналы FB не утверждены.
+
+### Rev.2 — черновик netlist/BOM
+[Спецификация](rev.2/rev2-draft-bom.md): 51 элементов/контактов, 30 сетей, автоматические assertions уникальности, отсутствия одноточечных nets, pin counts, ACS direction, FB polarity и отсутствия raw power на MCU. Microchip pinmux HTML и onsemi pinout p1 графически, Allegro p1 текст (screenshot error). Не полный ERC; нет симуляции, AVR build или hardware test. FB proposed, F1–F3 TBD, монтаж не утверждён.
