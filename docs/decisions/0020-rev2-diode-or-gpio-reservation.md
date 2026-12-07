@@ -37,3 +37,6 @@ TCA0 в normal/single-slope, не split mode для FB >8 bit; UART0 default PB2
 Источник: https://ww1.microchip.com/downloads/en/DeviceDoc/50002687A.pdf (текст §§4–5, 20–21; screenshot недоступен); https://www.microchip.com/en-us/product/ATTINY404 . Проверка: уникальность физических выводов и портов, соответствие таблице multiplexed signals, отсутствие конфликтов выбранных функций; аппаратная/AVR проверка не проводилась.
 
 Уточнение источника 2026-12-07: [актуальная таблица 5-1 Microchip](https://onlinedocs.microchip.com/oxy/GUID-5A56DB3A-31E1-4F46-984F-39186535C84E-en-US-7/GUID-EAB649E9-6BCF-4013-9A95-AB5D1E79EE29.html) и [PORTMUX.CTRLB](https://onlinedocs.microchip.com/oxy/GUID-5A56DB3A-31E1-4F46-984F-39186535C84E-en-US-7/GUID-89D4E72C-98DD-490C-8DC8-E04680C9D431.html). Ранее неверно указана альтернативная аппаратная пара TWI; исправление фактической ошибки, не новое решение о распиновке. Программный I²C и альтернативная карта только варианты; не проверены прошивкой/аппаратно.
+
+## Уточнение 2026-12-07
+[ADR-0024](0024-rev2-power-interfaces.md): топология OR сохранена; вместо предложенных диодов Шоттки выбраны имеющиеся 1N4007. Приняты обвязка LM7805, интерфейсы и защита питающих ответвлений. Распиновка по ADR-0021.
