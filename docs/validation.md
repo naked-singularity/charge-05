@@ -96,3 +96,6 @@
 
 ### Rev.2 — черновик netlist/BOM
 [Спецификация](rev.2/rev2-draft-bom.md): 51 элементов/контактов, 30 сетей, автоматические assertions уникальности, отсутствия одноточечных nets, pin counts, ACS direction, FB polarity и отсутствия raw power на MCU. Microchip pinmux HTML и onsemi pinout p1 графически, Allegro p1 текст (screenshot error). Не полный ERC; нет симуляции, AVR build или hardware test. FB proposed, F1–F3 TBD, монтаж не утверждён.
+
+### Rev.2 — разделение проектирования и наладки FB (2026-12-10)
+[ADR-0027](decisions/0027-rev2-parallel-fb-validation.md): рабочее допущение позволяет продолжать проектирование, но не является тестом. Новых электрических изменений, измерений, ERC, firmware build/flash нет. Предыдущие критерии безопасного пуска/нагрузки и проверок перед АКБ сохраняются.
