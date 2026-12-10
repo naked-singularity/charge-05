@@ -1,0 +1,48 @@
+{
+  "buses": 6,
+  "tracks": 45,
+  "top": 16,
+  "bottom": 2,
+  "steps": 598,
+  "copperHoles": 405,
+  "pins": 106,
+  "nets": 25,
+  "contactHoles": 424,
+  "components": 38,
+  "conductors": 69,
+  "lengthMm": 1519,
+  "alternatives": [
+    {
+      "buses": 6,
+      "tracks": 45,
+      "top": 16,
+      "bottom": 2,
+      "steps": 598,
+      "copperHoles": 405
+    },
+    {
+      "buses": 6,
+      "tracks": 46,
+      "top": 15,
+      "bottom": 3,
+      "steps": 575,
+      "copperHoles": 372
+    },
+    {
+      "buses": 6,
+      "tracks": 44,
+      "top": 14,
+      "bottom": 6,
+      "steps": 551,
+      "copperHoles": 350
+    },
+    {
+      "buses": 6,
+      "tracks": 38,
+      "top": 16,
+      "bottom": 10,
+      "steps": 644,
+      "copperHoles": 298
+    }
+  ]
+}

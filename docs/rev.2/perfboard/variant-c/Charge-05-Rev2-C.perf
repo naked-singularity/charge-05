@@ -1,0 +1,4790 @@
+{
+  "formatVersion": 1,
+  "meta": {
+    "name": "Charge-05 Rev.2 Variant C - provisional",
+    "created": "2026-12-10T00:00:00Z",
+    "modified": "2026-12-10T00:00:00Z"
+  },
+  "board": {
+    "type": "pad-per-hole",
+    "cols": 36,
+    "rows": 26,
+    "pitch": 2.54,
+    "thickness": 1.6,
+    "material": "FR4",
+    "padDiameter": 1.9,
+    "drillDiameter": 0.8,
+    "labels": {
+      "face": "both",
+      "rowDigits": 2,
+      "allEdges": false
+    }
+  },
+  "components": [
+    {
+      "id": "c-j_pwr",
+      "ref": "J_PWR",
+      "value": "3-pin pads/header",
+      "footprintId": "hdr-1x3",
+      "anchor": {
+        "col": 1,
+        "row": 1
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "PSU_AUX",
+        "2": "BAT_AUX",
+        "3": "GND"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-d1",
+      "ref": "D1",
+      "value": "1N4007",
+      "footprintId": "d-do41",
+      "anchor": {
+        "col": 5,
+        "row": 4
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "K",
+        "2": "A"
+      },
+      "note": "Lead span provisional; Native 1=K is schematic 2; native 2=A is schematic 1"
+    },
+    {
+      "id": "c-d2",
+      "ref": "D2",
+      "value": "1N4007",
+      "footprintId": "d-do41",
+      "anchor": {
+        "col": 5,
+        "row": 7
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "K",
+        "2": "A"
+      },
+      "note": "Lead span provisional; Native 1=K is schematic 2; native 2=A is schematic 1"
+    },
+    {
+      "id": "c-u1",
+      "ref": "U1",
+      "value": "L7805CV / LM7805 TO-220",
+      "footprintId": "to220",
+      "anchor": {
+        "col": 8,
+        "row": 4
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VIN_OR",
+        "2": "GND",
+        "3": "VDD5"
+      },
+      "note": "View from marked face: 1 IN, 2 GND, 3 OUT; tab and clearance verify"
+    },
+    {
+      "id": "c-c1",
+      "ref": "C1",
+      "value": "330nF / 50V",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 7,
+        "row": 6
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VIN_OR",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-c2",
+      "ref": "C2",
+      "value": "100nF / 16V+",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 10,
+        "row": 6
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-c3",
+      "ref": "C3",
+      "value": "10uF / 16V+",
+      "footprintId": "c-elec-d5-p1-h7",
+      "anchor": {
+        "col": 10,
+        "row": 9
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-u2",
+      "ref": "U2",
+      "value": "ATtiny404 SOIC-14",
+      "footprintId": "adp-soic-14",
+      "anchor": {
+        "col": 14,
+        "row": 5
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "V_PSU_ADC",
+        "3": "NTC",
+        "4": "V_BAT_ADC",
+        "5": "I_ACS_ADC",
+        "6": "FB_PWM",
+        "7": "HW_FAULT",
+        "8": "I2C_SDA",
+        "9": "I2C_SCL",
+        "10": "UPDI",
+        "11": "UART_TX",
+        "12": "UART_RX",
+        "13": "CHARGE_EN",
+        "14": "GND"
+      },
+      "note": "Assumed 7x7 adapter with rows 6 pitches apart; verify actual DIP mapping"
+    },
+    {
+      "id": "c-c4",
+      "ref": "C4",
+      "value": "100nF / 16V+",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 17,
+        "row": 2
+      },
+      "rotation": 270,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-j_uart",
+      "ref": "J_UART",
+      "value": "4-pin pads/header",
+      "footprintId": "hdr-1x4",
+      "anchor": {
+        "col": 23,
+        "row": 1
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "GND",
+        "2": "UART_TX",
+        "3": "UART_RX",
+        "4": "VDD5"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-j_updi",
+      "ref": "J_UPDI",
+      "value": "3-pin pads/header",
+      "footprintId": "hdr-1x3",
+      "anchor": {
+        "col": 26,
+        "row": 1
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "GND",
+        "2": "UPDI",
+        "3": "VDD5"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-j_twi",
+      "ref": "J_TWI",
+      "value": "4-pin pads/header",
+      "footprintId": "hdr-1x4",
+      "anchor": {
+        "col": 29,
+        "row": 1
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "GND",
+        "2": "VDD5",
+        "3": "I2C_SDA",
+        "4": "I2C_SCL"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-j_prot",
+      "ref": "J_PROT",
+      "value": "4-pin pads/header",
+      "footprintId": "hdr-1x4",
+      "anchor": {
+        "col": 32,
+        "row": 1
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "GND",
+        "2": "VDD5",
+        "3": "CHARGE_EN",
+        "4": "HW_FAULT"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-r1",
+      "ref": "R1",
+      "value": "4.7k [DNP]",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 23,
+        "row": 7
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "I2C_SDA"
+      },
+      "note": "Lead span provisional; DNP: do not populate"
+    },
+    {
+      "id": "c-r2",
+      "ref": "R2",
+      "value": "4.7k [DNP]",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 29,
+        "row": 7
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "I2C_SCL"
+      },
+      "note": "Lead span provisional; DNP: do not populate"
+    },
+    {
+      "id": "c-j_sense",
+      "ref": "J_SENSE",
+      "value": "2-pin pads/header",
+      "footprintId": "hdr-1x2",
+      "anchor": {
+        "col": 1,
+        "row": 12
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_PSU_ADC",
+        "2": "V_BAT_ADC"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-r4",
+      "ref": "R4",
+      "value": "4.7k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 8,
+        "row": 12
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_PSU_ADC",
+        "2": "GND"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-c5",
+      "ref": "C5",
+      "value": "100nF",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 10,
+        "row": 14
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_PSU_ADC",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-r6",
+      "ref": "R6",
+      "value": "4.7k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 8,
+        "row": 16
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_BAT_ADC",
+        "2": "GND"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-c6",
+      "ref": "C6",
+      "value": "100nF",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 10,
+        "row": 18
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_BAT_ADC",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-j_acs",
+      "ref": "J_ACS",
+      "value": "3-pin pads/header",
+      "footprintId": "hdr-1x3",
+      "anchor": {
+        "col": 1,
+        "row": 20
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "GND",
+        "3": "ACS_RAW"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-r7",
+      "ref": "R7",
+      "value": "1k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 5,
+        "row": 20
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "ACS_RAW",
+        "2": "I_ACS_ADC"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-c9",
+      "ref": "C9",
+      "value": "100nF",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 10,
+        "row": 20
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "I_ACS_ADC",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-j_ntc",
+      "ref": "J_NTC",
+      "value": "2-pin pads/header",
+      "footprintId": "hdr-1x2",
+      "anchor": {
+        "col": 1,
+        "row": 24
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "NTC",
+        "2": "GND"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-r8",
+      "ref": "R8",
+      "value": "10k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 5,
+        "row": 24
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "NTC"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-c10",
+      "ref": "C10",
+      "value": "100nF",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 10,
+        "row": 24
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "NTC",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-j_fb",
+      "ref": "J_FB",
+      "value": "2-pin pads/header",
+      "footprintId": "hdr-1x2",
+      "anchor": {
+        "col": 34,
+        "row": 24
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "ADJ",
+        "2": "GND"
+      },
+      "note": ""
+    },
+    {
+      "id": "c-r11",
+      "ref": "R11",
+      "value": "47k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 22,
+        "row": 10
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "FB_PWM",
+        "2": "V_CMD"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-r15",
+      "ref": "R15",
+      "value": "4.7k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 22,
+        "row": 12
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "FB_PWM"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-r12",
+      "ref": "R12",
+      "value": "10k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 30,
+        "row": 12
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_CMD",
+        "2": "GND"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-c11",
+      "ref": "C11",
+      "value": "10uF / 16V+",
+      "footprintId": "c-elec-d5-p1-h7",
+      "anchor": {
+        "col": 32,
+        "row": 10
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "V_CMD",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-u4",
+      "ref": "U4",
+      "value": "LM258DR2G SOIC-8",
+      "footprintId": "adp-soic-8-r4",
+      "anchor": {
+        "col": 26,
+        "row": 15
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "FB_OP_OUT",
+        "2": "V_CMD",
+        "3": "ADJ",
+        "4": "GND",
+        "5": "GND",
+        "6": "FB_UNUSED_OUT",
+        "7": "FB_UNUSED_OUT",
+        "8": "VDD5"
+      },
+      "note": "SOIC8 breakout assumed 4 pitches between rows; verify"
+    },
+    {
+      "id": "c-c12",
+      "ref": "C12",
+      "value": "100nF",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": {
+        "col": 32,
+        "row": 15
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "VDD5",
+        "2": "GND"
+      },
+      "note": "Check lead pitch / diameter"
+    },
+    {
+      "id": "c-r13",
+      "ref": "R13",
+      "value": "1k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 23,
+        "row": 20
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "FB_OP_OUT",
+        "2": "FB_GATE"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-r14",
+      "ref": "R14",
+      "value": "100k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 23,
+        "row": 23
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "FB_GATE",
+        "2": "GND"
+      },
+      "note": "Lead span provisional"
+    },
+    {
+      "id": "c-q1",
+      "ref": "Q1",
+      "value": "S72 SOT-23 N-MOSFET",
+      "footprintId": "hdr-1x3",
+      "anchor": {
+        "col": 29,
+        "row": 21
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "G",
+        "2": "S",
+        "3": "D"
+      },
+      "note": "Logical G/S/D in order; use verified adapter or pigtails; not SOT23 physical pinout; Logical 3-pad placeholder, not physical package"
+    },
+    {
+      "id": "c-rv1",
+      "ref": "RV1",
+      "value": "1k trimmer",
+      "footprintId": "hdr-1x3",
+      "anchor": {
+        "col": 29,
+        "row": 24
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "FB_LIMIT",
+        "2": "FB_DRAIN",
+        "3": "FB_DRAIN"
+      },
+      "note": "Assumed in-line 3 pad breakout, verify trimmer pinout; Logical 3-pad placeholder, not physical package"
+    },
+    {
+      "id": "c-r10",
+      "ref": "R10",
+      "value": "1.5k (initial); 430R (future candidate)",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 32,
+        "row": 18
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "ADJ",
+        "2": "FB_LIMIT"
+      },
+      "note": "Lead span provisional"
+    }
+  ],
+  "conductors": [
+    {
+      "id": "B001",
+      "kind": "solder-trace-wired",
+      "path": [
+        {
+          "col": 3,
+          "row": 1
+        },
+        {
+          "col": 4,
+          "row": 1
+        },
+        {
+          "col": 5,
+          "row": 1
+        },
+        {
+          "col": 6,
+          "row": 1
+        },
+        {
+          "col": 7,
+          "row": 1
+        },
+        {
+          "col": 8,
+          "row": 1
+        },
+        {
+          "col": 9,
+          "row": 1
+        },
+        {
+          "col": 10,
+          "row": 1
+        },
+        {
+          "col": 11,
+          "row": 1
+        },
+        {
+          "col": 12,
+          "row": 1
+        },
+        {
+          "col": 13,
+          "row": 1
+        },
+        {
+          "col": 14,
+          "row": 1
+        },
+        {
+          "col": 15,
+          "row": 1
+        },
+        {
+          "col": 16,
+          "row": 1
+        },
+        {
+          "col": 17,
+          "row": 1
+        },
+        {
+          "col": 18,
+          "row": 1
+        },
+        {
+          "col": 19,
+          "row": 1
+        },
+        {
+          "col": 20,
+          "row": 1
+        },
+        {
+          "col": 21,
+          "row": 1
+        },
+        {
+          "col": 22,
+          "row": 1
+        },
+        {
+          "col": 23,
+          "row": 1
+        },
+        {
+          "col": 24,
+          "row": 1
+        },
+        {
+          "col": 25,
+          "row": 1
+        },
+        {
+          "col": 26,
+          "row": 1
+        },
+        {
+          "col": 27,
+          "row": 1
+        },
+        {
+          "col": 28,
+          "row": 1
+        },
+        {
+          "col": 29,
+          "row": 1
+        },
+        {
+          "col": 30,
+          "row": 1
+        },
+        {
+          "col": 31,
+          "row": 1
+        },
+        {
+          "col": 32,
+          "row": 1
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal",
+      "spine": {
+        "material": "tinned-copper",
+        "gauge": 0.5
+      }
+    },
+    {
+      "id": "B002",
+      "kind": "solder-trace-wired",
+      "path": [
+        {
+          "col": 11,
+          "row": 12
+        },
+        {
+          "col": 11,
+          "row": 13
+        },
+        {
+          "col": 11,
+          "row": 14
+        },
+        {
+          "col": 11,
+          "row": 15
+        },
+        {
+          "col": 11,
+          "row": 16
+        },
+        {
+          "col": 11,
+          "row": 17
+        },
+        {
+          "col": 11,
+          "row": 18
+        },
+        {
+          "col": 11,
+          "row": 19
+        },
+        {
+          "col": 11,
+          "row": 20
+        },
+        {
+          "col": 11,
+          "row": 21
+        },
+        {
+          "col": 11,
+          "row": 22
+        },
+        {
+          "col": 11,
+          "row": 23
+        },
+        {
+          "col": 11,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal",
+      "spine": {
+        "material": "tinned-copper",
+        "gauge": 0.5
+      }
+    },
+    {
+      "id": "B003",
+      "kind": "solder-trace-wired",
+      "path": [
+        {
+          "col": 33,
+          "row": 10
+        },
+        {
+          "col": 33,
+          "row": 11
+        },
+        {
+          "col": 33,
+          "row": 12
+        },
+        {
+          "col": 33,
+          "row": 13
+        },
+        {
+          "col": 33,
+          "row": 14
+        },
+        {
+          "col": 33,
+          "row": 15
+        },
+        {
+          "col": 33,
+          "row": 16
+        },
+        {
+          "col": 33,
+          "row": 17
+        },
+        {
+          "col": 33,
+          "row": 18
+        },
+        {
+          "col": 33,
+          "row": 19
+        },
+        {
+          "col": 33,
+          "row": 20
+        },
+        {
+          "col": 33,
+          "row": 21
+        },
+        {
+          "col": 33,
+          "row": 22
+        },
+        {
+          "col": 33,
+          "row": 23
+        },
+        {
+          "col": 33,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal",
+      "spine": {
+        "material": "tinned-copper",
+        "gauge": 0.5
+      }
+    },
+    {
+      "id": "B004",
+      "kind": "solder-trace-wired",
+      "path": [
+        {
+          "col": 10,
+          "row": 4
+        },
+        {
+          "col": 10,
+          "row": 5
+        },
+        {
+          "col": 10,
+          "row": 6
+        },
+        {
+          "col": 10,
+          "row": 7
+        },
+        {
+          "col": 10,
+          "row": 8
+        },
+        {
+          "col": 10,
+          "row": 9
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal",
+      "spine": {
+        "material": "tinned-copper",
+        "gauge": 0.5
+      }
+    },
+    {
+      "id": "B005",
+      "kind": "solder-trace-wired",
+      "path": [
+        {
+          "col": 23,
+          "row": 4
+        },
+        {
+          "col": 23,
+          "row": 5
+        },
+        {
+          "col": 24,
+          "row": 5
+        },
+        {
+          "col": 25,
+          "row": 5
+        },
+        {
+          "col": 26,
+          "row": 5
+        },
+        {
+          "col": 27,
+          "row": 5
+        },
+        {
+          "col": 28,
+          "row": 5
+        },
+        {
+          "col": 29,
+          "row": 5
+        },
+        {
+          "col": 30,
+          "row": 5
+        },
+        {
+          "col": 31,
+          "row": 5
+        },
+        {
+          "col": 32,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal",
+      "spine": {
+        "material": "tinned-copper",
+        "gauge": 0.5
+      }
+    },
+    {
+      "id": "B006",
+      "kind": "solder-trace-wired",
+      "path": [
+        {
+          "col": 5,
+          "row": 4
+        },
+        {
+          "col": 6,
+          "row": 4
+        },
+        {
+          "col": 7,
+          "row": 4
+        },
+        {
+          "col": 7,
+          "row": 5
+        },
+        {
+          "col": 7,
+          "row": 6
+        },
+        {
+          "col": 6,
+          "row": 6
+        },
+        {
+          "col": 5,
+          "row": 6
+        },
+        {
+          "col": 5,
+          "row": 7
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vin-or",
+      "layerZ": 0,
+      "buildup": "normal",
+      "spine": {
+        "material": "tinned-copper",
+        "gauge": 0.5
+      }
+    },
+    {
+      "id": "P007",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 7,
+          "row": 4
+        },
+        {
+          "col": 8,
+          "row": 4
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vin-or",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P008",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 30,
+          "row": 15
+        },
+        {
+          "col": 31,
+          "row": 15
+        },
+        {
+          "col": 32,
+          "row": 15
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P009",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 26,
+          "row": 18
+        },
+        {
+          "col": 27,
+          "row": 18
+        },
+        {
+          "col": 28,
+          "row": 18
+        },
+        {
+          "col": 29,
+          "row": 18
+        },
+        {
+          "col": 30,
+          "row": 18
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P010",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 30,
+          "row": 16
+        },
+        {
+          "col": 30,
+          "row": 17
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-unused-out",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P011",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 30,
+          "row": 24
+        },
+        {
+          "col": 31,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-drain",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P012",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 25,
+          "row": 10
+        },
+        {
+          "col": 26,
+          "row": 10
+        },
+        {
+          "col": 27,
+          "row": 10
+        },
+        {
+          "col": 27,
+          "row": 11
+        },
+        {
+          "col": 27,
+          "row": 12
+        },
+        {
+          "col": 27,
+          "row": 13
+        },
+        {
+          "col": 28,
+          "row": 13
+        },
+        {
+          "col": 29,
+          "row": 13
+        },
+        {
+          "col": 30,
+          "row": 13
+        },
+        {
+          "col": 30,
+          "row": 12
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-cmd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P013",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 30,
+          "row": 12
+        },
+        {
+          "col": 30,
+          "row": 11
+        },
+        {
+          "col": 31,
+          "row": 11
+        },
+        {
+          "col": 32,
+          "row": 11
+        },
+        {
+          "col": 32,
+          "row": 10
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-cmd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P014",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 26,
+          "row": 20
+        },
+        {
+          "col": 26,
+          "row": 21
+        },
+        {
+          "col": 27,
+          "row": 21
+        },
+        {
+          "col": 28,
+          "row": 21
+        },
+        {
+          "col": 29,
+          "row": 21
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-gate",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P015",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 8,
+          "row": 20
+        },
+        {
+          "col": 9,
+          "row": 20
+        },
+        {
+          "col": 10,
+          "row": 20
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-i-acs-adc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P016",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 8,
+          "row": 24
+        },
+        {
+          "col": 9,
+          "row": 24
+        },
+        {
+          "col": 10,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-ntc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P017",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 8,
+          "row": 12
+        },
+        {
+          "col": 8,
+          "row": 13
+        },
+        {
+          "col": 8,
+          "row": 14
+        },
+        {
+          "col": 9,
+          "row": 14
+        },
+        {
+          "col": 10,
+          "row": 14
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-psu-adc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P018",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 1,
+          "row": 12
+        },
+        {
+          "col": 1,
+          "row": 13
+        },
+        {
+          "col": 2,
+          "row": 13
+        },
+        {
+          "col": 3,
+          "row": 13
+        },
+        {
+          "col": 4,
+          "row": 13
+        },
+        {
+          "col": 5,
+          "row": 13
+        },
+        {
+          "col": 6,
+          "row": 13
+        },
+        {
+          "col": 7,
+          "row": 13
+        },
+        {
+          "col": 8,
+          "row": 13
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-psu-adc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P019",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 14,
+          "row": 6
+        },
+        {
+          "col": 13,
+          "row": 6
+        },
+        {
+          "col": 12,
+          "row": 6
+        },
+        {
+          "col": 12,
+          "row": 7
+        },
+        {
+          "col": 12,
+          "row": 8
+        },
+        {
+          "col": 12,
+          "row": 9
+        },
+        {
+          "col": 12,
+          "row": 10
+        },
+        {
+          "col": 12,
+          "row": 11
+        },
+        {
+          "col": 11,
+          "row": 11
+        },
+        {
+          "col": 10,
+          "row": 11
+        },
+        {
+          "col": 9,
+          "row": 11
+        },
+        {
+          "col": 8,
+          "row": 11
+        },
+        {
+          "col": 8,
+          "row": 12
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-psu-adc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P020",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 8,
+          "row": 16
+        },
+        {
+          "col": 8,
+          "row": 17
+        },
+        {
+          "col": 8,
+          "row": 18
+        },
+        {
+          "col": 9,
+          "row": 18
+        },
+        {
+          "col": 10,
+          "row": 18
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-bat-adc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P021",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 2,
+          "row": 12
+        },
+        {
+          "col": 2,
+          "row": 11
+        },
+        {
+          "col": 1,
+          "row": 11
+        },
+        {
+          "col": 0,
+          "row": 11
+        },
+        {
+          "col": 0,
+          "row": 12
+        },
+        {
+          "col": 0,
+          "row": 13
+        },
+        {
+          "col": 0,
+          "row": 14
+        },
+        {
+          "col": 0,
+          "row": 15
+        },
+        {
+          "col": 0,
+          "row": 16
+        },
+        {
+          "col": 1,
+          "row": 16
+        },
+        {
+          "col": 2,
+          "row": 16
+        },
+        {
+          "col": 3,
+          "row": 16
+        },
+        {
+          "col": 4,
+          "row": 16
+        },
+        {
+          "col": 5,
+          "row": 16
+        },
+        {
+          "col": 6,
+          "row": 16
+        },
+        {
+          "col": 7,
+          "row": 16
+        },
+        {
+          "col": 8,
+          "row": 16
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-bat-adc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T022",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 14,
+          "row": 8
+        },
+        {
+          "col": 13,
+          "row": 8
+        },
+        {
+          "col": 12,
+          "row": 8
+        },
+        {
+          "col": 11,
+          "row": 8
+        },
+        {
+          "col": 10,
+          "row": 8
+        },
+        {
+          "col": 9,
+          "row": 8
+        },
+        {
+          "col": 8,
+          "row": 8
+        },
+        {
+          "col": 7,
+          "row": 8
+        },
+        {
+          "col": 6,
+          "row": 8
+        },
+        {
+          "col": 5,
+          "row": 8
+        },
+        {
+          "col": 4,
+          "row": 8
+        },
+        {
+          "col": 3,
+          "row": 8
+        },
+        {
+          "col": 2,
+          "row": 8
+        },
+        {
+          "col": 2,
+          "row": 9
+        },
+        {
+          "col": 2,
+          "row": 10
+        },
+        {
+          "col": 2,
+          "row": 11
+        }
+      ],
+      "side": "top",
+      "netId": "n-v-bat-adc",
+      "layerZ": 22,
+      "color": "#5ba9f7",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P023",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 1,
+          "row": 24
+        },
+        {
+          "col": 1,
+          "row": 23
+        },
+        {
+          "col": 2,
+          "row": 23
+        },
+        {
+          "col": 3,
+          "row": 23
+        },
+        {
+          "col": 4,
+          "row": 23
+        },
+        {
+          "col": 5,
+          "row": 23
+        },
+        {
+          "col": 6,
+          "row": 23
+        },
+        {
+          "col": 7,
+          "row": 23
+        },
+        {
+          "col": 8,
+          "row": 23
+        },
+        {
+          "col": 8,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-ntc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P024",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 14,
+          "row": 7
+        },
+        {
+          "col": 13,
+          "row": 7
+        },
+        {
+          "col": 13,
+          "row": 8
+        },
+        {
+          "col": 13,
+          "row": 9
+        },
+        {
+          "col": 13,
+          "row": 10
+        },
+        {
+          "col": 13,
+          "row": 11
+        },
+        {
+          "col": 13,
+          "row": 12
+        },
+        {
+          "col": 13,
+          "row": 13
+        },
+        {
+          "col": 13,
+          "row": 14
+        },
+        {
+          "col": 13,
+          "row": 15
+        },
+        {
+          "col": 13,
+          "row": 16
+        },
+        {
+          "col": 13,
+          "row": 17
+        },
+        {
+          "col": 13,
+          "row": 18
+        },
+        {
+          "col": 13,
+          "row": 19
+        },
+        {
+          "col": 13,
+          "row": 20
+        },
+        {
+          "col": 13,
+          "row": 21
+        },
+        {
+          "col": 13,
+          "row": 22
+        },
+        {
+          "col": 13,
+          "row": 23
+        },
+        {
+          "col": 13,
+          "row": 24
+        },
+        {
+          "col": 13,
+          "row": 25
+        },
+        {
+          "col": 12,
+          "row": 25
+        },
+        {
+          "col": 11,
+          "row": 25
+        },
+        {
+          "col": 10,
+          "row": 25
+        },
+        {
+          "col": 10,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-ntc",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T025",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 14,
+          "row": 9
+        },
+        {
+          "col": 13,
+          "row": 9
+        },
+        {
+          "col": 12,
+          "row": 9
+        },
+        {
+          "col": 12,
+          "row": 10
+        },
+        {
+          "col": 12,
+          "row": 11
+        },
+        {
+          "col": 12,
+          "row": 12
+        },
+        {
+          "col": 12,
+          "row": 13
+        },
+        {
+          "col": 12,
+          "row": 14
+        },
+        {
+          "col": 12,
+          "row": 15
+        },
+        {
+          "col": 12,
+          "row": 16
+        },
+        {
+          "col": 12,
+          "row": 17
+        },
+        {
+          "col": 12,
+          "row": 18
+        },
+        {
+          "col": 12,
+          "row": 19
+        },
+        {
+          "col": 11,
+          "row": 19
+        },
+        {
+          "col": 10,
+          "row": 19
+        },
+        {
+          "col": 10,
+          "row": 20
+        }
+      ],
+      "side": "top",
+      "netId": "n-i-acs-adc",
+      "layerZ": 25,
+      "color": "#79ce8d",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P026",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 3,
+          "row": 20
+        },
+        {
+          "col": 4,
+          "row": 20
+        },
+        {
+          "col": 5,
+          "row": 20
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-acs-raw",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P027",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 22,
+          "row": 10
+        },
+        {
+          "col": 23,
+          "row": 10
+        },
+        {
+          "col": 24,
+          "row": 10
+        },
+        {
+          "col": 24,
+          "row": 11
+        },
+        {
+          "col": 24,
+          "row": 12
+        },
+        {
+          "col": 25,
+          "row": 12
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-pwm",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P028",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 14,
+          "row": 10
+        },
+        {
+          "col": 15,
+          "row": 10
+        },
+        {
+          "col": 16,
+          "row": 10
+        },
+        {
+          "col": 17,
+          "row": 10
+        },
+        {
+          "col": 18,
+          "row": 10
+        },
+        {
+          "col": 18,
+          "row": 11
+        },
+        {
+          "col": 18,
+          "row": 12
+        },
+        {
+          "col": 19,
+          "row": 12
+        },
+        {
+          "col": 20,
+          "row": 12
+        },
+        {
+          "col": 21,
+          "row": 12
+        },
+        {
+          "col": 21,
+          "row": 11
+        },
+        {
+          "col": 21,
+          "row": 10
+        },
+        {
+          "col": 22,
+          "row": 10
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-pwm",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P029",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 27,
+          "row": 13
+        },
+        {
+          "col": 27,
+          "row": 14
+        },
+        {
+          "col": 27,
+          "row": 15
+        },
+        {
+          "col": 27,
+          "row": 16
+        },
+        {
+          "col": 26,
+          "row": 16
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-v-cmd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P030",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 26,
+          "row": 21
+        },
+        {
+          "col": 25,
+          "row": 21
+        },
+        {
+          "col": 24,
+          "row": 21
+        },
+        {
+          "col": 23,
+          "row": 21
+        },
+        {
+          "col": 23,
+          "row": 22
+        },
+        {
+          "col": 23,
+          "row": 23
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-gate",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P031",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 31,
+          "row": 21
+        },
+        {
+          "col": 31,
+          "row": 22
+        },
+        {
+          "col": 31,
+          "row": 23
+        },
+        {
+          "col": 31,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-drain",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P032",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 29,
+          "row": 24
+        },
+        {
+          "col": 29,
+          "row": 25
+        },
+        {
+          "col": 30,
+          "row": 25
+        },
+        {
+          "col": 31,
+          "row": 25
+        },
+        {
+          "col": 32,
+          "row": 25
+        },
+        {
+          "col": 33,
+          "row": 25
+        },
+        {
+          "col": 34,
+          "row": 25
+        },
+        {
+          "col": 35,
+          "row": 25
+        },
+        {
+          "col": 35,
+          "row": 24
+        },
+        {
+          "col": 35,
+          "row": 23
+        },
+        {
+          "col": 35,
+          "row": 22
+        },
+        {
+          "col": 35,
+          "row": 21
+        },
+        {
+          "col": 35,
+          "row": 20
+        },
+        {
+          "col": 35,
+          "row": 19
+        },
+        {
+          "col": 35,
+          "row": 18
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-limit",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P033",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 26,
+          "row": 17
+        },
+        {
+          "col": 25,
+          "row": 17
+        },
+        {
+          "col": 25,
+          "row": 18
+        },
+        {
+          "col": 25,
+          "row": 19
+        },
+        {
+          "col": 26,
+          "row": 19
+        },
+        {
+          "col": 27,
+          "row": 19
+        },
+        {
+          "col": 28,
+          "row": 19
+        },
+        {
+          "col": 29,
+          "row": 19
+        },
+        {
+          "col": 30,
+          "row": 19
+        },
+        {
+          "col": 31,
+          "row": 19
+        },
+        {
+          "col": 32,
+          "row": 19
+        },
+        {
+          "col": 32,
+          "row": 18
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-adj",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T034",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 34,
+          "row": 24
+        },
+        {
+          "col": 34,
+          "row": 23
+        },
+        {
+          "col": 34,
+          "row": 22
+        },
+        {
+          "col": 34,
+          "row": 21
+        },
+        {
+          "col": 34,
+          "row": 20
+        },
+        {
+          "col": 34,
+          "row": 19
+        },
+        {
+          "col": 33,
+          "row": 19
+        },
+        {
+          "col": 32,
+          "row": 19
+        }
+      ],
+      "side": "top",
+      "netId": "n-adj",
+      "layerZ": 34,
+      "color": "#fa8ca8",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P035",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 26,
+          "row": 15
+        },
+        {
+          "col": 25,
+          "row": 15
+        },
+        {
+          "col": 24,
+          "row": 15
+        },
+        {
+          "col": 23,
+          "row": 15
+        },
+        {
+          "col": 23,
+          "row": 16
+        },
+        {
+          "col": 23,
+          "row": 17
+        },
+        {
+          "col": 23,
+          "row": 18
+        },
+        {
+          "col": 23,
+          "row": 19
+        },
+        {
+          "col": 23,
+          "row": 20
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-fb-op-out",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P036",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 1,
+          "row": 1
+        },
+        {
+          "col": 1,
+          "row": 2
+        },
+        {
+          "col": 1,
+          "row": 3
+        },
+        {
+          "col": 1,
+          "row": 4
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-psu-aux",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P037",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 2,
+          "row": 1
+        },
+        {
+          "col": 2,
+          "row": 2
+        },
+        {
+          "col": 2,
+          "row": 3
+        },
+        {
+          "col": 2,
+          "row": 4
+        },
+        {
+          "col": 2,
+          "row": 5
+        },
+        {
+          "col": 2,
+          "row": 6
+        },
+        {
+          "col": 2,
+          "row": 7
+        },
+        {
+          "col": 1,
+          "row": 7
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-bat-aux",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T038",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 29,
+          "row": 3
+        },
+        {
+          "col": 28,
+          "row": 3
+        },
+        {
+          "col": 27,
+          "row": 3
+        },
+        {
+          "col": 27,
+          "row": 4
+        },
+        {
+          "col": 27,
+          "row": 5
+        },
+        {
+          "col": 27,
+          "row": 6
+        },
+        {
+          "col": 27,
+          "row": 7
+        },
+        {
+          "col": 26,
+          "row": 7
+        }
+      ],
+      "side": "top",
+      "netId": "n-i2c-sda",
+      "layerZ": 38,
+      "color": "#78aeff",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P039",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 20,
+          "row": 11
+        },
+        {
+          "col": 19,
+          "row": 11
+        },
+        {
+          "col": 19,
+          "row": 10
+        },
+        {
+          "col": 19,
+          "row": 9
+        },
+        {
+          "col": 19,
+          "row": 8
+        },
+        {
+          "col": 19,
+          "row": 7
+        },
+        {
+          "col": 19,
+          "row": 6
+        },
+        {
+          "col": 19,
+          "row": 5
+        },
+        {
+          "col": 19,
+          "row": 4
+        },
+        {
+          "col": 20,
+          "row": 4
+        },
+        {
+          "col": 21,
+          "row": 4
+        },
+        {
+          "col": 22,
+          "row": 4
+        },
+        {
+          "col": 22,
+          "row": 5
+        },
+        {
+          "col": 22,
+          "row": 6
+        },
+        {
+          "col": 23,
+          "row": 6
+        },
+        {
+          "col": 24,
+          "row": 6
+        },
+        {
+          "col": 25,
+          "row": 6
+        },
+        {
+          "col": 26,
+          "row": 6
+        },
+        {
+          "col": 26,
+          "row": 7
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-i2c-sda",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T040",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 29,
+          "row": 4
+        },
+        {
+          "col": 29,
+          "row": 5
+        },
+        {
+          "col": 29,
+          "row": 6
+        },
+        {
+          "col": 30,
+          "row": 6
+        },
+        {
+          "col": 31,
+          "row": 6
+        },
+        {
+          "col": 32,
+          "row": 6
+        },
+        {
+          "col": 32,
+          "row": 7
+        }
+      ],
+      "side": "top",
+      "netId": "n-i2c-scl",
+      "layerZ": 40,
+      "color": "#9ddaf8",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "T041",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 20,
+          "row": 10
+        },
+        {
+          "col": 21,
+          "row": 10
+        },
+        {
+          "col": 21,
+          "row": 9
+        },
+        {
+          "col": 21,
+          "row": 8
+        },
+        {
+          "col": 22,
+          "row": 8
+        },
+        {
+          "col": 23,
+          "row": 8
+        },
+        {
+          "col": 24,
+          "row": 8
+        },
+        {
+          "col": 25,
+          "row": 8
+        },
+        {
+          "col": 26,
+          "row": 8
+        },
+        {
+          "col": 27,
+          "row": 8
+        },
+        {
+          "col": 28,
+          "row": 8
+        },
+        {
+          "col": 29,
+          "row": 8
+        },
+        {
+          "col": 30,
+          "row": 8
+        },
+        {
+          "col": 31,
+          "row": 8
+        },
+        {
+          "col": 32,
+          "row": 8
+        },
+        {
+          "col": 32,
+          "row": 7
+        }
+      ],
+      "side": "top",
+      "netId": "n-i2c-scl",
+      "layerZ": 41,
+      "color": "#9ddaf8",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "J042",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 20,
+          "row": 8
+        },
+        {
+          "col": 21,
+          "row": 8
+        },
+        {
+          "col": 21,
+          "row": 7
+        },
+        {
+          "col": 21,
+          "row": 6
+        },
+        {
+          "col": 21,
+          "row": 5
+        },
+        {
+          "col": 21,
+          "row": 4
+        },
+        {
+          "col": 21,
+          "row": 3
+        },
+        {
+          "col": 21,
+          "row": 2
+        },
+        {
+          "col": 22,
+          "row": 2
+        },
+        {
+          "col": 23,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-uart-tx",
+      "layerZ": 42,
+      "color": "#aad26c",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "T043",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 20,
+          "row": 7
+        },
+        {
+          "col": 21,
+          "row": 7
+        },
+        {
+          "col": 22,
+          "row": 7
+        },
+        {
+          "col": 22,
+          "row": 6
+        },
+        {
+          "col": 22,
+          "row": 5
+        },
+        {
+          "col": 22,
+          "row": 4
+        },
+        {
+          "col": 22,
+          "row": 3
+        },
+        {
+          "col": 23,
+          "row": 3
+        }
+      ],
+      "side": "top",
+      "netId": "n-uart-rx",
+      "layerZ": 43,
+      "color": "#65c69c",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "J044",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 20,
+          "row": 9
+        },
+        {
+          "col": 21,
+          "row": 9
+        },
+        {
+          "col": 22,
+          "row": 9
+        },
+        {
+          "col": 23,
+          "row": 9
+        },
+        {
+          "col": 24,
+          "row": 9
+        },
+        {
+          "col": 25,
+          "row": 9
+        },
+        {
+          "col": 25,
+          "row": 8
+        },
+        {
+          "col": 25,
+          "row": 7
+        },
+        {
+          "col": 25,
+          "row": 6
+        },
+        {
+          "col": 25,
+          "row": 5
+        },
+        {
+          "col": 25,
+          "row": 4
+        },
+        {
+          "col": 25,
+          "row": 3
+        },
+        {
+          "col": 25,
+          "row": 2
+        },
+        {
+          "col": 26,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-updi",
+      "layerZ": 44,
+      "color": "#c5a7fa",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P045",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 20,
+          "row": 6
+        },
+        {
+          "col": 21,
+          "row": 6
+        },
+        {
+          "col": 21,
+          "row": 7
+        },
+        {
+          "col": 21,
+          "row": 8
+        },
+        {
+          "col": 22,
+          "row": 8
+        },
+        {
+          "col": 23,
+          "row": 8
+        },
+        {
+          "col": 24,
+          "row": 8
+        },
+        {
+          "col": 25,
+          "row": 8
+        },
+        {
+          "col": 26,
+          "row": 8
+        },
+        {
+          "col": 27,
+          "row": 8
+        },
+        {
+          "col": 28,
+          "row": 8
+        },
+        {
+          "col": 29,
+          "row": 8
+        },
+        {
+          "col": 30,
+          "row": 8
+        },
+        {
+          "col": 31,
+          "row": 8
+        },
+        {
+          "col": 32,
+          "row": 8
+        },
+        {
+          "col": 33,
+          "row": 8
+        },
+        {
+          "col": 33,
+          "row": 7
+        },
+        {
+          "col": 33,
+          "row": 6
+        },
+        {
+          "col": 33,
+          "row": 5
+        },
+        {
+          "col": 33,
+          "row": 4
+        },
+        {
+          "col": 33,
+          "row": 3
+        },
+        {
+          "col": 32,
+          "row": 3
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-charge-en",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T046",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 14,
+          "row": 11
+        },
+        {
+          "col": 14,
+          "row": 12
+        },
+        {
+          "col": 14,
+          "row": 13
+        },
+        {
+          "col": 15,
+          "row": 13
+        },
+        {
+          "col": 16,
+          "row": 13
+        },
+        {
+          "col": 17,
+          "row": 13
+        },
+        {
+          "col": 18,
+          "row": 13
+        },
+        {
+          "col": 19,
+          "row": 13
+        },
+        {
+          "col": 20,
+          "row": 13
+        },
+        {
+          "col": 21,
+          "row": 13
+        },
+        {
+          "col": 22,
+          "row": 13
+        },
+        {
+          "col": 23,
+          "row": 13
+        },
+        {
+          "col": 24,
+          "row": 13
+        },
+        {
+          "col": 25,
+          "row": 13
+        },
+        {
+          "col": 26,
+          "row": 13
+        },
+        {
+          "col": 27,
+          "row": 13
+        },
+        {
+          "col": 28,
+          "row": 13
+        },
+        {
+          "col": 29,
+          "row": 13
+        },
+        {
+          "col": 30,
+          "row": 13
+        },
+        {
+          "col": 31,
+          "row": 13
+        },
+        {
+          "col": 32,
+          "row": 13
+        },
+        {
+          "col": 33,
+          "row": 13
+        },
+        {
+          "col": 34,
+          "row": 13
+        },
+        {
+          "col": 34,
+          "row": 12
+        },
+        {
+          "col": 34,
+          "row": 11
+        },
+        {
+          "col": 34,
+          "row": 10
+        },
+        {
+          "col": 34,
+          "row": 9
+        },
+        {
+          "col": 34,
+          "row": 8
+        },
+        {
+          "col": 34,
+          "row": 7
+        },
+        {
+          "col": 34,
+          "row": 6
+        },
+        {
+          "col": 34,
+          "row": 5
+        },
+        {
+          "col": 34,
+          "row": 4
+        },
+        {
+          "col": 33,
+          "row": 4
+        },
+        {
+          "col": 32,
+          "row": 4
+        }
+      ],
+      "side": "top",
+      "netId": "n-hw-fault",
+      "layerZ": 46,
+      "color": "#f77a93",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P047",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 26,
+          "row": 5
+        },
+        {
+          "col": 26,
+          "row": 4
+        },
+        {
+          "col": 26,
+          "row": 3
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T048",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 23,
+          "row": 5
+        },
+        {
+          "col": 23,
+          "row": 6
+        },
+        {
+          "col": 23,
+          "row": 7
+        }
+      ],
+      "side": "top",
+      "netId": "n-vdd5",
+      "layerZ": 48,
+      "color": "#f05b65",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P049",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 29,
+          "row": 5
+        },
+        {
+          "col": 29,
+          "row": 6
+        },
+        {
+          "col": 29,
+          "row": 7
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P050",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 28,
+          "row": 5
+        },
+        {
+          "col": 28,
+          "row": 4
+        },
+        {
+          "col": 28,
+          "row": 3
+        },
+        {
+          "col": 28,
+          "row": 2
+        },
+        {
+          "col": 29,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P051",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 29,
+          "row": 2
+        },
+        {
+          "col": 30,
+          "row": 2
+        },
+        {
+          "col": 31,
+          "row": 2
+        },
+        {
+          "col": 32,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P052",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 10,
+          "row": 5
+        },
+        {
+          "col": 11,
+          "row": 5
+        },
+        {
+          "col": 12,
+          "row": 5
+        },
+        {
+          "col": 13,
+          "row": 5
+        },
+        {
+          "col": 14,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P053",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 14,
+          "row": 5
+        },
+        {
+          "col": 15,
+          "row": 5
+        },
+        {
+          "col": 16,
+          "row": 5
+        },
+        {
+          "col": 17,
+          "row": 5
+        },
+        {
+          "col": 17,
+          "row": 4
+        },
+        {
+          "col": 17,
+          "row": 3
+        },
+        {
+          "col": 17,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T054",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 17,
+          "row": 2
+        },
+        {
+          "col": 18,
+          "row": 2
+        },
+        {
+          "col": 19,
+          "row": 2
+        },
+        {
+          "col": 20,
+          "row": 2
+        },
+        {
+          "col": 21,
+          "row": 2
+        },
+        {
+          "col": 22,
+          "row": 2
+        },
+        {
+          "col": 22,
+          "row": 1
+        },
+        {
+          "col": 22,
+          "row": 0
+        },
+        {
+          "col": 23,
+          "row": 0
+        },
+        {
+          "col": 24,
+          "row": 0
+        },
+        {
+          "col": 24,
+          "row": 1
+        },
+        {
+          "col": 24,
+          "row": 2
+        },
+        {
+          "col": 24,
+          "row": 3
+        },
+        {
+          "col": 24,
+          "row": 4
+        },
+        {
+          "col": 24,
+          "row": 5
+        }
+      ],
+      "side": "top",
+      "netId": "n-vdd5",
+      "layerZ": 54,
+      "color": "#f05b65",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "T055",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 32,
+          "row": 5
+        },
+        {
+          "col": 33,
+          "row": 5
+        },
+        {
+          "col": 33,
+          "row": 6
+        },
+        {
+          "col": 33,
+          "row": 7
+        },
+        {
+          "col": 33,
+          "row": 8
+        },
+        {
+          "col": 33,
+          "row": 9
+        },
+        {
+          "col": 32,
+          "row": 9
+        },
+        {
+          "col": 31,
+          "row": 9
+        },
+        {
+          "col": 30,
+          "row": 9
+        },
+        {
+          "col": 29,
+          "row": 9
+        },
+        {
+          "col": 28,
+          "row": 9
+        },
+        {
+          "col": 27,
+          "row": 9
+        },
+        {
+          "col": 26,
+          "row": 9
+        },
+        {
+          "col": 26,
+          "row": 10
+        },
+        {
+          "col": 26,
+          "row": 11
+        },
+        {
+          "col": 25,
+          "row": 11
+        },
+        {
+          "col": 24,
+          "row": 11
+        },
+        {
+          "col": 23,
+          "row": 11
+        },
+        {
+          "col": 22,
+          "row": 11
+        },
+        {
+          "col": 22,
+          "row": 12
+        }
+      ],
+      "side": "top",
+      "netId": "n-vdd5",
+      "layerZ": 55,
+      "color": "#f05b65",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P056",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 1,
+          "row": 20
+        },
+        {
+          "col": 0,
+          "row": 20
+        },
+        {
+          "col": 0,
+          "row": 21
+        },
+        {
+          "col": 0,
+          "row": 22
+        },
+        {
+          "col": 0,
+          "row": 23
+        },
+        {
+          "col": 0,
+          "row": 24
+        },
+        {
+          "col": 0,
+          "row": 25
+        },
+        {
+          "col": 1,
+          "row": 25
+        },
+        {
+          "col": 2,
+          "row": 25
+        },
+        {
+          "col": 3,
+          "row": 25
+        },
+        {
+          "col": 4,
+          "row": 25
+        },
+        {
+          "col": 5,
+          "row": 25
+        },
+        {
+          "col": 5,
+          "row": 24
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-vdd5",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T057",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 32,
+          "row": 2
+        },
+        {
+          "col": 33,
+          "row": 2
+        },
+        {
+          "col": 34,
+          "row": 2
+        },
+        {
+          "col": 35,
+          "row": 2
+        },
+        {
+          "col": 35,
+          "row": 3
+        },
+        {
+          "col": 35,
+          "row": 4
+        },
+        {
+          "col": 35,
+          "row": 5
+        },
+        {
+          "col": 35,
+          "row": 6
+        },
+        {
+          "col": 35,
+          "row": 7
+        },
+        {
+          "col": 35,
+          "row": 8
+        },
+        {
+          "col": 35,
+          "row": 9
+        },
+        {
+          "col": 35,
+          "row": 10
+        },
+        {
+          "col": 35,
+          "row": 11
+        },
+        {
+          "col": 35,
+          "row": 12
+        },
+        {
+          "col": 35,
+          "row": 13
+        },
+        {
+          "col": 35,
+          "row": 14
+        },
+        {
+          "col": 34,
+          "row": 14
+        },
+        {
+          "col": 33,
+          "row": 14
+        },
+        {
+          "col": 32,
+          "row": 14
+        },
+        {
+          "col": 32,
+          "row": 15
+        }
+      ],
+      "side": "top",
+      "netId": "n-vdd5",
+      "layerZ": 57,
+      "color": "#f05b65",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "T058",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 10,
+          "row": 9
+        },
+        {
+          "col": 9,
+          "row": 9
+        },
+        {
+          "col": 8,
+          "row": 9
+        },
+        {
+          "col": 7,
+          "row": 9
+        },
+        {
+          "col": 6,
+          "row": 9
+        },
+        {
+          "col": 5,
+          "row": 9
+        },
+        {
+          "col": 4,
+          "row": 9
+        },
+        {
+          "col": 4,
+          "row": 10
+        },
+        {
+          "col": 4,
+          "row": 11
+        },
+        {
+          "col": 4,
+          "row": 12
+        },
+        {
+          "col": 4,
+          "row": 13
+        },
+        {
+          "col": 4,
+          "row": 14
+        },
+        {
+          "col": 4,
+          "row": 15
+        },
+        {
+          "col": 4,
+          "row": 16
+        },
+        {
+          "col": 4,
+          "row": 17
+        },
+        {
+          "col": 4,
+          "row": 18
+        },
+        {
+          "col": 4,
+          "row": 19
+        },
+        {
+          "col": 4,
+          "row": 20
+        },
+        {
+          "col": 4,
+          "row": 21
+        },
+        {
+          "col": 4,
+          "row": 22
+        },
+        {
+          "col": 4,
+          "row": 23
+        },
+        {
+          "col": 4,
+          "row": 24
+        },
+        {
+          "col": 4,
+          "row": 25
+        }
+      ],
+      "side": "top",
+      "netId": "n-vdd5",
+      "layerZ": 58,
+      "color": "#f05b65",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P059",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 9,
+          "row": 1
+        },
+        {
+          "col": 9,
+          "row": 2
+        },
+        {
+          "col": 9,
+          "row": 3
+        },
+        {
+          "col": 9,
+          "row": 4
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P060",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 9,
+          "row": 4
+        },
+        {
+          "col": 9,
+          "row": 5
+        },
+        {
+          "col": 9,
+          "row": 6
+        },
+        {
+          "col": 8,
+          "row": 6
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P061",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 9,
+          "row": 6
+        },
+        {
+          "col": 9,
+          "row": 7
+        },
+        {
+          "col": 9,
+          "row": 8
+        },
+        {
+          "col": 9,
+          "row": 9
+        },
+        {
+          "col": 9,
+          "row": 10
+        },
+        {
+          "col": 10,
+          "row": 10
+        },
+        {
+          "col": 11,
+          "row": 10
+        },
+        {
+          "col": 11,
+          "row": 9
+        },
+        {
+          "col": 11,
+          "row": 8
+        },
+        {
+          "col": 11,
+          "row": 7
+        },
+        {
+          "col": 11,
+          "row": 6
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T062",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 11,
+          "row": 10
+        },
+        {
+          "col": 11,
+          "row": 11
+        },
+        {
+          "col": 11,
+          "row": 12
+        }
+      ],
+      "side": "top",
+      "netId": "n-gnd",
+      "layerZ": 62,
+      "color": "#8da6b9",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P063",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 33,
+          "row": 17
+        },
+        {
+          "col": 32,
+          "row": 17
+        },
+        {
+          "col": 31,
+          "row": 17
+        },
+        {
+          "col": 31,
+          "row": 18
+        },
+        {
+          "col": 30,
+          "row": 18
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P064",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 33,
+          "row": 20
+        },
+        {
+          "col": 32,
+          "row": 20
+        },
+        {
+          "col": 31,
+          "row": 20
+        },
+        {
+          "col": 30,
+          "row": 20
+        },
+        {
+          "col": 30,
+          "row": 21
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "T065",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 16,
+          "row": 1
+        },
+        {
+          "col": 16,
+          "row": 2
+        },
+        {
+          "col": 16,
+          "row": 3
+        },
+        {
+          "col": 16,
+          "row": 4
+        },
+        {
+          "col": 17,
+          "row": 4
+        },
+        {
+          "col": 18,
+          "row": 4
+        },
+        {
+          "col": 19,
+          "row": 4
+        },
+        {
+          "col": 20,
+          "row": 4
+        },
+        {
+          "col": 20,
+          "row": 5
+        }
+      ],
+      "side": "top",
+      "netId": "n-gnd",
+      "layerZ": 65,
+      "color": "#8da6b9",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "T066",
+      "kind": "top-jumper",
+      "path": [
+        {
+          "col": 2,
+          "row": 20
+        },
+        {
+          "col": 2,
+          "row": 21
+        },
+        {
+          "col": 2,
+          "row": 22
+        },
+        {
+          "col": 2,
+          "row": 23
+        },
+        {
+          "col": 2,
+          "row": 24
+        }
+      ],
+      "side": "top",
+      "netId": "n-gnd",
+      "layerZ": 66,
+      "color": "#8da6b9",
+      "gaugeAwg": 26
+    },
+    {
+      "id": "P067",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 30,
+          "row": 21
+        },
+        {
+          "col": 30,
+          "row": 22
+        },
+        {
+          "col": 30,
+          "row": 23
+        },
+        {
+          "col": 29,
+          "row": 23
+        },
+        {
+          "col": 28,
+          "row": 23
+        },
+        {
+          "col": 27,
+          "row": 23
+        },
+        {
+          "col": 26,
+          "row": 23
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P068",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 11,
+          "row": 21
+        },
+        {
+          "col": 10,
+          "row": 21
+        },
+        {
+          "col": 9,
+          "row": 21
+        },
+        {
+          "col": 8,
+          "row": 21
+        },
+        {
+          "col": 7,
+          "row": 21
+        },
+        {
+          "col": 6,
+          "row": 21
+        },
+        {
+          "col": 5,
+          "row": 21
+        },
+        {
+          "col": 4,
+          "row": 21
+        },
+        {
+          "col": 3,
+          "row": 21
+        },
+        {
+          "col": 2,
+          "row": 21
+        },
+        {
+          "col": 2,
+          "row": 20
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    },
+    {
+      "id": "P069",
+      "kind": "solder-trace",
+      "path": [
+        {
+          "col": 32,
+          "row": 1
+        },
+        {
+          "col": 33,
+          "row": 1
+        },
+        {
+          "col": 34,
+          "row": 1
+        },
+        {
+          "col": 34,
+          "row": 2
+        },
+        {
+          "col": 34,
+          "row": 3
+        },
+        {
+          "col": 34,
+          "row": 4
+        },
+        {
+          "col": 34,
+          "row": 5
+        },
+        {
+          "col": 34,
+          "row": 6
+        },
+        {
+          "col": 34,
+          "row": 7
+        },
+        {
+          "col": 34,
+          "row": 8
+        },
+        {
+          "col": 34,
+          "row": 9
+        },
+        {
+          "col": 34,
+          "row": 10
+        },
+        {
+          "col": 33,
+          "row": 10
+        }
+      ],
+      "side": "bottom",
+      "netId": "n-gnd",
+      "layerZ": 0,
+      "buildup": "normal"
+    }
+  ],
+  "cuts": [],
+  "nets": [
+    {
+      "id": "n-psu-aux",
+      "name": "PSU_AUX",
+      "nodes": [
+        {
+          "componentRef": "J_PWR",
+          "pin": "1"
+        },
+        {
+          "componentRef": "D1",
+          "pin": "2"
+        }
+      ],
+      "class": "power"
+    },
+    {
+      "id": "n-bat-aux",
+      "name": "BAT_AUX",
+      "nodes": [
+        {
+          "componentRef": "J_PWR",
+          "pin": "2"
+        },
+        {
+          "componentRef": "D2",
+          "pin": "2"
+        }
+      ],
+      "class": "power"
+    },
+    {
+      "id": "n-gnd",
+      "name": "GND",
+      "nodes": [
+        {
+          "componentRef": "J_PWR",
+          "pin": "3"
+        },
+        {
+          "componentRef": "U1",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C1",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C2",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C3",
+          "pin": "2"
+        },
+        {
+          "componentRef": "U2",
+          "pin": "14"
+        },
+        {
+          "componentRef": "C4",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J_UART",
+          "pin": "1"
+        },
+        {
+          "componentRef": "J_UPDI",
+          "pin": "1"
+        },
+        {
+          "componentRef": "J_TWI",
+          "pin": "1"
+        },
+        {
+          "componentRef": "J_PROT",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R4",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C5",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R6",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C6",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J_ACS",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C9",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J_NTC",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C10",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J_FB",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R12",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C11",
+          "pin": "2"
+        },
+        {
+          "componentRef": "U4",
+          "pin": "4"
+        },
+        {
+          "componentRef": "U4",
+          "pin": "5"
+        },
+        {
+          "componentRef": "C12",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R14",
+          "pin": "2"
+        },
+        {
+          "componentRef": "Q1",
+          "pin": "2"
+        }
+      ],
+      "class": "ground"
+    },
+    {
+      "id": "n-vin-or",
+      "name": "VIN_OR",
+      "nodes": [
+        {
+          "componentRef": "D1",
+          "pin": "1"
+        },
+        {
+          "componentRef": "D2",
+          "pin": "1"
+        },
+        {
+          "componentRef": "U1",
+          "pin": "1"
+        },
+        {
+          "componentRef": "C1",
+          "pin": "1"
+        }
+      ],
+      "class": "power"
+    },
+    {
+      "id": "n-vdd5",
+      "name": "VDD5",
+      "nodes": [
+        {
+          "componentRef": "U1",
+          "pin": "3"
+        },
+        {
+          "componentRef": "C2",
+          "pin": "1"
+        },
+        {
+          "componentRef": "C3",
+          "pin": "1"
+        },
+        {
+          "componentRef": "U2",
+          "pin": "1"
+        },
+        {
+          "componentRef": "C4",
+          "pin": "1"
+        },
+        {
+          "componentRef": "J_UART",
+          "pin": "4"
+        },
+        {
+          "componentRef": "J_UPDI",
+          "pin": "3"
+        },
+        {
+          "componentRef": "J_TWI",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J_PROT",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R1",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R2",
+          "pin": "1"
+        },
+        {
+          "componentRef": "J_ACS",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R8",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R15",
+          "pin": "1"
+        },
+        {
+          "componentRef": "U4",
+          "pin": "8"
+        },
+        {
+          "componentRef": "C12",
+          "pin": "1"
+        }
+      ],
+      "class": "power"
+    },
+    {
+      "id": "n-v-psu-adc",
+      "name": "V_PSU_ADC",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J_SENSE",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R4",
+          "pin": "1"
+        },
+        {
+          "componentRef": "C5",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-ntc",
+      "name": "NTC",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "3"
+        },
+        {
+          "componentRef": "J_NTC",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R8",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C10",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-v-bat-adc",
+      "name": "V_BAT_ADC",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "4"
+        },
+        {
+          "componentRef": "J_SENSE",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R6",
+          "pin": "1"
+        },
+        {
+          "componentRef": "C6",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-i-acs-adc",
+      "name": "I_ACS_ADC",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "5"
+        },
+        {
+          "componentRef": "R7",
+          "pin": "2"
+        },
+        {
+          "componentRef": "C9",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-fb-pwm",
+      "name": "FB_PWM",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "6"
+        },
+        {
+          "componentRef": "R11",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R15",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-hw-fault",
+      "name": "HW_FAULT",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "7"
+        },
+        {
+          "componentRef": "J_PROT",
+          "pin": "4"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-i2c-sda",
+      "name": "I2C_SDA",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "8"
+        },
+        {
+          "componentRef": "J_TWI",
+          "pin": "3"
+        },
+        {
+          "componentRef": "R1",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-i2c-scl",
+      "name": "I2C_SCL",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "9"
+        },
+        {
+          "componentRef": "J_TWI",
+          "pin": "4"
+        },
+        {
+          "componentRef": "R2",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-updi",
+      "name": "UPDI",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "10"
+        },
+        {
+          "componentRef": "J_UPDI",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-uart-tx",
+      "name": "UART_TX",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "11"
+        },
+        {
+          "componentRef": "J_UART",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-uart-rx",
+      "name": "UART_RX",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "12"
+        },
+        {
+          "componentRef": "J_UART",
+          "pin": "3"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-charge-en",
+      "name": "CHARGE_EN",
+      "nodes": [
+        {
+          "componentRef": "U2",
+          "pin": "13"
+        },
+        {
+          "componentRef": "J_PROT",
+          "pin": "3"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-acs-raw",
+      "name": "ACS_RAW",
+      "nodes": [
+        {
+          "componentRef": "J_ACS",
+          "pin": "3"
+        },
+        {
+          "componentRef": "R7",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-adj",
+      "name": "ADJ",
+      "nodes": [
+        {
+          "componentRef": "J_FB",
+          "pin": "1"
+        },
+        {
+          "componentRef": "U4",
+          "pin": "3"
+        },
+        {
+          "componentRef": "R10",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-v-cmd",
+      "name": "V_CMD",
+      "nodes": [
+        {
+          "componentRef": "R11",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R12",
+          "pin": "1"
+        },
+        {
+          "componentRef": "C11",
+          "pin": "1"
+        },
+        {
+          "componentRef": "U4",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-fb-op-out",
+      "name": "FB_OP_OUT",
+      "nodes": [
+        {
+          "componentRef": "U4",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R13",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-fb-unused-out",
+      "name": "FB_UNUSED_OUT",
+      "nodes": [
+        {
+          "componentRef": "U4",
+          "pin": "6"
+        },
+        {
+          "componentRef": "U4",
+          "pin": "7"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-fb-gate",
+      "name": "FB_GATE",
+      "nodes": [
+        {
+          "componentRef": "R13",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R14",
+          "pin": "1"
+        },
+        {
+          "componentRef": "Q1",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-fb-drain",
+      "name": "FB_DRAIN",
+      "nodes": [
+        {
+          "componentRef": "Q1",
+          "pin": "3"
+        },
+        {
+          "componentRef": "RV1",
+          "pin": "2"
+        },
+        {
+          "componentRef": "RV1",
+          "pin": "3"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "n-fb-limit",
+      "name": "FB_LIMIT",
+      "nodes": [
+        {
+          "componentRef": "RV1",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R10",
+          "pin": "2"
+        }
+      ],
+      "class": "signal"
+    }
+  ],
+  "boardNotes": [
+    {
+      "id": "note1",
+      "text": "POWER",
+      "at": {
+        "col": 4,
+        "row": 0
+      },
+      "sizeMm": 1
+    },
+    {
+      "id": "note2",
+      "text": "MCU",
+      "at": {
+        "col": 14,
+        "row": 0
+      },
+      "sizeMm": 1
+    },
+    {
+      "id": "note3",
+      "text": "INTERFACES",
+      "at": {
+        "col": 26,
+        "row": 0
+      },
+      "sizeMm": 1
+    },
+    {
+      "id": "note4",
+      "text": "ADC / SENSE",
+      "at": {
+        "col": 4,
+        "row": 10
+      },
+      "sizeMm": 1
+    },
+    {
+      "id": "note5",
+      "text": "FB BASELINE",
+      "at": {
+        "col": 26,
+        "row": 9
+      },
+      "sizeMm": 1
+    }
+  ]
+}
