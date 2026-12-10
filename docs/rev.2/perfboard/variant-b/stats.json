@@ -1,0 +1,16 @@
+{
+  "parts": 38,
+  "pins": 106,
+  "nets": 25,
+  "external": 13,
+  "wires": 66,
+  "buses": 4,
+  "physicalPieces": 70,
+  "busTaps": 19,
+  "equivalentLinks": 81,
+  "maxWiresPerPad": 3,
+  "maxConductorPiecesPerPad": 3,
+  "wireMm": 1059,
+  "busMm": 153,
+  "totalStraightMm": 1211
+}

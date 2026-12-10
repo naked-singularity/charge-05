@@ -1,0 +1,5 @@
+"Bus","Net","Name","Start","End","Straight mm","Solder taps","Reserved empty holes (no other connections)"
+"B01","GND","Interface / MCU ground","04B","33B","73.7","J_PWR.3 04B; C4.2 18B; J_UART.1 24B; J_UPDI.1 27B; J_TWI.1 30B; J_PROT.1 33B","05B 06B 07B 08B 09B 10B 11B 12B 13B 14B 15B 16B 17B 19B 20B 21B 22B 23B 25B 26B 28B 29B 31B 32B"
+"B02","GND","Analog return","12M","12Y","30.5","R4.2 12M; C5.2 12O; R6.2 12Q; C6.2 12S; C9.2 12U; C10.2 12Y","12N 12P 12R 12T 12V 12W 12X"
+"B03","GND","FB local return","34K","34Y","35.6","C11.2 34K; R12.2 34M; C12.2 34P; J_FB.2 34Y","34L 34N 34O 34Q 34R 34S 34T 34U 34V 34W 34X"
+"B04","VDD5","Regulator output","11E","11J","12.7","U1.3 11E; C2.1 11G; C3.1 11J","11F 11H 11I"

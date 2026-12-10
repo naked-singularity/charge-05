@@ -105,3 +105,6 @@
 
 ### Rev.2 — perfboard A (2026-12-10)
 [Монтажная карта](rev.2/perfboard/README.md): JS solve/render выполнены, {"parts":38,"pins":106,"nets":25,"wires":81,"maxWiresPerPad":3,"totalStraightMm":1091,"external":13}. Состав и pin-to-net сверены с netlist, проверены координаты, уникальность отверстий, условные тела, связность внутренней сети. Не полный DRC/LVS или проверка физической вместимости; HTML UI/визуальный рендер и аппаратные испытания не выполнены. AVR build/flash нет.
+
+### Rev.2 — perfboard B (2026-12-10)
+[Вариант B](rev.2/perfboard/variant-b/README.md): JS solve/render выполнены; {"parts":38,"pins":106,"nets":25,"external":13,"wires":66,"buses":4,"physicalPieces":70,"busTaps":19,"equivalentLinks":81,"maxWiresPerPad":3,"maxConductorPiecesPerPad":3,"wireMm":1059,"busMm":153,"totalStraightMm":1211}. Проверены соответствие внутреннего и внешнего состава netlist, координаты/корпуса, шины прямые без чужих контактов и взаимных пересечений, связность сетей. Все другие проводники изолированы; реальные зазоры/пайка, UI и аппаратная проверка не выполнены. AVR build/flash нет.
