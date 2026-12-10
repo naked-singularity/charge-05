@@ -1,0 +1,3538 @@
+{
+  "routes": [
+    {
+      "net": "VIN_OR",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          17,
+          2
+        ],
+        [
+          16,
+          2
+        ],
+        [
+          16,
+          1
+        ],
+        [
+          16,
+          0
+        ]
+      ],
+      "note": "Local U1.1 / C1.1"
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          18,
+          2
+        ],
+        [
+          18,
+          1
+        ],
+        [
+          18,
+          0
+        ],
+        [
+          17,
+          0
+        ]
+      ],
+      "note": "Local U1.2 / C1.2"
+    },
+    {
+      "net": "VDD5",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          19,
+          2
+        ],
+        [
+          19,
+          1
+        ],
+        [
+          19,
+          0
+        ]
+      ],
+      "note": "Local U1.3 / C2.1"
+    },
+    {
+      "net": "VDD5",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          0,
+          10
+        ],
+        [
+          0,
+          11
+        ]
+      ],
+      "note": "Local U2.1 / C4.1"
+    },
+    {
+      "net": "GND",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          7
+        ],
+        [
+          0,
+          8
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          1,
+          9
+        ],
+        [
+          1,
+          10
+        ],
+        [
+          1,
+          11
+        ]
+      ],
+      "note": "Local U2.14 / C4.2"
+    },
+    {
+      "net": "VDD5",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          19,
+          6
+        ],
+        [
+          19,
+          5
+        ]
+      ],
+      "note": "Local U4.8 / C12.1"
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          15,
+          9
+        ],
+        [
+          16,
+          9
+        ],
+        [
+          17,
+          9
+        ],
+        [
+          17,
+          8
+        ],
+        [
+          17,
+          7
+        ],
+        [
+          17,
+          6
+        ],
+        [
+          17,
+          5
+        ],
+        [
+          17,
+          4
+        ],
+        [
+          17,
+          3
+        ],
+        [
+          18,
+          3
+        ],
+        [
+          19,
+          3
+        ],
+        [
+          19,
+          4
+        ]
+      ],
+      "note": "Local U4.4 / C12.2"
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          15,
+          9
+        ],
+        [
+          16,
+          9
+        ],
+        [
+          17,
+          9
+        ],
+        [
+          18,
+          9
+        ],
+        [
+          19,
+          9
+        ]
+      ],
+      "note": "Local U4.4 / U4.5"
+    },
+    {
+      "net": "FB_UNUSED_OUT",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          19,
+          8
+        ],
+        [
+          19,
+          7
+        ]
+      ],
+      "note": "Local U4.6 / U4.7"
+    },
+    {
+      "net": "FB_DRAIN",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          16,
+          13
+        ],
+        [
+          15,
+          13
+        ]
+      ],
+      "note": "Local RV1.2 / RV1.3"
+    },
+    {
+      "net": "V_PSU_ADC",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          1,
+          10
+        ],
+        [
+          1,
+          11
+        ],
+        [
+          1,
+          12
+        ]
+      ],
+      "note": "Local U2.2 / C5.1"
+    },
+    {
+      "net": "V_BAT_ADC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          3,
+          10
+        ],
+        [
+          3,
+          11
+        ]
+      ],
+      "note": "Local U2.4 / C6.1"
+    },
+    {
+      "net": "I_ACS_ADC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          4,
+          10
+        ],
+        [
+          4,
+          9
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          7,
+          10
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          7,
+          12
+        ],
+        [
+          6,
+          12
+        ],
+        [
+          5,
+          12
+        ],
+        [
+          5,
+          11
+        ]
+      ],
+      "note": "Local U2.5 / C9.1"
+    },
+    {
+      "net": "NTC",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          2,
+          10
+        ],
+        [
+          2,
+          11
+        ],
+        [
+          2,
+          12
+        ],
+        [
+          3,
+          12
+        ]
+      ],
+      "note": "Local U2.3 / C10.1"
+    },
+    {
+      "net": "FB_GATE",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          13,
+          7
+        ],
+        [
+          13,
+          8
+        ],
+        [
+          13,
+          9
+        ]
+      ],
+      "note": "Local R13.2 / Q1.G"
+    },
+    {
+      "net": "V_PSU_ADC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          1,
+          12
+        ],
+        [
+          2,
+          12
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "V_PSU_ADC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          1,
+          12
+        ],
+        [
+          0,
+          12
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "V_BAT_ADC",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          3,
+          11
+        ],
+        [
+          3,
+          12
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          2,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "V_BAT_ADC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          2,
+          13
+        ],
+        [
+          3,
+          13
+        ],
+        [
+          4,
+          13
+        ],
+        [
+          5,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "NTC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          8,
+          13
+        ],
+        [
+          9,
+          13
+        ],
+        [
+          9,
+          12
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          8,
+          10
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "NTC",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          2,
+          10
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          2,
+          8
+        ],
+        [
+          2,
+          7
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          4,
+          7
+        ],
+        [
+          5,
+          7
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          10,
+          7
+        ],
+        [
+          10,
+          8
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          9,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "I_ACS_ADC",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          7,
+          11
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          10,
+          12
+        ],
+        [
+          11,
+          12
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "ACS_RAW",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          13,
+          13
+        ],
+        [
+          13,
+          12
+        ],
+        [
+          12,
+          12
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          11,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "FB_PWM",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          5,
+          10
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          8,
+          8
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "FB_PWM",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          8,
+          8
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          9,
+          7
+        ],
+        [
+          10,
+          7
+        ],
+        [
+          10,
+          6
+        ],
+        [
+          11,
+          6
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "V_CMD",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          11,
+          7
+        ],
+        [
+          12,
+          7
+        ],
+        [
+          12,
+          6
+        ],
+        [
+          12,
+          5
+        ],
+        [
+          11,
+          5
+        ],
+        [
+          10,
+          5
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          9,
+          6
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "V_CMD",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          12,
+          5
+        ],
+        [
+          13,
+          5
+        ],
+        [
+          13,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "V_CMD",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          13,
+          5
+        ],
+        [
+          14,
+          5
+        ],
+        [
+          14,
+          6
+        ],
+        [
+          14,
+          7
+        ],
+        [
+          15,
+          7
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "FB_GATE",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          13,
+          9
+        ],
+        [
+          12,
+          9
+        ],
+        [
+          11,
+          9
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "FB_DRAIN",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          13,
+          11
+        ],
+        [
+          14,
+          11
+        ],
+        [
+          15,
+          11
+        ],
+        [
+          15,
+          12
+        ],
+        [
+          15,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "FB_LIMIT",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          17,
+          13
+        ],
+        [
+          17,
+          12
+        ],
+        [
+          17,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "ADJ",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          18,
+          11
+        ],
+        [
+          18,
+          10
+        ],
+        [
+          17,
+          10
+        ],
+        [
+          16,
+          10
+        ],
+        [
+          16,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "ADJ",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          16,
+          10
+        ],
+        [
+          15,
+          10
+        ],
+        [
+          14,
+          10
+        ],
+        [
+          14,
+          9
+        ],
+        [
+          14,
+          8
+        ],
+        [
+          15,
+          8
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "FB_OP_OUT",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          15,
+          6
+        ],
+        [
+          14,
+          6
+        ],
+        [
+          13,
+          6
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "PSU_AUX",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          13,
+          0
+        ],
+        [
+          13,
+          1
+        ],
+        [
+          13,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "BAT_AUX",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          12,
+          0
+        ],
+        [
+          12,
+          1
+        ],
+        [
+          13,
+          1
+        ],
+        [
+          14,
+          1
+        ],
+        [
+          14,
+          0
+        ],
+        [
+          15,
+          0
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VIN_OR",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          15,
+          1
+        ],
+        [
+          16,
+          1
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VIN_OR",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          12,
+          2
+        ],
+        [
+          12,
+          3
+        ],
+        [
+          13,
+          3
+        ],
+        [
+          14,
+          3
+        ],
+        [
+          15,
+          3
+        ],
+        [
+          16,
+          3
+        ],
+        [
+          16,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          18,
+          2
+        ],
+        [
+          18,
+          3
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          0,
+          13
+        ],
+        [
+          1,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          4,
+          11
+        ],
+        [
+          4,
+          12
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          19,
+          9
+        ],
+        [
+          19,
+          10
+        ],
+        [
+          19,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          1,
+          11
+        ],
+        [
+          1,
+          12
+        ],
+        [
+          1,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          6,
+          13
+        ],
+        [
+          6,
+          12
+        ],
+        [
+          6,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          6,
+          11
+        ],
+        [
+          6,
+          12
+        ],
+        [
+          5,
+          12
+        ],
+        [
+          4,
+          12
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          11,
+          0
+        ],
+        [
+          10,
+          0
+        ],
+        [
+          9,
+          0
+        ],
+        [
+          8,
+          0
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          15,
+          9
+        ],
+        [
+          15,
+          10
+        ],
+        [
+          14,
+          10
+        ],
+        [
+          13,
+          10
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          1,
+          0
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          0,
+          3
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          7,
+          5
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          10,
+          5
+        ],
+        [
+          10,
+          6
+        ],
+        [
+          10,
+          7
+        ],
+        [
+          10,
+          8
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          10,
+          10
+        ],
+        [
+          10,
+          11
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          8,
+          11
+        ],
+        [
+          7,
+          11
+        ],
+        [
+          6,
+          11
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          6,
+          13
+        ],
+        [
+          7,
+          13
+        ],
+        [
+          7,
+          12
+        ],
+        [
+          8,
+          12
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          8,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          6,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          13,
+          10
+        ],
+        [
+          12,
+          10
+        ],
+        [
+          12,
+          11
+        ],
+        [
+          12,
+          12
+        ],
+        [
+          12,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          15,
+          9
+        ],
+        [
+          14,
+          9
+        ],
+        [
+          14,
+          8
+        ],
+        [
+          13,
+          8
+        ],
+        [
+          12,
+          8
+        ],
+        [
+          11,
+          8
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          11,
+          0
+        ],
+        [
+          11,
+          1
+        ],
+        [
+          11,
+          2
+        ],
+        [
+          11,
+          3
+        ],
+        [
+          11,
+          4
+        ],
+        [
+          12,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          11,
+          3
+        ],
+        [
+          12,
+          3
+        ],
+        [
+          13,
+          3
+        ],
+        [
+          14,
+          3
+        ],
+        [
+          15,
+          3
+        ],
+        [
+          16,
+          3
+        ],
+        [
+          17,
+          3
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          6,
+          2
+        ],
+        [
+          6,
+          3
+        ],
+        [
+          5,
+          3
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "GND",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          7,
+          5
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          8,
+          6
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          18,
+          4
+        ],
+        [
+          18,
+          5
+        ],
+        [
+          19,
+          5
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          10,
+          2
+        ],
+        [
+          10,
+          3
+        ],
+        [
+          10,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          9,
+          10
+        ],
+        [
+          9,
+          9
+        ],
+        [
+          9,
+          8
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          19,
+          2
+        ],
+        [
+          19,
+          3
+        ],
+        [
+          18,
+          3
+        ],
+        [
+          18,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          6,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          7,
+          1
+        ],
+        [
+          8,
+          1
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          8,
+          1
+        ],
+        [
+          9,
+          1
+        ],
+        [
+          10,
+          1
+        ],
+        [
+          10,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "bus",
+      "side": "bottom",
+      "path": [
+        [
+          3,
+          1
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          6,
+          0
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          10,
+          4
+        ],
+        [
+          10,
+          5
+        ],
+        [
+          9,
+          5
+        ],
+        [
+          8,
+          5
+        ],
+        [
+          7,
+          5
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          7,
+          7
+        ],
+        [
+          7,
+          8
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          9,
+          9
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          9,
+          10
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          9,
+          12
+        ],
+        [
+          9,
+          13
+        ],
+        [
+          10,
+          13
+        ],
+        [
+          11,
+          13
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          18,
+          5
+        ],
+        [
+          17,
+          5
+        ],
+        [
+          16,
+          5
+        ],
+        [
+          15,
+          5
+        ],
+        [
+          14,
+          5
+        ],
+        [
+          13,
+          5
+        ],
+        [
+          12,
+          5
+        ],
+        [
+          11,
+          5
+        ],
+        [
+          11,
+          4
+        ],
+        [
+          10,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "VDD5",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          9,
+          9
+        ],
+        [
+          8,
+          9
+        ],
+        [
+          7,
+          9
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          5,
+          9
+        ],
+        [
+          4,
+          9
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          2,
+          9
+        ],
+        [
+          1,
+          9
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "I2C_SDA",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          8,
+          2
+        ],
+        [
+          9,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "I2C_SDA",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          6,
+          4
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          7,
+          3
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          8,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "I2C_SCL",
+      "kind": "track",
+      "side": "bottom",
+      "path": [
+        [
+          8,
+          3
+        ],
+        [
+          8,
+          4
+        ],
+        [
+          9,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "I2C_SCL",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          5,
+          4
+        ],
+        [
+          6,
+          4
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          8,
+          4
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "UART_TX",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          3,
+          4
+        ],
+        [
+          3,
+          3
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "UART_RX",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          2,
+          4
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          2
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "UPDI",
+      "kind": "top-jumper",
+      "side": "top",
+      "path": [
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          6,
+          1
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "CHARGE_EN",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          1,
+          4
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          3,
+          0
+        ]
+      ],
+      "note": ""
+    },
+    {
+      "net": "HW_FAULT",
+      "kind": "bottom-jumper",
+      "side": "bottom",
+      "path": [
+        [
+          6,
+          10
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          6
+        ],
+        [
+          6,
+          5
+        ],
+        [
+          5,
+          5
+        ],
+        [
+          4,
+          5
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          4,
+          0
+        ]
+      ],
+      "note": ""
+    }
+  ],
+  "stats": {
+    "buses": 14,
+    "tracks": 34,
+    "top": 17,
+    "bottom": 14,
+    "steps": 326,
+    "copperHoles": 186,
+    "maxBottomWireOverlap": 3,
+    "maxTopWireOverlap": 2
+  },
+  "colors": {
+    "GND": "#91a7b9",
+    "VDD5": "#f05b65",
+    "VIN_OR": "#f0ad42",
+    "PSU_AUX": "#d6a54b",
+    "BAT_AUX": "#be8a60",
+    "V_PSU_ADC": "#27cbd1",
+    "V_BAT_ADC": "#5ba9f7",
+    "I_ACS_ADC": "#79ce8d",
+    "NTC": "#bd89ef",
+    "FB_PWM": "#f5c04a",
+    "V_CMD": "#d58df1",
+    "ADJ": "#fa8ca8",
+    "FB_GATE": "#f1a35e",
+    "FB_DRAIN": "#b7a0ed",
+    "FB_LIMIT": "#e1b5f4",
+    "FB_OP_OUT": "#55d2ca",
+    "FB_UNUSED_OUT": "#9fb1c0",
+    "UART_TX": "#aad26c",
+    "UART_RX": "#65c69c",
+    "UPDI": "#c5a7fa",
+    "I2C_SDA": "#78aeff",
+    "I2C_SCL": "#9ddaf8",
+    "CHARGE_EN": "#e8b1ab",
+    "HW_FAULT": "#f77a93",
+    "ACS_RAW": "#9bdc60"
+  },
+  "pins": [
+    {
+      "pin": "1",
+      "net": "PSU_AUX",
+      "x": 13,
+      "y": 0,
+      "nativePin": "1",
+      "ref": "J_PWR",
+      "key": "J_PWR.1",
+      "i": 13
+    },
+    {
+      "pin": "2",
+      "net": "BAT_AUX",
+      "x": 12,
+      "y": 0,
+      "nativePin": "2",
+      "ref": "J_PWR",
+      "key": "J_PWR.2",
+      "i": 12
+    },
+    {
+      "pin": "3",
+      "net": "GND",
+      "x": 11,
+      "y": 0,
+      "nativePin": "3",
+      "ref": "J_PWR",
+      "key": "J_PWR.3",
+      "i": 11
+    },
+    {
+      "pin": "1",
+      "net": "PSU_AUX",
+      "x": 13,
+      "y": 2,
+      "nativePin": "2",
+      "ref": "D1",
+      "key": "D1.1",
+      "i": 53
+    },
+    {
+      "pin": "2",
+      "net": "VIN_OR",
+      "x": 12,
+      "y": 2,
+      "nativePin": "1",
+      "ref": "D1",
+      "key": "D1.2",
+      "i": 52
+    },
+    {
+      "pin": "1",
+      "net": "BAT_AUX",
+      "x": 15,
+      "y": 0,
+      "nativePin": "2",
+      "ref": "D2",
+      "key": "D2.1",
+      "i": 15
+    },
+    {
+      "pin": "2",
+      "net": "VIN_OR",
+      "x": 15,
+      "y": 1,
+      "nativePin": "1",
+      "ref": "D2",
+      "key": "D2.2",
+      "i": 35
+    },
+    {
+      "pin": "1",
+      "net": "VIN_OR",
+      "x": 17,
+      "y": 2,
+      "nativePin": "1",
+      "ref": "U1",
+      "key": "U1.1",
+      "i": 57
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 18,
+      "y": 2,
+      "nativePin": "2",
+      "ref": "U1",
+      "key": "U1.2",
+      "i": 58
+    },
+    {
+      "pin": "3",
+      "net": "VDD5",
+      "x": 19,
+      "y": 2,
+      "nativePin": "3",
+      "ref": "U1",
+      "key": "U1.3",
+      "i": 59
+    },
+    {
+      "pin": "1",
+      "net": "VIN_OR",
+      "x": 16,
+      "y": 0,
+      "nativePin": "1",
+      "ref": "C1",
+      "key": "C1.1",
+      "i": 16
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 17,
+      "y": 0,
+      "nativePin": "2",
+      "ref": "C1",
+      "key": "C1.2",
+      "i": 17
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 19,
+      "y": 0,
+      "nativePin": "1",
+      "ref": "C2",
+      "key": "C2.1",
+      "i": 19
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 18,
+      "y": 0,
+      "nativePin": "2",
+      "ref": "C2",
+      "key": "C2.2",
+      "i": 18
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 18,
+      "y": 4,
+      "nativePin": "1",
+      "ref": "C3",
+      "key": "C3.1",
+      "i": 98
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 17,
+      "y": 4,
+      "nativePin": "2",
+      "ref": "C3",
+      "key": "C3.2",
+      "i": 97
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 0,
+      "y": 10,
+      "nativePin": "1",
+      "ref": "U2",
+      "key": "U2.1",
+      "i": 200
+    },
+    {
+      "pin": "2",
+      "net": "V_PSU_ADC",
+      "x": 1,
+      "y": 10,
+      "nativePin": "2",
+      "ref": "U2",
+      "key": "U2.2",
+      "i": 201
+    },
+    {
+      "pin": "3",
+      "net": "NTC",
+      "x": 2,
+      "y": 10,
+      "nativePin": "3",
+      "ref": "U2",
+      "key": "U2.3",
+      "i": 202
+    },
+    {
+      "pin": "4",
+      "net": "V_BAT_ADC",
+      "x": 3,
+      "y": 10,
+      "nativePin": "4",
+      "ref": "U2",
+      "key": "U2.4",
+      "i": 203
+    },
+    {
+      "pin": "5",
+      "net": "I_ACS_ADC",
+      "x": 4,
+      "y": 10,
+      "nativePin": "5",
+      "ref": "U2",
+      "key": "U2.5",
+      "i": 204
+    },
+    {
+      "pin": "6",
+      "net": "FB_PWM",
+      "x": 5,
+      "y": 10,
+      "nativePin": "6",
+      "ref": "U2",
+      "key": "U2.6",
+      "i": 205
+    },
+    {
+      "pin": "7",
+      "net": "HW_FAULT",
+      "x": 6,
+      "y": 10,
+      "nativePin": "7",
+      "ref": "U2",
+      "key": "U2.7",
+      "i": 206
+    },
+    {
+      "pin": "8",
+      "net": "I2C_SDA",
+      "x": 6,
+      "y": 4,
+      "nativePin": "8",
+      "ref": "U2",
+      "key": "U2.8",
+      "i": 86
+    },
+    {
+      "pin": "9",
+      "net": "I2C_SCL",
+      "x": 5,
+      "y": 4,
+      "nativePin": "9",
+      "ref": "U2",
+      "key": "U2.9",
+      "i": 85
+    },
+    {
+      "pin": "10",
+      "net": "UPDI",
+      "x": 4,
+      "y": 4,
+      "nativePin": "10",
+      "ref": "U2",
+      "key": "U2.10",
+      "i": 84
+    },
+    {
+      "pin": "11",
+      "net": "UART_TX",
+      "x": 3,
+      "y": 4,
+      "nativePin": "11",
+      "ref": "U2",
+      "key": "U2.11",
+      "i": 83
+    },
+    {
+      "pin": "12",
+      "net": "UART_RX",
+      "x": 2,
+      "y": 4,
+      "nativePin": "12",
+      "ref": "U2",
+      "key": "U2.12",
+      "i": 82
+    },
+    {
+      "pin": "13",
+      "net": "CHARGE_EN",
+      "x": 1,
+      "y": 4,
+      "nativePin": "13",
+      "ref": "U2",
+      "key": "U2.13",
+      "i": 81
+    },
+    {
+      "pin": "14",
+      "net": "GND",
+      "x": 0,
+      "y": 4,
+      "nativePin": "14",
+      "ref": "U2",
+      "key": "U2.14",
+      "i": 80
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 0,
+      "y": 11,
+      "nativePin": "1",
+      "ref": "C4",
+      "key": "C4.1",
+      "i": 220
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 1,
+      "y": 11,
+      "nativePin": "2",
+      "ref": "C4",
+      "key": "C4.2",
+      "i": 221
+    },
+    {
+      "pin": "1",
+      "net": "GND",
+      "x": 0,
+      "y": 2,
+      "nativePin": "1",
+      "ref": "J_UART",
+      "key": "J_UART.1",
+      "i": 40
+    },
+    {
+      "pin": "2",
+      "net": "UART_TX",
+      "x": 1,
+      "y": 2,
+      "nativePin": "2",
+      "ref": "J_UART",
+      "key": "J_UART.2",
+      "i": 41
+    },
+    {
+      "pin": "3",
+      "net": "UART_RX",
+      "x": 2,
+      "y": 2,
+      "nativePin": "3",
+      "ref": "J_UART",
+      "key": "J_UART.3",
+      "i": 42
+    },
+    {
+      "pin": "4",
+      "net": "VDD5",
+      "x": 3,
+      "y": 2,
+      "nativePin": "4",
+      "ref": "J_UART",
+      "key": "J_UART.4",
+      "i": 43
+    },
+    {
+      "pin": "1",
+      "net": "GND",
+      "x": 6,
+      "y": 2,
+      "nativePin": "1",
+      "ref": "J_UPDI",
+      "key": "J_UPDI.1",
+      "i": 46
+    },
+    {
+      "pin": "2",
+      "net": "UPDI",
+      "x": 6,
+      "y": 1,
+      "nativePin": "2",
+      "ref": "J_UPDI",
+      "key": "J_UPDI.2",
+      "i": 26
+    },
+    {
+      "pin": "3",
+      "net": "VDD5",
+      "x": 6,
+      "y": 0,
+      "nativePin": "3",
+      "ref": "J_UPDI",
+      "key": "J_UPDI.3",
+      "i": 6
+    },
+    {
+      "pin": "1",
+      "net": "GND",
+      "x": 8,
+      "y": 0,
+      "nativePin": "1",
+      "ref": "J_TWI",
+      "key": "J_TWI.1",
+      "i": 8
+    },
+    {
+      "pin": "2",
+      "net": "VDD5",
+      "x": 8,
+      "y": 1,
+      "nativePin": "2",
+      "ref": "J_TWI",
+      "key": "J_TWI.2",
+      "i": 28
+    },
+    {
+      "pin": "3",
+      "net": "I2C_SDA",
+      "x": 8,
+      "y": 2,
+      "nativePin": "3",
+      "ref": "J_TWI",
+      "key": "J_TWI.3",
+      "i": 48
+    },
+    {
+      "pin": "4",
+      "net": "I2C_SCL",
+      "x": 8,
+      "y": 3,
+      "nativePin": "4",
+      "ref": "J_TWI",
+      "key": "J_TWI.4",
+      "i": 68
+    },
+    {
+      "pin": "1",
+      "net": "GND",
+      "x": 1,
+      "y": 0,
+      "nativePin": "1",
+      "ref": "J_PROT",
+      "key": "J_PROT.1",
+      "i": 1
+    },
+    {
+      "pin": "2",
+      "net": "VDD5",
+      "x": 2,
+      "y": 0,
+      "nativePin": "2",
+      "ref": "J_PROT",
+      "key": "J_PROT.2",
+      "i": 2
+    },
+    {
+      "pin": "3",
+      "net": "CHARGE_EN",
+      "x": 3,
+      "y": 0,
+      "nativePin": "3",
+      "ref": "J_PROT",
+      "key": "J_PROT.3",
+      "i": 3
+    },
+    {
+      "pin": "4",
+      "net": "HW_FAULT",
+      "x": 4,
+      "y": 0,
+      "nativePin": "4",
+      "ref": "J_PROT",
+      "key": "J_PROT.4",
+      "i": 4
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 10,
+      "y": 2,
+      "nativePin": "1",
+      "ref": "R1",
+      "key": "R1.1",
+      "i": 50
+    },
+    {
+      "pin": "2",
+      "net": "I2C_SDA",
+      "x": 9,
+      "y": 2,
+      "nativePin": "2",
+      "ref": "R1",
+      "key": "R1.2",
+      "i": 49
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 10,
+      "y": 4,
+      "nativePin": "1",
+      "ref": "R2",
+      "key": "R2.1",
+      "i": 90
+    },
+    {
+      "pin": "2",
+      "net": "I2C_SCL",
+      "x": 9,
+      "y": 4,
+      "nativePin": "2",
+      "ref": "R2",
+      "key": "R2.2",
+      "i": 89
+    },
+    {
+      "pin": "1",
+      "net": "V_PSU_ADC",
+      "x": 2,
+      "y": 12,
+      "nativePin": "1",
+      "ref": "J_SENSE",
+      "key": "J_SENSE.1",
+      "i": 242
+    },
+    {
+      "pin": "2",
+      "net": "V_BAT_ADC",
+      "x": 2,
+      "y": 13,
+      "nativePin": "2",
+      "ref": "J_SENSE",
+      "key": "J_SENSE.2",
+      "i": 262
+    },
+    {
+      "pin": "1",
+      "net": "V_PSU_ADC",
+      "x": 0,
+      "y": 12,
+      "nativePin": "1",
+      "ref": "R4",
+      "key": "R4.1",
+      "i": 240
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 0,
+      "y": 13,
+      "nativePin": "2",
+      "ref": "R4",
+      "key": "R4.2",
+      "i": 260
+    },
+    {
+      "pin": "1",
+      "net": "V_PSU_ADC",
+      "x": 1,
+      "y": 12,
+      "nativePin": "1",
+      "ref": "C5",
+      "key": "C5.1",
+      "i": 241
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 1,
+      "y": 13,
+      "nativePin": "2",
+      "ref": "C5",
+      "key": "C5.2",
+      "i": 261
+    },
+    {
+      "pin": "1",
+      "net": "V_BAT_ADC",
+      "x": 5,
+      "y": 13,
+      "nativePin": "1",
+      "ref": "R6",
+      "key": "R6.1",
+      "i": 265
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 6,
+      "y": 13,
+      "nativePin": "2",
+      "ref": "R6",
+      "key": "R6.2",
+      "i": 266
+    },
+    {
+      "pin": "1",
+      "net": "V_BAT_ADC",
+      "x": 3,
+      "y": 11,
+      "nativePin": "1",
+      "ref": "C6",
+      "key": "C6.1",
+      "i": 223
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 4,
+      "y": 11,
+      "nativePin": "2",
+      "ref": "C6",
+      "key": "C6.2",
+      "i": 224
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 11,
+      "y": 13,
+      "nativePin": "1",
+      "ref": "J_ACS",
+      "key": "J_ACS.1",
+      "i": 271
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 12,
+      "y": 13,
+      "nativePin": "2",
+      "ref": "J_ACS",
+      "key": "J_ACS.2",
+      "i": 272
+    },
+    {
+      "pin": "3",
+      "net": "ACS_RAW",
+      "x": 13,
+      "y": 13,
+      "nativePin": "3",
+      "ref": "J_ACS",
+      "key": "J_ACS.3",
+      "i": 273
+    },
+    {
+      "pin": "1",
+      "net": "ACS_RAW",
+      "x": 11,
+      "y": 11,
+      "nativePin": "1",
+      "ref": "R7",
+      "key": "R7.1",
+      "i": 231
+    },
+    {
+      "pin": "2",
+      "net": "I_ACS_ADC",
+      "x": 11,
+      "y": 12,
+      "nativePin": "2",
+      "ref": "R7",
+      "key": "R7.2",
+      "i": 251
+    },
+    {
+      "pin": "1",
+      "net": "I_ACS_ADC",
+      "x": 5,
+      "y": 11,
+      "nativePin": "1",
+      "ref": "C9",
+      "key": "C9.1",
+      "i": 225
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 6,
+      "y": 11,
+      "nativePin": "2",
+      "ref": "C9",
+      "key": "C9.2",
+      "i": 226
+    },
+    {
+      "pin": "1",
+      "net": "NTC",
+      "x": 8,
+      "y": 13,
+      "nativePin": "1",
+      "ref": "J_NTC",
+      "key": "J_NTC.1",
+      "i": 268
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 8,
+      "y": 12,
+      "nativePin": "2",
+      "ref": "J_NTC",
+      "key": "J_NTC.2",
+      "i": 248
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 9,
+      "y": 10,
+      "nativePin": "1",
+      "ref": "R8",
+      "key": "R8.1",
+      "i": 209
+    },
+    {
+      "pin": "2",
+      "net": "NTC",
+      "x": 8,
+      "y": 10,
+      "nativePin": "2",
+      "ref": "R8",
+      "key": "R8.2",
+      "i": 208
+    },
+    {
+      "pin": "1",
+      "net": "NTC",
+      "x": 3,
+      "y": 12,
+      "nativePin": "1",
+      "ref": "C10",
+      "key": "C10.1",
+      "i": 243
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 4,
+      "y": 12,
+      "nativePin": "2",
+      "ref": "C10",
+      "key": "C10.2",
+      "i": 244
+    },
+    {
+      "pin": "1",
+      "net": "ADJ",
+      "x": 18,
+      "y": 11,
+      "nativePin": "1",
+      "ref": "J_FB",
+      "key": "J_FB.1",
+      "i": 238
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 19,
+      "y": 11,
+      "nativePin": "2",
+      "ref": "J_FB",
+      "key": "J_FB.2",
+      "i": 239
+    },
+    {
+      "pin": "1",
+      "net": "FB_PWM",
+      "x": 11,
+      "y": 6,
+      "nativePin": "1",
+      "ref": "R11",
+      "key": "R11.1",
+      "i": 131
+    },
+    {
+      "pin": "2",
+      "net": "V_CMD",
+      "x": 11,
+      "y": 7,
+      "nativePin": "2",
+      "ref": "R11",
+      "key": "R11.2",
+      "i": 151
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 9,
+      "y": 8,
+      "nativePin": "1",
+      "ref": "R15",
+      "key": "R15.1",
+      "i": 169
+    },
+    {
+      "pin": "2",
+      "net": "FB_PWM",
+      "x": 8,
+      "y": 8,
+      "nativePin": "2",
+      "ref": "R15",
+      "key": "R15.2",
+      "i": 168
+    },
+    {
+      "pin": "1",
+      "net": "V_CMD",
+      "x": 13,
+      "y": 4,
+      "nativePin": "1",
+      "ref": "R12",
+      "key": "R12.1",
+      "i": 93
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 12,
+      "y": 4,
+      "nativePin": "2",
+      "ref": "R12",
+      "key": "R12.2",
+      "i": 92
+    },
+    {
+      "pin": "1",
+      "net": "V_CMD",
+      "x": 9,
+      "y": 6,
+      "nativePin": "1",
+      "ref": "C11",
+      "key": "C11.1",
+      "i": 129
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 8,
+      "y": 6,
+      "nativePin": "2",
+      "ref": "C11",
+      "key": "C11.2",
+      "i": 128
+    },
+    {
+      "pin": "1",
+      "net": "FB_OP_OUT",
+      "x": 15,
+      "y": 6,
+      "nativePin": "1",
+      "ref": "U4",
+      "key": "U4.1",
+      "i": 135
+    },
+    {
+      "pin": "2",
+      "net": "V_CMD",
+      "x": 15,
+      "y": 7,
+      "nativePin": "2",
+      "ref": "U4",
+      "key": "U4.2",
+      "i": 155
+    },
+    {
+      "pin": "3",
+      "net": "ADJ",
+      "x": 15,
+      "y": 8,
+      "nativePin": "3",
+      "ref": "U4",
+      "key": "U4.3",
+      "i": 175
+    },
+    {
+      "pin": "4",
+      "net": "GND",
+      "x": 15,
+      "y": 9,
+      "nativePin": "4",
+      "ref": "U4",
+      "key": "U4.4",
+      "i": 195
+    },
+    {
+      "pin": "5",
+      "net": "GND",
+      "x": 19,
+      "y": 9,
+      "nativePin": "5",
+      "ref": "U4",
+      "key": "U4.5",
+      "i": 199
+    },
+    {
+      "pin": "6",
+      "net": "FB_UNUSED_OUT",
+      "x": 19,
+      "y": 8,
+      "nativePin": "6",
+      "ref": "U4",
+      "key": "U4.6",
+      "i": 179
+    },
+    {
+      "pin": "7",
+      "net": "FB_UNUSED_OUT",
+      "x": 19,
+      "y": 7,
+      "nativePin": "7",
+      "ref": "U4",
+      "key": "U4.7",
+      "i": 159
+    },
+    {
+      "pin": "8",
+      "net": "VDD5",
+      "x": 19,
+      "y": 6,
+      "nativePin": "8",
+      "ref": "U4",
+      "key": "U4.8",
+      "i": 139
+    },
+    {
+      "pin": "1",
+      "net": "VDD5",
+      "x": 19,
+      "y": 5,
+      "nativePin": "1",
+      "ref": "C12",
+      "key": "C12.1",
+      "i": 119
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 19,
+      "y": 4,
+      "nativePin": "2",
+      "ref": "C12",
+      "key": "C12.2",
+      "i": 99
+    },
+    {
+      "pin": "1",
+      "net": "FB_OP_OUT",
+      "x": 13,
+      "y": 6,
+      "nativePin": "1",
+      "ref": "R13",
+      "key": "R13.1",
+      "i": 133
+    },
+    {
+      "pin": "2",
+      "net": "FB_GATE",
+      "x": 13,
+      "y": 7,
+      "nativePin": "2",
+      "ref": "R13",
+      "key": "R13.2",
+      "i": 153
+    },
+    {
+      "pin": "1",
+      "net": "FB_GATE",
+      "x": 11,
+      "y": 9,
+      "nativePin": "1",
+      "ref": "R14",
+      "key": "R14.1",
+      "i": 191
+    },
+    {
+      "pin": "2",
+      "net": "GND",
+      "x": 11,
+      "y": 8,
+      "nativePin": "2",
+      "ref": "R14",
+      "key": "R14.2",
+      "i": 171
+    },
+    {
+      "pin": "G",
+      "net": "FB_GATE",
+      "x": 13,
+      "y": 9,
+      "nativePin": "1",
+      "ref": "Q1",
+      "key": "Q1.G",
+      "i": 193
+    },
+    {
+      "pin": "S",
+      "net": "GND",
+      "x": 13,
+      "y": 10,
+      "nativePin": "2",
+      "ref": "Q1",
+      "key": "Q1.S",
+      "i": 213
+    },
+    {
+      "pin": "D",
+      "net": "FB_DRAIN",
+      "x": 13,
+      "y": 11,
+      "nativePin": "3",
+      "ref": "Q1",
+      "key": "Q1.D",
+      "i": 233
+    },
+    {
+      "pin": "1",
+      "net": "FB_LIMIT",
+      "x": 17,
+      "y": 13,
+      "nativePin": "1",
+      "ref": "RV1",
+      "key": "RV1.1",
+      "i": 277
+    },
+    {
+      "pin": "2",
+      "net": "FB_DRAIN",
+      "x": 16,
+      "y": 13,
+      "nativePin": "2",
+      "ref": "RV1",
+      "key": "RV1.2",
+      "i": 276
+    },
+    {
+      "pin": "3",
+      "net": "FB_DRAIN",
+      "x": 15,
+      "y": 13,
+      "nativePin": "3",
+      "ref": "RV1",
+      "key": "RV1.3",
+      "i": 275
+    },
+    {
+      "pin": "1",
+      "net": "ADJ",
+      "x": 16,
+      "y": 11,
+      "nativePin": "1",
+      "ref": "R10",
+      "key": "R10.1",
+      "i": 236
+    },
+    {
+      "pin": "2",
+      "net": "FB_LIMIT",
+      "x": 17,
+      "y": 11,
+      "nativePin": "2",
+      "ref": "R10",
+      "key": "R10.2",
+      "i": 237
+    }
+  ],
+  "alternatives": [
+    {
+      "buses": 14,
+      "tracks": 34,
+      "top": 17,
+      "bottom": 14,
+      "steps": 326,
+      "copperHoles": 186,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 14,
+      "tracks": 34,
+      "top": 17,
+      "bottom": 14,
+      "steps": 326,
+      "copperHoles": 186,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 30,
+      "top": 14,
+      "bottom": 16,
+      "steps": 308,
+      "copperHoles": 182,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 30,
+      "top": 14,
+      "bottom": 16,
+      "steps": 308,
+      "copperHoles": 182,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 29,
+      "top": 14,
+      "bottom": 16,
+      "steps": 312,
+      "copperHoles": 185,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 28,
+      "top": 15,
+      "bottom": 16,
+      "steps": 316,
+      "copperHoles": 180,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 29,
+      "top": 14,
+      "bottom": 17,
+      "steps": 306,
+      "copperHoles": 177,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 29,
+      "top": 14,
+      "bottom": 17,
+      "steps": 306,
+      "copperHoles": 177,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 12,
+      "tracks": 35,
+      "top": 17,
+      "bottom": 15,
+      "steps": 330,
+      "copperHoles": 187,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 31,
+      "top": 14,
+      "bottom": 15,
+      "steps": 302,
+      "copperHoles": 193,
+      "maxBottomWireOverlap": 4,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 31,
+      "top": 14,
+      "bottom": 15,
+      "steps": 302,
+      "copperHoles": 193,
+      "maxBottomWireOverlap": 4,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 31,
+      "top": 14,
+      "bottom": 15,
+      "steps": 302,
+      "copperHoles": 193,
+      "maxBottomWireOverlap": 4,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 12,
+      "tracks": 38,
+      "top": 14,
+      "bottom": 15,
+      "steps": 325,
+      "copperHoles": 201,
+      "maxBottomWireOverlap": 4,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 12,
+      "tracks": 38,
+      "top": 14,
+      "bottom": 15,
+      "steps": 325,
+      "copperHoles": 201,
+      "maxBottomWireOverlap": 4,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 27,
+      "top": 13,
+      "bottom": 19,
+      "steps": 309,
+      "copperHoles": 176,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 27,
+      "top": 13,
+      "bottom": 19,
+      "steps": 309,
+      "copperHoles": 176,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 27,
+      "top": 13,
+      "bottom": 19,
+      "steps": 309,
+      "copperHoles": 176,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 10,
+      "tracks": 39,
+      "top": 14,
+      "bottom": 16,
+      "steps": 329,
+      "copperHoles": 202,
+      "maxBottomWireOverlap": 4,
+      "maxTopWireOverlap": 2
+    }
+  ],
+  "errors": []
+}

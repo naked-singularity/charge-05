@@ -1,0 +1,1841 @@
+{
+  "version": 4,
+  "revision": "Rev.2 variant D / 60x40 target",
+  "basis": "e0f9fd48252631781ee085fd1dd9ddb7de0c6141",
+  "status": "compact experimental candidate; provisional component geometry",
+  "cols": 20,
+  "rows": 14,
+  "pitch": 2.54,
+  "physicalBoardMm": [
+    60,
+    40
+  ],
+  "coordinates": "zero-based top view; actual board border assumed centered",
+  "parts": [
+    {
+      "ref": "J_PWR",
+      "value": "3-pin pads/header",
+      "block": "power",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        10.52,
+        -0.48,
+        2.960000000000001,
+        0.96
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_AUX",
+          "x": 13,
+          "y": 0,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "BAT_AUX",
+          "x": 12,
+          "y": 0,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "GND",
+          "x": 11,
+          "y": 0,
+          "nativePin": "3"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x3",
+      "anchor": [
+        13,
+        0
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "D1",
+      "value": "1N4007",
+      "block": "power",
+      "status": "accepted",
+      "kind": "diode",
+      "body": [
+        11.46,
+        1.46,
+        2,
+        1.08
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_AUX",
+          "x": 13,
+          "y": 2,
+          "nativePin": "2"
+        },
+        {
+          "pin": "2",
+          "net": "VIN_OR",
+          "x": 12,
+          "y": 2,
+          "nativePin": "1"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-5.2x2.7-pol-v",
+      "anchor": [
+        12,
+        2
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "D2",
+      "value": "1N4007",
+      "block": "power",
+      "status": "accepted",
+      "kind": "diode",
+      "body": [
+        14.46,
+        -0.45999999999999996,
+        1.0799999999999983,
+        2
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "BAT_AUX",
+          "x": 15,
+          "y": 0,
+          "nativePin": "2"
+        },
+        {
+          "pin": "2",
+          "net": "VIN_OR",
+          "x": 15,
+          "y": 1,
+          "nativePin": "1"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-5.2x2.7-pol-v",
+      "anchor": [
+        15,
+        1
+      ],
+      "rotation": 270
+    },
+    {
+      "ref": "U1",
+      "value": "L7805CV / LM7805 TO-220",
+      "block": "power",
+      "status": "accepted",
+      "kind": "to220",
+      "body": [
+        15.96,
+        0.7,
+        4.079999999999998,
+        1.9000000000000001
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VIN_OR",
+          "x": 17,
+          "y": 2,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 18,
+          "y": 2,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "VDD5",
+          "x": 19,
+          "y": 2,
+          "nativePin": "3"
+        }
+      ],
+      "note": "View from marked face: 1 IN, 2 GND, 3 OUT; tab and clearance verify",
+      "footprintId": "to220",
+      "anchor": [
+        17,
+        2
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "C1",
+      "value": "330nF / 50V",
+      "block": "power",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        15.67,
+        -0.4,
+        1.6599999999999984,
+        0.8
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VIN_OR",
+          "x": 16,
+          "y": 0,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 17,
+          "y": 0,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        16,
+        0
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "C2",
+      "value": "100nF / 16V+",
+      "block": "power",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        17.67,
+        -0.4,
+        1.6599999999999966,
+        0.8
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 19,
+          "y": 0,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 18,
+          "y": 0,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        19,
+        0
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "C3",
+      "value": "10uF / 16V+",
+      "block": "power",
+      "status": "accepted",
+      "kind": "polar",
+      "body": [
+        16.51,
+        3.01,
+        1.9799999999999969,
+        1.9800000000000004
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 18,
+          "y": 4,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 17,
+          "y": 4,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-elec-d5-p1-h7",
+      "anchor": [
+        18,
+        4
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "U2",
+      "value": "ATtiny404 SOIC-14",
+      "block": "MCU",
+      "status": "accepted",
+      "kind": "adapter",
+      "body": [
+        -0.5,
+        3.5,
+        7,
+        7
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 0,
+          "y": 10,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "V_PSU_ADC",
+          "x": 1,
+          "y": 10,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "NTC",
+          "x": 2,
+          "y": 10,
+          "nativePin": "3"
+        },
+        {
+          "pin": "4",
+          "net": "V_BAT_ADC",
+          "x": 3,
+          "y": 10,
+          "nativePin": "4"
+        },
+        {
+          "pin": "5",
+          "net": "I_ACS_ADC",
+          "x": 4,
+          "y": 10,
+          "nativePin": "5"
+        },
+        {
+          "pin": "6",
+          "net": "FB_PWM",
+          "x": 5,
+          "y": 10,
+          "nativePin": "6"
+        },
+        {
+          "pin": "7",
+          "net": "HW_FAULT",
+          "x": 6,
+          "y": 10,
+          "nativePin": "7"
+        },
+        {
+          "pin": "8",
+          "net": "I2C_SDA",
+          "x": 6,
+          "y": 4,
+          "nativePin": "8"
+        },
+        {
+          "pin": "9",
+          "net": "I2C_SCL",
+          "x": 5,
+          "y": 4,
+          "nativePin": "9"
+        },
+        {
+          "pin": "10",
+          "net": "UPDI",
+          "x": 4,
+          "y": 4,
+          "nativePin": "10"
+        },
+        {
+          "pin": "11",
+          "net": "UART_TX",
+          "x": 3,
+          "y": 4,
+          "nativePin": "11"
+        },
+        {
+          "pin": "12",
+          "net": "UART_RX",
+          "x": 2,
+          "y": 4,
+          "nativePin": "12"
+        },
+        {
+          "pin": "13",
+          "net": "CHARGE_EN",
+          "x": 1,
+          "y": 4,
+          "nativePin": "13"
+        },
+        {
+          "pin": "14",
+          "net": "GND",
+          "x": 0,
+          "y": 4,
+          "nativePin": "14"
+        }
+      ],
+      "note": "Assumed 7x7 adapter with rows 6 pitches apart; verify actual DIP mapping",
+      "footprintId": "adp-soic-14",
+      "anchor": [
+        0,
+        10
+      ],
+      "rotation": 270
+    },
+    {
+      "ref": "C4",
+      "value": "100nF / 16V+",
+      "block": "MCU",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        -0.33,
+        10.6,
+        1.6600000000000001,
+        0.8000000000000007
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 0,
+          "y": 11,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 1,
+          "y": 11,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        0,
+        11
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "J_UART",
+      "value": "4-pin pads/header",
+      "block": "MCU",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        -0.48,
+        1.52,
+        3.96,
+        0.96
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND",
+          "x": 0,
+          "y": 2,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "UART_TX",
+          "x": 1,
+          "y": 2,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "UART_RX",
+          "x": 2,
+          "y": 2,
+          "nativePin": "3"
+        },
+        {
+          "pin": "4",
+          "net": "VDD5",
+          "x": 3,
+          "y": 2,
+          "nativePin": "4"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x4",
+      "anchor": [
+        0,
+        2
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "J_UPDI",
+      "value": "3-pin pads/header",
+      "block": "MCU",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        5.52,
+        -0.48,
+        0.9600000000000009,
+        2.96
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND",
+          "x": 6,
+          "y": 2,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "UPDI",
+          "x": 6,
+          "y": 1,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "VDD5",
+          "x": 6,
+          "y": 0,
+          "nativePin": "3"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x3",
+      "anchor": [
+        6,
+        2
+      ],
+      "rotation": 270
+    },
+    {
+      "ref": "J_TWI",
+      "value": "4-pin pads/header",
+      "block": "MCU",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        7.52,
+        -0.48,
+        0.9600000000000009,
+        3.96
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND",
+          "x": 8,
+          "y": 0,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "VDD5",
+          "x": 8,
+          "y": 1,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "I2C_SDA",
+          "x": 8,
+          "y": 2,
+          "nativePin": "3"
+        },
+        {
+          "pin": "4",
+          "net": "I2C_SCL",
+          "x": 8,
+          "y": 3,
+          "nativePin": "4"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x4",
+      "anchor": [
+        8,
+        0
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "J_PROT",
+      "value": "4-pin pads/header",
+      "block": "MCU",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        0.52,
+        -0.48,
+        3.9600000000000004,
+        0.96
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "GND",
+          "x": 1,
+          "y": 0,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "VDD5",
+          "x": 2,
+          "y": 0,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "CHARGE_EN",
+          "x": 3,
+          "y": 0,
+          "nativePin": "3"
+        },
+        {
+          "pin": "4",
+          "net": "HW_FAULT",
+          "x": 4,
+          "y": 0,
+          "nativePin": "4"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x4",
+      "anchor": [
+        1,
+        0
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "R1",
+      "value": "4.7k",
+      "block": "MCU",
+      "status": "DNP",
+      "kind": "axial",
+      "body": [
+        8.55,
+        1.5,
+        1.9499999999999993,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 10,
+          "y": 2,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "I2C_SDA",
+          "x": 9,
+          "y": 2,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        10,
+        2
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "R2",
+      "value": "4.7k",
+      "block": "MCU",
+      "status": "DNP",
+      "kind": "axial",
+      "body": [
+        8.55,
+        3.5,
+        1.9499999999999993,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 10,
+          "y": 4,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "I2C_SCL",
+          "x": 9,
+          "y": 4,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        10,
+        4
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "J_SENSE",
+      "value": "2-pin pads/header",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        1.52,
+        11.52,
+        0.96,
+        1.9600000000000009
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_PSU_ADC",
+          "x": 2,
+          "y": 12,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "V_BAT_ADC",
+          "x": 2,
+          "y": 13,
+          "nativePin": "2"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x2",
+      "anchor": [
+        2,
+        12
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "R4",
+      "value": "4.7k",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "axial",
+      "body": [
+        -0.5,
+        11.5,
+        1,
+        1.9499999999999993
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_PSU_ADC",
+          "x": 0,
+          "y": 12,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 0,
+          "y": 13,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        0,
+        12
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "C5",
+      "value": "100nF",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        0.6,
+        11.67,
+        0.7999999999999999,
+        1.6600000000000001
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_PSU_ADC",
+          "x": 1,
+          "y": 12,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 1,
+          "y": 13,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        1,
+        12
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "R6",
+      "value": "4.7k",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "axial",
+      "body": [
+        4.5,
+        12.5,
+        1.9500000000000002,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_BAT_ADC",
+          "x": 5,
+          "y": 13,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 6,
+          "y": 13,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        5,
+        13
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "C6",
+      "value": "100nF",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        2.67,
+        10.6,
+        1.6600000000000001,
+        0.8000000000000007
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_BAT_ADC",
+          "x": 3,
+          "y": 11,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 4,
+          "y": 11,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        3,
+        11
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "J_ACS",
+      "value": "3-pin pads/header",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        10.52,
+        12.52,
+        2.960000000000001,
+        0.9600000000000009
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 11,
+          "y": 13,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 12,
+          "y": 13,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "ACS_RAW",
+          "x": 13,
+          "y": 13,
+          "nativePin": "3"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x3",
+      "anchor": [
+        11,
+        13
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "R7",
+      "value": "1k",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "axial",
+      "body": [
+        10.5,
+        10.5,
+        1,
+        1.9499999999999993
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_RAW",
+          "x": 11,
+          "y": 11,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "I_ACS_ADC",
+          "x": 11,
+          "y": 12,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        11,
+        11
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "C9",
+      "value": "100nF",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        4.67,
+        10.6,
+        1.6600000000000001,
+        0.8000000000000007
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "I_ACS_ADC",
+          "x": 5,
+          "y": 11,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 6,
+          "y": 11,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        5,
+        11
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "J_NTC",
+      "value": "2-pin pads/header",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        7.52,
+        11.52,
+        0.9600000000000009,
+        1.9600000000000009
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "NTC",
+          "x": 8,
+          "y": 13,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 8,
+          "y": 12,
+          "nativePin": "2"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x2",
+      "anchor": [
+        8,
+        13
+      ],
+      "rotation": 270
+    },
+    {
+      "ref": "R8",
+      "value": "10k",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "axial",
+      "body": [
+        7.55,
+        9.5,
+        1.9500000000000002,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 9,
+          "y": 10,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "NTC",
+          "x": 8,
+          "y": 10,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        9,
+        10
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "C10",
+      "value": "100nF",
+      "block": "sense",
+      "status": "accepted",
+      "kind": "cap",
+      "body": [
+        2.67,
+        11.6,
+        1.6600000000000001,
+        0.8000000000000007
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "NTC",
+          "x": 3,
+          "y": 12,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 4,
+          "y": 12,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        3,
+        12
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "J_FB",
+      "value": "2-pin pads/header",
+      "block": "FB",
+      "status": "accepted",
+      "kind": "header",
+      "body": [
+        17.52,
+        10.52,
+        1.9600000000000009,
+        0.9600000000000009
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ADJ",
+          "x": 18,
+          "y": 11,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 19,
+          "y": 11,
+          "nativePin": "2"
+        }
+      ],
+      "note": "",
+      "footprintId": "hdr-1x2",
+      "anchor": [
+        18,
+        11
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "R11",
+      "value": "47k",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "axial",
+      "body": [
+        10.5,
+        5.5,
+        1,
+        1.9500000000000002
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_PWM",
+          "x": 11,
+          "y": 6,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "V_CMD",
+          "x": 11,
+          "y": 7,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        11,
+        6
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "R15",
+      "value": "4.7k",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "axial",
+      "body": [
+        7.55,
+        7.5,
+        1.9500000000000002,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 9,
+          "y": 8,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "FB_PWM",
+          "x": 8,
+          "y": 8,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        9,
+        8
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "R12",
+      "value": "10k",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "axial",
+      "body": [
+        11.55,
+        3.5,
+        1.9499999999999993,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_CMD",
+          "x": 13,
+          "y": 4,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 12,
+          "y": 4,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        13,
+        4
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "C11",
+      "value": "10uF / 16V+",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "polar",
+      "body": [
+        7.51,
+        5.01,
+        1.9800000000000004,
+        1.9800000000000004
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "V_CMD",
+          "x": 9,
+          "y": 6,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 8,
+          "y": 6,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-elec-d5-p1-h7",
+      "anchor": [
+        9,
+        6
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "U4",
+      "value": "LM258DR2G SOIC-8",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "adapter",
+      "body": [
+        14.5,
+        5.5,
+        5,
+        4
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_OP_OUT",
+          "x": 15,
+          "y": 6,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "V_CMD",
+          "x": 15,
+          "y": 7,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "ADJ",
+          "x": 15,
+          "y": 8,
+          "nativePin": "3"
+        },
+        {
+          "pin": "4",
+          "net": "GND",
+          "x": 15,
+          "y": 9,
+          "nativePin": "4"
+        },
+        {
+          "pin": "5",
+          "net": "GND",
+          "x": 19,
+          "y": 9,
+          "nativePin": "5"
+        },
+        {
+          "pin": "6",
+          "net": "FB_UNUSED_OUT",
+          "x": 19,
+          "y": 8,
+          "nativePin": "6"
+        },
+        {
+          "pin": "7",
+          "net": "FB_UNUSED_OUT",
+          "x": 19,
+          "y": 7,
+          "nativePin": "7"
+        },
+        {
+          "pin": "8",
+          "net": "VDD5",
+          "x": 19,
+          "y": 6,
+          "nativePin": "8"
+        }
+      ],
+      "note": "SOIC8 breakout assumed 4 pitches between rows; verify",
+      "footprintId": "adp-soic-8-r4",
+      "anchor": [
+        15,
+        6
+      ],
+      "rotation": 0
+    },
+    {
+      "ref": "C12",
+      "value": "100nF",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "cap",
+      "body": [
+        18.6,
+        3.67,
+        0.7999999999999972,
+        1.6600000000000001
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5",
+          "x": 19,
+          "y": 5,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 19,
+          "y": 4,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Check lead pitch / diameter",
+      "footprintId": "c-disc-d4-p1-t2",
+      "anchor": [
+        19,
+        5
+      ],
+      "rotation": 270
+    },
+    {
+      "ref": "R13",
+      "value": "1k",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "axial",
+      "body": [
+        12.5,
+        5.5,
+        1,
+        1.9500000000000002
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_OP_OUT",
+          "x": 13,
+          "y": 6,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "FB_GATE",
+          "x": 13,
+          "y": 7,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        13,
+        6
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "R14",
+      "value": "100k",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "axial",
+      "body": [
+        10.5,
+        7.55,
+        1,
+        1.9500000000000002
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_GATE",
+          "x": 11,
+          "y": 9,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "GND",
+          "x": 11,
+          "y": 8,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        11,
+        9
+      ],
+      "rotation": 270
+    },
+    {
+      "ref": "Q1",
+      "value": "S72 SOT-23 N-MOSFET",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "adapter",
+      "body": [
+        12.35,
+        8.45,
+        1.3000000000000007,
+        3.1000000000000014
+      ],
+      "pins": [
+        {
+          "pin": "G",
+          "net": "FB_GATE",
+          "x": 13,
+          "y": 9,
+          "nativePin": "1"
+        },
+        {
+          "pin": "S",
+          "net": "GND",
+          "x": 13,
+          "y": 10,
+          "nativePin": "2"
+        },
+        {
+          "pin": "D",
+          "net": "FB_DRAIN",
+          "x": 13,
+          "y": 11,
+          "nativePin": "3"
+        }
+      ],
+      "note": "Logical G/S/D in order; use verified adapter or pigtails; not SOT23 physical pinout",
+      "footprintId": "hdr-1x3",
+      "anchor": [
+        13,
+        9
+      ],
+      "rotation": 90
+    },
+    {
+      "ref": "RV1",
+      "value": "1k trimmer",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "trim",
+      "body": [
+        14.45,
+        12.35,
+        3.1000000000000014,
+        1.3000000000000007
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "FB_LIMIT",
+          "x": 17,
+          "y": 13,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "FB_DRAIN",
+          "x": 16,
+          "y": 13,
+          "nativePin": "2"
+        },
+        {
+          "pin": "3",
+          "net": "FB_DRAIN",
+          "x": 15,
+          "y": 13,
+          "nativePin": "3"
+        }
+      ],
+      "note": "Assumed in-line 3 pad breakout, verify trimmer pinout",
+      "footprintId": "hdr-1x3",
+      "anchor": [
+        17,
+        13
+      ],
+      "rotation": 180
+    },
+    {
+      "ref": "R10",
+      "value": "1.5k (initial); 430R (future candidate)",
+      "block": "FB",
+      "status": "proposed",
+      "kind": "axial",
+      "body": [
+        15.5,
+        10.5,
+        1.9499999999999993,
+        1
+      ],
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ADJ",
+          "x": 16,
+          "y": 11,
+          "nativePin": "1"
+        },
+        {
+          "pin": "2",
+          "net": "FB_LIMIT",
+          "x": 17,
+          "y": 11,
+          "nativePin": "2"
+        }
+      ],
+      "note": "Lead span provisional",
+      "footprintId": "axial-1h-6.3x2.5-v",
+      "anchor": [
+        16,
+        11
+      ],
+      "rotation": 0
+    }
+  ],
+  "external": [
+    {
+      "ref": "PSU1",
+      "value": "LRS-100-12",
+      "placement": "external",
+      "pins": [
+        {
+          "pin": "+",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "-",
+          "net": "GND"
+        },
+        {
+          "pin": "ADJ",
+          "net": "ADJ"
+        },
+        {
+          "pin": "RET",
+          "net": "GND"
+        }
+      ],
+      "note": "External low-voltage terminals only; ADJ connection per measurements."
+    },
+    {
+      "ref": "BAT1",
+      "value": "12V battery bank",
+      "placement": "external",
+      "pins": [
+        {
+          "pin": "+",
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "-",
+          "net": "GND"
+        }
+      ],
+      "note": "Exact models, voltage profile and safe integration open."
+    },
+    {
+      "ref": "F1",
+      "value": "TBD DC fuse",
+      "placement": "near battery",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_OUT_POWER"
+        },
+        {
+          "pin": "2",
+          "net": "BAT_POS"
+        }
+      ],
+      "note": "Rated to wiring, interrupt capacity and load; not precise OCP."
+    },
+    {
+      "ref": "F2",
+      "value": "TBD DC branch fuse",
+      "placement": "near PSU source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "2",
+          "net": "PSU_AUX"
+        }
+      ],
+      "note": "Can be existing adequate source protection."
+    },
+    {
+      "ref": "F3",
+      "value": "TBD DC branch fuse",
+      "placement": "near BAT source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "2",
+          "net": "BAT_AUX"
+        }
+      ],
+      "note": "Can be existing adequate source protection."
+    },
+    {
+      "ref": "W1",
+      "value": "Removable power link",
+      "placement": "external",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "2",
+          "net": "ACS_IN_POWER"
+        }
+      ],
+      "note": "Reserved accessible segment for future protection; no active protection now."
+    },
+    {
+      "ref": "R3",
+      "value": "15k",
+      "placement": "near PSU source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "PSU_POS"
+        },
+        {
+          "pin": "2",
+          "net": "V_PSU_ADC"
+        }
+      ],
+      "note": "Upper resistor at source, insulated."
+    },
+    {
+      "ref": "R5",
+      "value": "15k",
+      "placement": "near BAT source",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "BAT_POS"
+        },
+        {
+          "pin": "2",
+          "net": "V_BAT_ADC"
+        }
+      ],
+      "note": "Upper resistor at battery, insulated."
+    },
+    {
+      "ref": "U3",
+      "value": "ACS712 SOIC-8 (variant TBD)",
+      "placement": "external module",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_IN_POWER"
+        },
+        {
+          "pin": "2",
+          "net": "ACS_IN_POWER"
+        },
+        {
+          "pin": "3",
+          "net": "ACS_OUT_POWER"
+        },
+        {
+          "pin": "4",
+          "net": "ACS_OUT_POWER"
+        },
+        {
+          "pin": "5",
+          "net": "GND"
+        },
+        {
+          "pin": "6",
+          "net": "ACS_FILTER"
+        },
+        {
+          "pin": "7",
+          "net": "ACS_RAW"
+        },
+        {
+          "pin": "8",
+          "net": "VDD5"
+        }
+      ],
+      "note": "Identify range; both pairs of power pins connected; no power current on main perfboard."
+    },
+    {
+      "ref": "C7",
+      "value": "100nF",
+      "placement": "external module",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ACS_FILTER"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "note": "Account for existing module filter capacitor."
+    },
+    {
+      "ref": "C8",
+      "value": "100nF",
+      "placement": "external module",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "VDD5"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "note": "Account for existing module bypass."
+    },
+    {
+      "ref": "TH1",
+      "value": "NTC 10k B3950",
+      "placement": "secondary heatsink",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "NTC"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "note": "Electrically insulated; secondary side confirmed safe."
+    },
+    {
+      "ref": "R9",
+      "value": "6.2k",
+      "placement": "near PSU ADJ",
+      "pins": [
+        {
+          "pin": "1",
+          "net": "ADJ"
+        },
+        {
+          "pin": "2",
+          "net": "GND"
+        }
+      ],
+      "note": "Permanent passive R0; startup verify."
+    }
+  ],
+  "notes": [
+    "Variant C untouched. All nets and components unchanged.",
+    "Upright axial resistors and diodes; insulated folded leads; headers Q1/RV1 are logical placeholders.",
+    "20x14 hole centers span 48.26x33.02mm; nominal physical board 60x40 assumed centered. Actual holes and edge margin must be measured."
+  ]
+}

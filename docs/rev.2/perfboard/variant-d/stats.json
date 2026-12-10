@@ -1,0 +1,79 @@
+{
+  "buses": 14,
+  "tracks": 34,
+  "top": 17,
+  "bottom": 14,
+  "steps": 326,
+  "copperHoles": 186,
+  "maxBottomWireOverlap": 3,
+  "maxTopWireOverlap": 2,
+  "pins": 106,
+  "nets": 25,
+  "contactHoles": 216,
+  "components": 38,
+  "conductors": 79,
+  "lengthMm": 828,
+  "holes": 280,
+  "alternatives": [
+    {
+      "buses": 14,
+      "tracks": 34,
+      "top": 17,
+      "bottom": 14,
+      "steps": 326,
+      "copperHoles": 186,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 14,
+      "tracks": 34,
+      "top": 17,
+      "bottom": 14,
+      "steps": 326,
+      "copperHoles": 186,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 30,
+      "top": 14,
+      "bottom": 16,
+      "steps": 308,
+      "copperHoles": 182,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 19,
+      "tracks": 30,
+      "top": 14,
+      "bottom": 16,
+      "steps": 308,
+      "copperHoles": 182,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 29,
+      "top": 14,
+      "bottom": 16,
+      "steps": 312,
+      "copperHoles": 185,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    },
+    {
+      "buses": 20,
+      "tracks": 28,
+      "top": 15,
+      "bottom": 16,
+      "steps": 316,
+      "copperHoles": 180,
+      "maxBottomWireOverlap": 3,
+      "maxTopWireOverlap": 2
+    }
+  ]
+}
