@@ -108,3 +108,5 @@
 
 ### Rev.2 — perfboard B (2026-12-10)
 [Вариант B](rev.2/perfboard/variant-b/README.md): JS solve/render выполнены; {"parts":38,"pins":106,"nets":25,"external":13,"wires":66,"buses":4,"physicalPieces":70,"busTaps":19,"equivalentLinks":81,"maxWiresPerPad":3,"maxConductorPiecesPerPad":3,"wireMm":1059,"busMm":153,"totalStraightMm":1211}. Проверены соответствие внутреннего и внешнего состава netlist, координаты/корпуса, шины прямые без чужих контактов и взаимных пересечений, связность сетей. Все другие проводники изолированы; реальные зазоры/пайка, UI и аппаратная проверка не выполнены. AVR build/flash нет.
+
+- Повторно прочитаны сохранённые layout.json, stats.json, wires.csv, buses.csv и исходный netlist B: 106 pin-to-net назначений совпадают, 66 строк проводов + 4 шины. Добавлена external.csv B из актуальных координат; последний столбец — справочные одноимённые узлы, не монтажное требование. Аппаратных проверок нет.
