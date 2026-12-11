@@ -142,7 +142,7 @@ int main(void)
     for (uint16_t sum=0;sum<=16368;++sum)
         assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*57+81840)/163680);
     for (uint16_t d=0;d<=COUNTS;++d) {
-        assert(manual_next(d)==(d>COUNTS-41?COUNTS:d+41));
+        assert(manual_next(d)==(d>COUNTS-41U?COUNTS:d+41U));
         for (uint16_t m=8000;m<=13800;++m) {
             uint16_t n=next(d,12000,m);
             assert(n<=COUNTS);
@@ -322,10 +322,12 @@ int main(void)
 #endif
             } else if (event==1) {
 #if BENCH_AUTO
-                if (!target) { target=FIRST_MV; ticks=AUTO_TICKS-1; }
-                else if (target < LAST_MV) { target+=100; }
-                control.settled=0;
-                ack=16; // distinct short on/off acknowledgment
+                if (target < LAST_MV) {
+                    if (!target) { target=FIRST_MV; ticks=AUTO_TICKS-1; }
+                    else target+=100;
+                    control.settled=0;
+                    ack=16; // distinct short on/off acknowledgment
+                } // at maximum, ignore click without losing settled state
 #else
                 duty=manual_next(duty);
                 pwm_set(duty);
