@@ -28,15 +28,16 @@
 static uint16_t measured_mv(uint16_t sum)
 {
     /* Average without discarding fractional ADC codes; nominal ratio 5.7.
-       sum <= 16*1023; max product < 2^32 for allowed VREF. */
-    return (uint16_t)(((uint32_t)sum * VREF_MV * 57UL + 81840UL) / 163680UL);
+       Reduce 57/163680 to 19/54560 to avoid uint32 overflow.
+       sum <= 16*1023; max product < 1.72e9 for allowed VREF. */
+    return (uint16_t)(((uint32_t)sum * VREF_MV * 19UL + 27280UL) / 54560UL);
 }
-static uint16_t manual_next(uint16_t duty)
+static __attribute__((unused)) uint16_t manual_next(uint16_t duty)
 {
     if (duty >= COUNTS) return duty;
     return duty > COUNTS - MANUAL_STEP ? COUNTS : duty + MANUAL_STEP;
 }
-static uint16_t auto_next(uint16_t duty, uint16_t target, uint16_t mv)
+static __attribute__((unused)) uint16_t auto_next(uint16_t duty, uint16_t target, uint16_t mv)
 {
     if (!target) return 0;
     if (mv > target + BAND_MV) {
@@ -56,7 +57,7 @@ static uint16_t auto_next(uint16_t duty, uint16_t target, uint16_t mv)
 int main(void)
 {
     assert(measured_mv(0)==0);
-    assert(measured_mv(16*1023)==VREF_MV*57/10);
+    assert(measured_mv(16*1023)==(VREF_MV*57+5)/10);
     assert(manual_next(0)==41 && manual_next(4090)==4096);
     assert(manual_next(4096)==4096);
     assert(auto_next(100,0,12000)==0);
@@ -162,8 +163,14 @@ static void show_led(uint8_t fault, uint8_t phase, uint16_t duty)
 int main(void)
 {
     init();
-    uint16_t duty=0, target=0;
-    uint8_t phase=0, ticks=0, fault=0;
+    uint16_t duty=0;
+#if BENCH_AUTO
+    uint16_t target=0;
+#endif
+    uint8_t phase=0, fault=0;
+#if BENCH_AUTO
+    uint8_t ticks=0;
+#endif
     /* Gate actively discharged through 10k; allow PSU to start. */
     for (uint8_t i=0;i<200;i++) _delay_ms(10);
     (void)read_adc();
@@ -174,12 +181,18 @@ int main(void)
             else if (mv < MIN_MV) fault=2;
         }
         if (fault) {
-            duty=0; target=0;
+            duty=0;
+#if BENCH_AUTO
+            target=0;
+#endif
             pwm_set(0); /* cannot instantaneously discharge RC or isolate PSU */
         } else {
             uint8_t event=touch_event();
             if (event==2) {
-                duty=0; target=0; pwm_set(0); ticks=0;
+                duty=0; pwm_set(0);
+#if BENCH_AUTO
+                target=0; ticks=0;
+#endif
             } else if (event==1) {
 #if BENCH_AUTO
                 if (!target) target=FIRST_MV;
