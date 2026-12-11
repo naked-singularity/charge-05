@@ -1,12 +1,13 @@
 {
   "revision": "Rev.2 design draft",
-  "status": "NOT FOR ASSEMBLY WITH BATTERY; FB proposed; physical pinout and safe startup open",
+  "status": "NOT FOR ASSEMBLY WITH BATTERY; direct S72 FB baseline accepted ADR-0028; thermal, dynamic and final charging range open",
   "basis": "6d5992ec1a9b64f92b51ec6d7ea6bb8fc3837f74",
   "notes": [
     "Logical nets include external wiring and contact pads, not only the perfboard. Reference designators are draft, not final physical layout.",
     "Two-contact J_FB retained; R0 at PSU, Rlim at PSU-adjacent FB zone. If long ADJ wire, separately agree local Rlim wiring before assembly.",
     "J_ACS is logical pad grouping only; connector order/mechanics provisional.",
-    "No INV branch drawn: connects separately across BAT_POS/GND, not through ACS. No mains wiring shown."
+    "No INV branch drawn: connects separately across BAT_POS/GND, not through ACS. No mains wiring shown.",
+    "FB direct S72 per ADR-0028. Previous generated EasyEDA/SVG/CSV and perfboard layouts are stale until regenerated; do not use old LM258 wiring."
   ],
   "components": [
     {
@@ -833,7 +834,7 @@
     },
     {
       "ref": "R9",
-      "value": "6.2k",
+      "value": "4.7k",
       "block": "FB",
       "placement": "near PSU ADJ",
       "pins": [
@@ -846,12 +847,12 @@
           "net": "GND"
         }
       ],
-      "status": "proposed",
-      "note": "Permanent passive R0; startup verify."
+      "status": "accepted",
+      "note": "Permanent passive R0; verify startup."
     },
     {
       "ref": "R10",
-      "value": "1.5k (initial); 430R (future candidate)",
+      "value": "2.2k",
       "block": "FB",
       "placement": "PSU-adjacent FB zone",
       "pins": [
@@ -861,33 +862,11 @@
         },
         {
           "pin": "2",
-          "net": "FB_LIMIT"
-        }
-      ],
-      "status": "proposed",
-      "note": "Initial 1.5k only; no lower value until elevated-voltage qualification; local limiter placement unresolved if remote."
-    },
-    {
-      "ref": "RV1",
-      "value": "1k trimmer",
-      "block": "FB",
-      "placement": "PSU-adjacent FB zone",
-      "pins": [
-        {
-          "pin": "1",
-          "net": "FB_LIMIT"
-        },
-        {
-          "pin": "2",
-          "net": "FB_DRAIN"
-        },
-        {
-          "pin": "3",
           "net": "FB_DRAIN"
         }
       ],
-      "status": "proposed",
-      "note": "Wiper 2 tied to end 3; initial maximum, actual terminal numbering verify."
+      "status": "accepted",
+      "note": "Current bench limit only; final charging range open. Keep near ADJ."
     },
     {
       "ref": "Q1",
@@ -908,54 +887,12 @@
           "net": "FB_DRAIN"
         }
       ],
-      "status": "proposed",
-      "note": "Logical pin names only: identify physical G/S/D on actual specimen."
-    },
-    {
-      "ref": "U4",
-      "value": "LM258DR2G SOIC-8",
-      "block": "FB",
-      "placement": "board",
-      "pins": [
-        {
-          "pin": "1",
-          "net": "FB_OP_OUT"
-        },
-        {
-          "pin": "2",
-          "net": "V_CMD"
-        },
-        {
-          "pin": "3",
-          "net": "ADJ"
-        },
-        {
-          "pin": "4",
-          "net": "GND"
-        },
-        {
-          "pin": "5",
-          "net": "GND"
-        },
-        {
-          "pin": "6",
-          "net": "FB_UNUSED_OUT"
-        },
-        {
-          "pin": "7",
-          "net": "FB_UNUSED_OUT"
-        },
-        {
-          "pin": "8",
-          "net": "VDD5"
-        }
-      ],
-      "status": "proposed",
-      "note": "A controls ADJ, B follower at GND."
+      "status": "accepted",
+      "note": "Tested S72 specimen; verify physical G/D/S, do not infer from marking."
     },
     {
       "ref": "R11",
-      "value": "47k",
+      "value": "10k",
       "block": "FB",
       "placement": "board",
       "pins": [
@@ -965,11 +902,11 @@
         },
         {
           "pin": "2",
-          "net": "V_CMD"
+          "net": "FB_GATE"
         }
       ],
-      "status": "proposed",
-      "note": ""
+      "status": "accepted",
+      "note": "Series PWM gate filter resistor."
     },
     {
       "ref": "R12",
@@ -979,55 +916,19 @@
       "pins": [
         {
           "pin": "1",
-          "net": "V_CMD"
+          "net": "FB_GATE"
         },
         {
           "pin": "2",
           "net": "GND"
         }
       ],
-      "status": "proposed",
-      "note": ""
+      "status": "accepted",
+      "note": "Gate pull-down."
     },
     {
       "ref": "C11",
-      "value": "10uF / 16V+",
-      "block": "FB",
-      "placement": "board",
-      "pins": [
-        {
-          "pin": "1",
-          "net": "V_CMD"
-        },
-        {
-          "pin": "2",
-          "net": "GND"
-        }
-      ],
-      "status": "proposed",
-      "note": "X7R preferred, effective C verify; if polarized pin1 positive."
-    },
-    {
-      "ref": "R13",
-      "value": "1k",
-      "block": "FB",
-      "placement": "board",
-      "pins": [
-        {
-          "pin": "1",
-          "net": "FB_OP_OUT"
-        },
-        {
-          "pin": "2",
-          "net": "FB_GATE"
-        }
-      ],
-      "status": "proposed",
-      "note": ""
-    },
-    {
-      "ref": "R14",
-      "value": "100k",
+      "value": "10uF / 10V polymer Low ESR",
       "block": "FB",
       "placement": "board",
       "pins": [
@@ -1040,44 +941,8 @@
           "net": "GND"
         }
       ],
-      "status": "proposed",
-      "note": ""
-    },
-    {
-      "ref": "R15",
-      "value": "4.7k",
-      "block": "FB",
-      "placement": "board",
-      "pins": [
-        {
-          "pin": "1",
-          "net": "VDD5"
-        },
-        {
-          "pin": "2",
-          "net": "FB_PWM"
-        }
-      ],
-      "status": "proposed",
-      "note": ""
-    },
-    {
-      "ref": "C12",
-      "value": "100nF",
-      "block": "FB",
-      "placement": "board",
-      "pins": [
-        {
-          "pin": "1",
-          "net": "VDD5"
-        },
-        {
-          "pin": "2",
-          "net": "GND"
-        }
-      ],
-      "status": "proposed",
-      "note": ""
+      "status": "accepted",
+      "note": "Positive on FB_GATE; leakage and temperature check open."
     }
   ]
 }
