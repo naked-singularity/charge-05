@@ -41,3 +41,6 @@ Closed-loop по VOUT уже реализован в старой firmware и я
 
 ### Уточнение альтернативной распиновки стенда
 Пользователь предложил перенести ADC на pin7 (или ближайший из 7–2), PWM на pin11. По Microchip Table 5-1 для SOIC14 pin7 PB2 и pin6 PB3 не имеют ADC; ближайший pin5 PA7/AIN7. Pin11 PA1 не имеет TCA/TCB WO (не путать с 8-pin устройствами). Предлагается ADC pin5, PWM pin6 PB3/TCA WO0 alternate (или pin7 PB2/WO2), I2C pin8/9, прежние LED/кнопка pin12/13. Pin11 свободен. Программный PWM на pin11 возможен, но не рекомендован для высокоразрешающего FB. Выбор ещё не подтверждён, firmware и ADR-0021 неизменны. Источник: https://onlinedocs.microchip.com/oxy/GUID-5A56DB3A-31E1-4F46-984F-39186535C84E-en-US-7/GUID-EAB649E9-6BCF-4013-9A95-AB5D1E79EE29.html .
+
+### Возврат к исходной карте стенда
+Пользователь отменил перенос ADC: сохранить pin11 PA1/AIN1, PWM pin6 PB3/TCA WO0 alternate, LED pin12, кнопка pin13, I2C pin8/9, UPDI pin10. Ближе к pin2 доступны PA4 pin2 (TCA WO4, только 8-bit split) и PA5 pin3 (TCA WO5 split или TCB WO, 8-bit PWM); pin4/5 не имеют прямого выхода PWM TCA/TCB. Для 12-bit обычного аппаратного PWM сохранить pin6. Источник Microchip Table 5-1 и TCA split mode. Прошивка стенда и основной ADR-0021 не изменены; испытания не проводились.
