@@ -82,8 +82,12 @@ typedef struct {
 } Touch;
 static uint8_t touch_update(Touch *t, uint8_t raw, uint8_t ready)
 {
-    // A press crossing the startup boundary is intentionally ignored.
-    if (!ready && raw) t->armed=0;
+    // During startup, any high sample disarms until a debounced release.
+    if (!ready && raw) {
+        t->stable=1; t->armed=0; t->debounce=0;
+        t->held=0; t->long_sent=0;
+        return 0;
+    }
     if (raw!=t->stable) {
         if (++t->debounce<3) return 0;
         t->debounce=0;
@@ -108,7 +112,7 @@ static __attribute__((unused)) uint8_t auto_led_mode(uint8_t fault,
     if (fault) return fault==1 ? LED_OVERVOLT : LED_LOW;
     if (!target) return LED_IDLE;
     uint16_t error=voltage_error(target,mv);
-    if (settled>=SETTLE_TICKS && error<=EXIT_MV) return LED_STABLE;
+    if (settled>=SETTLE_TICKS) return LED_STABLE; // control state, not a noisy instantaneous sample
     if (error>ENTER_MV && ((duty==0 && mv>target) || (duty==COUNTS && mv<target)))
         return LED_LIMIT;
     return LED_REGULATING;
@@ -180,10 +184,18 @@ int main(void)
     for (int i=0;i<3;i++) assert(touch_update(&h,1,1)==0);
     for (int i=0;i<2;i++) assert(touch_update(&h,0,1)==0);
     assert(touch_update(&h,0,1)==1);
+    Touch edge={1,0,0,0,0};
+    for (int i=0;i<3;i++) assert(touch_update(&edge,0,0)==0);
+    assert(touch_update(&edge,1,0)==0); // one high sample at end of boot
+    for (int i=0;i<3;i++) assert(touch_update(&edge,0,1)==0);
+    for (int i=0;i<3;i++) assert(touch_update(&edge,1,1)==0);
+    for (int i=0;i<2;i++) assert(touch_update(&edge,0,1)==0);
+    assert(touch_update(&edge,0,1)==1);
     assert(auto_led_mode(0,0,11800,0,0)==LED_IDLE);
     assert(auto_led_mode(0,12000,11980,1500,0)==LED_REGULATING);
     assert(auto_led_mode(0,12000,11980,1500,3)==LED_STABLE);
-    assert(auto_led_mode(0,12000,11940,1500,3)==LED_REGULATING);
+    assert(auto_led_mode(0,12000,11940,1500,3)==LED_STABLE); // until next control sample
+    assert(auto_led_mode(0,12000,11940,1500,0)==LED_REGULATING);
     assert(auto_led_mode(0,12000,12100,0,0)==LED_LIMIT);
     assert(auto_led_mode(0,13500,13200,COUNTS,0)==LED_LIMIT);
     assert(auto_led_mode(1,12000,12000,0,0)==LED_OVERVOLT);
@@ -275,7 +287,7 @@ int main(void)
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()==UINT16_MAX) fault=2; // discard first conversion
     PORTA.OUTSET=LED; // boot indicator, not ready
-    for (uint8_t i=0;i<200;i++) {
+    for (uint8_t i=0;i<200 && !fault;i++) {
         (void)touch_update(&touch, !!(PORTA.IN & BTN), 0);
         if (!fault) {
             uint16_t mv=read_mv();
@@ -283,7 +295,7 @@ int main(void)
             else if (mv>=TRIP_MV) fault=1;
             // Low voltage allowed only during initial PSU startup grace.
         }
-        _delay_ms(10);
+        if (!fault) _delay_ms(10);
     }
     PORTA.OUTCLR=LED;
     for (;;) {
