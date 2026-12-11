@@ -1,7 +1,7 @@
 /* S72 direct gate PWM, isolated Charge-05 Rev.2 bench. NOT charger.
  * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-high
  * momentary TTP223 with external pulldown; PA0 UPDI; PB1/PB0 free.
- * R0 4.7k, Rlim 2.2k, no RV1; 10k/47k/10uF gate RC (auto v2).
+ * R0 4.7k, Rlim 2.2k, no RV1; 10k/47k/10uF gate RC (auto v3).
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
  */
@@ -17,10 +17,13 @@
 #define TRIP_MV 13800U
 #define FIRST_MV 12000U
 #define LAST_MV 13500U
-#define BAND_MV 60U
+#define ENTER_MV 25U /* acquisition window */
+#define EXIT_MV 45U /* hold hysteresis */
+#define SETTLE_TICKS 3U /* consecutive control samples in acquisition window */
 #define MANUAL_STEP 41U /* about 1 percentage point */
 #define FAST_LIMIT 1146U /* floor(28% of 4096) */
 #define APPROACH_LIMIT 1310U /* floor(32% of 4096) */
+#define MID_LIMIT 1474U /* floor(36% of 4096) */
 #define AUTO_TICKS 20U /* >=200ms delay + ADC overhead */
 #if VREF_MV < 4500UL || VREF_MV > 5500UL
 #error "Measure VDD; expected regulated 5 V"
@@ -40,25 +43,37 @@ static __attribute__((unused)) uint16_t manual_next(uint16_t duty)
     if (duty >= COUNTS) return duty;
     return duty > COUNTS - MANUAL_STEP ? COUNTS : duty + MANUAL_STEP;
 }
-static __attribute__((unused)) uint16_t auto_next(uint16_t duty, uint16_t target, uint16_t mv)
+static uint16_t voltage_error(uint16_t target, uint16_t mv)
 {
-    if (!target) return 0;
-    uint16_t error = mv > target ? mv - target : target - mv;
-    if (error <= BAND_MV) return duty;
-
-    // Staged approach in the previously measured inactive region.
-    // Only increase when measured error >100mV; limits are heuristics.
-    if (mv < target && error > 100U && duty < APPROACH_LIMIT) {
-        uint16_t limit = duty < FAST_LIMIT ? FAST_LIMIT : APPROACH_LIMIT;
-        uint16_t step = duty < FAST_LIMIT ? 82U : 16U;
-        uint16_t room = limit - duty;
-        return duty + (room < step ? room : step);
+    return mv>target ? mv-target : target-mv;
+}
+typedef struct { uint8_t settled; } Control;
+static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
+    uint16_t target, uint16_t mv)
+{
+    if (!target) { s->settled=0; return 0; }
+    uint16_t error=voltage_error(target,mv);
+    if (s->settled>=SETTLE_TICKS && error<=EXIT_MV) return duty;
+    if (error<=ENTER_MV) {
+        if (s->settled<SETTLE_TICKS) ++s->settled;
+        return duty;
     }
-
-    // Adaptive fine control in both directions; no accumulated error.
-    uint16_t step = error > 250U ? 4U : error > 100U ? 2U : 1U;
-    if (mv > target) return duty > step ? duty - step : 0;
-    return duty > COUNTS - step ? COUNTS : duty + step;
+    s->settled=0;
+    // Staged approach only when increasing and measured voltage is low.
+    // Limits are empirical, not hardware safety limits.
+    if (mv<target && error>100U && duty<APPROACH_LIMIT) {
+        uint16_t limit=duty<FAST_LIMIT ? FAST_LIMIT : APPROACH_LIMIT;
+        uint16_t step=duty<FAST_LIMIT ? 82U : 16U;
+        uint16_t room=limit-duty;
+        return duty+(room<step ? room : step);
+    }
+    if (mv<target && error>150U && duty<MID_LIMIT) {
+        uint16_t room=MID_LIMIT-duty;
+        return duty+(room<8U ? room : 8U);
+    }
+    uint16_t step=error>250U ? 4U : error>100U ? 2U : 1U;
+    if (mv>target) return duty>step ? duty-step : 0;
+    return duty>COUNTS-step ? COUNTS : duty+step;
 }
 
 /* Button debounce and LED policy are pure functions for host testing. */
@@ -67,37 +82,34 @@ typedef struct {
 } Touch;
 static uint8_t touch_update(Touch *t, uint8_t raw, uint8_t ready)
 {
+    // A press crossing the startup boundary is intentionally ignored.
     if (!ready && raw) t->armed=0;
-    if (raw != t->stable) {
-        if (++t->debounce < 3) return 0;
+    if (raw!=t->stable) {
+        if (++t->debounce<3) return 0;
         t->debounce=0;
         t->stable=raw;
         if (raw) { t->held=0; t->long_sent=0; }
         else {
             uint8_t event=ready && t->armed && !t->long_sent;
-            t->armed=1;
+            t->armed=1; // only a debounced release re-arms
             return event;
         }
     } else t->debounce=0;
-    if (!raw) t->armed=1;
-    if (ready && t->stable && t->armed && !t->long_sent &&
-        ++t->held >= 90) {
-        t->long_sent=1;
-        return 2;
-    }
+    if (!ready || !t->stable || !t->armed || t->long_sent) return 0;
+    if (++t->held>=90) { t->long_sent=1; return 2; }
     return 0;
 }
 
 enum { LED_IDLE, LED_REGULATING, LED_STABLE, LED_LIMIT,
        LED_OVERVOLT, LED_LOW, LED_MANUAL };
 static __attribute__((unused)) uint8_t auto_led_mode(uint8_t fault,
-    uint16_t target, uint16_t mv, uint16_t duty)
+    uint16_t target, uint16_t mv, uint16_t duty, uint8_t settled)
 {
     if (fault) return fault==1 ? LED_OVERVOLT : LED_LOW;
     if (!target) return LED_IDLE;
-    uint16_t error=mv>target ? mv-target : target-mv;
-    if (error<=BAND_MV) return LED_STABLE;
-    if ((duty==0 && mv>target) || (duty==COUNTS && mv<target))
+    uint16_t error=voltage_error(target,mv);
+    if (settled>=SETTLE_TICKS && error<=EXIT_MV) return LED_STABLE;
+    if (error>ENTER_MV && ((duty==0 && mv>target) || (duty==COUNTS && mv<target)))
         return LED_LIMIT;
     return LED_REGULATING;
 }
@@ -118,75 +130,68 @@ static uint8_t led_on(uint8_t mode, uint8_t phase)
 #ifdef HOST_TEST
 #include <assert.h>
 #include <stdio.h>
+static uint16_t next(uint16_t d,uint16_t t,uint16_t m) {
+    Control s={0}; return auto_next(&s,d,t,m);
+}
 int main(void)
 {
-    assert(measured_mv(0)==0);
-    assert(measured_mv(16*1023)==(VREF_MV*57+5)/10);
-    assert(manual_next(0)==41 && manual_next(4090)==4096);
-    assert(manual_next(4096)==4096);
-    assert(auto_next(100,0,12000)==0);
-    assert(auto_next(0,12000,11800)==82);
-    assert(auto_next(1140,12000,11800)==1146);
-    assert(auto_next(1146,12000,11800)==1162);
-    assert(auto_next(1300,12000,11800)==1310);
-    assert(auto_next(1310,12000,11800)==1312);
-    assert(auto_next(0,12000,11900)==1);
-    assert(auto_next(1500,12000,11940)==1500);
-    assert(auto_next(1500,12000,11939)==1501);
-    assert(auto_next(1500,12000,11750)==1502);
-    assert(auto_next(1500,12000,11749)==1504);
-    assert(auto_next(1500,12000,12060)==1500);
-    assert(auto_next(1500,12000,12061)==1499);
-    assert(auto_next(1500,12000,12250)==1498);
-    assert(auto_next(1500,12000,12251)==1496);
-    assert(auto_next(2,12000,12300)==0);
-    assert(auto_next(4095,13000,12000)==4096);
-    assert(auto_next(4096,13000,12000)==4096);
-    const uint16_t samples[] = {8000,11749,11750,11899,11900,11939,
-                                11940,12000,12060,12061,12100,12101,
-                                12250,12251,13799};
-    for (uint16_t d=0; d<=COUNTS; ++d) {
-        for (unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);++i) {
-            uint16_t m=samples[i], n=auto_next(d,12000,m);
+    for (uint16_t sum=0;sum<=16368;++sum)
+        assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*57+81840)/163680);
+    for (uint16_t d=0;d<=COUNTS;++d) {
+        assert(manual_next(d)==(d>COUNTS-41?COUNTS:d+41));
+        for (uint16_t m=8000;m<=13800;++m) {
+            uint16_t n=next(d,12000,m);
             assert(n<=COUNTS);
-            if (m<11940) {
+            if (m<11975) {
                 assert(n>=d);
-                if (d<APPROACH_LIMIT && m<11900) {
-                    assert(n<=(d<FAST_LIMIT?FAST_LIMIT:APPROACH_LIMIT));
-                    assert(n-d<=(d<FAST_LIMIT?82:16));
-                } else assert(n-d<=4);
-            } else if (m>12060) {
-                assert(n<=d && d-n<=4);
-            } else assert(n==d);
+                if (m<11900 && d<FAST_LIMIT) assert(n-d<=82 && n<=FAST_LIMIT);
+                else if (m<11900 && d<APPROACH_LIMIT) assert(n-d<=16 && n<=APPROACH_LIMIT);
+                else if (m<11850 && d<MID_LIMIT) assert(n-d<=8 && n<=MID_LIMIT);
+                else assert(n-d<=4);
+            } else if (m>12025) assert(n<=d && d-n<=4);
+            else assert(n==d);
         }
     }
+    assert(next(0,12000,11800)==82);
+    assert(next(1310,12000,11800)==1318);
+    assert(next(1473,12000,11800)==1474);
+    assert(next(1500,12000,11950)==1501);
+    assert(next(1500,12000,12050)==1499);
+    Control s={0};
+    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980)==1500);
+    assert(s.settled==3);
+    assert(auto_next(&s,1500,12000,11960)==1500);
+    assert(auto_next(&s,1500,12000,11954)==1501 && !s.settled);
+    assert(auto_next(&s,1500,0,12000)==0);
     Touch t={1,0,0,0,0};
     for (int i=0;i<200;i++) assert(touch_update(&t,0,0)==0);
     for (int i=0;i<3;i++) assert(touch_update(&t,1,1)==0);
     for (int i=0;i<2;i++) assert(touch_update(&t,0,1)==0);
-    assert(touch_update(&t,0,1)==1); // first normal press
+    assert(touch_update(&t,0,1)==1);
     for (int i=0;i<3;i++) assert(touch_update(&t,1,1)==0);
-    for (int i=0;i<88;i++) assert(touch_update(&t,1,1)==0); // transition already counted one tick
+    for (int i=0;i<88;i++) assert(touch_update(&t,1,1)==0);
     assert(touch_update(&t,1,1)==2);
-    for (int i=0;i<100;i++) assert(touch_update(&t,1,1)==0);
     for (int i=0;i<3;i++) assert(touch_update(&t,0,1)==0);
-    Touch held={1,0,0,0,0};
-    for (int i=0;i<200;i++) assert(touch_update(&held,1,0)==0);
-    for (int i=0;i<3;i++) assert(touch_update(&held,0,1)==0);
-    for (int i=0;i<3;i++) assert(touch_update(&held,1,1)==0);
-    for (int i=0;i<2;i++) assert(touch_update(&held,0,1)==0);
-    assert(touch_update(&held,0,1)==1);
-    assert(auto_led_mode(0,0,11800,0)==LED_IDLE);
-    assert(auto_led_mode(0,12000,11950,0)==LED_STABLE);
-    assert(auto_led_mode(0,12000,11800,0)==LED_REGULATING);
-    assert(auto_led_mode(0,12000,12100,0)==LED_LIMIT);
-    assert(auto_led_mode(0,13500,13200,COUNTS)==LED_LIMIT);
-    assert(auto_led_mode(1,12000,12000,0)==LED_OVERVOLT);
-    assert(auto_led_mode(2,12000,12000,0)==LED_LOW);
+    Touch h={1,0,0,0,0};
+    for (int i=0;i<200;i++) assert(touch_update(&h,1,0)==0);
+    assert(touch_update(&h,0,1)==0); // bounce must not arm
+    assert(touch_update(&h,1,1)==0);
+    for (int i=0;i<3;i++) assert(touch_update(&h,0,1)==0);
+    for (int i=0;i<3;i++) assert(touch_update(&h,1,1)==0);
+    for (int i=0;i<2;i++) assert(touch_update(&h,0,1)==0);
+    assert(touch_update(&h,0,1)==1);
+    assert(auto_led_mode(0,0,11800,0,0)==LED_IDLE);
+    assert(auto_led_mode(0,12000,11980,1500,0)==LED_REGULATING);
+    assert(auto_led_mode(0,12000,11980,1500,3)==LED_STABLE);
+    assert(auto_led_mode(0,12000,11940,1500,3)==LED_REGULATING);
+    assert(auto_led_mode(0,12000,12100,0,0)==LED_LIMIT);
+    assert(auto_led_mode(0,13500,13200,COUNTS,0)==LED_LIMIT);
+    assert(auto_led_mode(1,12000,12000,0,0)==LED_OVERVOLT);
+    assert(auto_led_mode(2,12000,12000,0,0)==LED_LOW);
     assert(led_on(LED_IDLE,0) && !led_on(LED_IDLE,8));
     assert(led_on(LED_STABLE,199));
     assert(led_on(LED_REGULATING,0) && !led_on(LED_REGULATING,10));
-    puts("S72 arithmetic, regulator, touch and LED tests PASS");
+    puts("S72 host tests PASS");
 }
 #else
 #ifndef F_CPU
@@ -234,7 +239,12 @@ static uint16_t read_adc(void)
 {
     ADC0.INTFLAGS = ADC_RESRDY_bm;
     ADC0.COMMAND = ADC_STCONV_bm;
-    while (!(ADC0.INTFLAGS & ADC_RESRDY_bm)) {}
+    // ADC normally completes in tens of microseconds. Bound a stuck peripheral.
+    uint16_t timeout=1000;
+    while (!(ADC0.INTFLAGS & ADC_RESRDY_bm)) {
+        if (!--timeout) return UINT16_MAX;
+        _delay_us(1);
+    }
     uint16_t r = ADC0.RES;
     ADC0.INTFLAGS = ADC_RESRDY_bm;
     return r;
@@ -242,7 +252,11 @@ static uint16_t read_adc(void)
 static uint16_t read_mv(void)
 {
     uint16_t sum = 0;
-    for (uint8_t i=0;i<16;i++) sum += read_adc();
+    for (uint8_t i=0;i<16;i++) {
+        uint16_t sample=read_adc();
+        if (sample>1023U) return UINT16_MAX;
+        sum+=sample;
+    }
     return measured_mv(sum);
 }
 int main(void)
@@ -256,39 +270,50 @@ int main(void)
     Touch touch={1,0,0,0,0};
 #if BENCH_AUTO
     uint8_t ticks=0, last_mode=255, ack=0;
+    Control control={0};
 #endif
     /* Gate actively discharged through 10k; allow PSU to start. */
+    if (read_adc()==UINT16_MAX) fault=2; // discard first conversion
     PORTA.OUTSET=LED; // boot indicator, not ready
     for (uint8_t i=0;i<200;i++) {
         (void)touch_update(&touch, !!(PORTA.IN & BTN), 0);
+        if (!fault) {
+            uint16_t mv=read_mv();
+            if (mv==UINT16_MAX) fault=2;
+            else if (mv>=TRIP_MV) fault=1;
+            // Low voltage allowed only during initial PSU startup grace.
+        }
         _delay_ms(10);
     }
     PORTA.OUTCLR=LED;
-    (void)read_adc();
     for (;;) {
-        uint16_t mv=read_mv();
+        uint16_t mv=fault ? 0 : read_mv();
         if (!fault) {
-            if (mv >= TRIP_MV) fault=1;
-            else if (mv < MIN_MV) fault=2;
+            if (mv==UINT16_MAX || mv<MIN_MV) fault=2;
+            else if (mv>=TRIP_MV) fault=1;
         }
         if (fault) {
             duty=0;
 #if BENCH_AUTO
-            target=0;
+            target=0; control.settled=0;
 #endif
-            pwm_set(0); /* cannot instantaneously discharge RC or isolate PSU */
+            // Detach timer output on latched fault; GPIO holds gate command low.
+            PORTB.OUTCLR=PWM;
+            TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP0EN_bm;
+            pwm_set(0); /* RC still needs time to discharge; PSU remains on */
         } else {
             uint8_t event=touch_update(&touch, !!(PORTA.IN & BTN), 1);
             if (event==2) {
                 duty=0; pwm_set(0);
 #if BENCH_AUTO
-                target=0; ticks=0; ack=0;
+                target=0; ticks=0; ack=0; control.settled=0;
 #endif
             } else if (event==1) {
 #if BENCH_AUTO
                 if (!target) { target=FIRST_MV; ticks=AUTO_TICKS-1; }
-                else if (target < LAST_MV) target+=100;
-                ack=12; // brief dark acknowledgment, then status
+                else if (target < LAST_MV) { target+=100; }
+                control.settled=0;
+                ack=16; // distinct short on/off acknowledgment
 #else
                 duty=manual_next(duty);
                 pwm_set(duty);
@@ -298,16 +323,16 @@ int main(void)
             /* 10uF: tau ~82.5ms, ~91% settled after 200ms.
                ADC/fault checks stay in the fast loop. */
             if (++ticks>=AUTO_TICKS) {
-                ticks=0; duty=auto_next(duty,target,mv); pwm_set(duty);
+                ticks=0; duty=auto_next(&control,duty,target,mv); pwm_set(duty);
             }
 #endif
         }
 #if BENCH_AUTO
-        uint8_t mode=auto_led_mode(fault,target,mv,duty);
+        uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
         if (fault) ack=0;
-        else if (ack) { --ack; on=0; }
+        else if (ack) { on=ack>8; if (!--ack) phase=0; }
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
 #else
