@@ -166,7 +166,7 @@ int main(void)
     for (int i=0;i<2;i++) assert(touch_update(&t,0,1)==0);
     assert(touch_update(&t,0,1)==1); // first normal press
     for (int i=0;i<3;i++) assert(touch_update(&t,1,1)==0);
-    for (int i=0;i<89;i++) assert(touch_update(&t,1,1)==0);
+    for (int i=0;i<88;i++) assert(touch_update(&t,1,1)==0); // transition already counted one tick
     assert(touch_update(&t,1,1)==2);
     for (int i=0;i<100;i++) assert(touch_update(&t,1,1)==0);
     for (int i=0;i<3;i++) assert(touch_update(&t,0,1)==0);
@@ -186,7 +186,7 @@ int main(void)
     assert(led_on(LED_IDLE,0) && !led_on(LED_IDLE,8));
     assert(led_on(LED_STABLE,199));
     assert(led_on(LED_REGULATING,0) && !led_on(LED_REGULATING,10));
-    puts("S72 arithmetic and regulator bounds PASS");
+    puts("S72 arithmetic, regulator, touch and LED tests PASS");
 }
 #else
 #ifndef F_CPU
