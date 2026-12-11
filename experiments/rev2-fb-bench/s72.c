@@ -19,6 +19,8 @@
 #define LAST_MV 13500U
 #define BAND_MV 60U
 #define MANUAL_STEP 41U /* about 1 percentage point */
+#define APPROACH_LIMIT 1228U /* floor(30% of 4096) */
+#define AUTO_TICKS 40U /* >=400ms delay + ADC overhead */
 #if VREF_MV < 4500UL || VREF_MV > 5500UL
 #error "Measure VDD; expected regulated 5 V"
 #endif
@@ -40,15 +42,20 @@ static __attribute__((unused)) uint16_t manual_next(uint16_t duty)
 static __attribute__((unused)) uint16_t auto_next(uint16_t duty, uint16_t target, uint16_t mv)
 {
     if (!target) return 0;
-    if (mv > target + BAND_MV) {
-        uint16_t step = mv > target + 200U ? 16U : 2U;
-        return duty > step ? duty - step : 0;
+    uint16_t error = mv > target ? mv - target : target - mv;
+    if (error <= BAND_MV) return duty;
+
+    // Fast approach ONLY when increasing below 30% and error >100mV.
+    // 30% is an observed-region heuristic, not a safety boundary.
+    if (mv < target && error > 100U && duty < APPROACH_LIMIT) {
+        uint16_t room = APPROACH_LIMIT - duty;
+        return duty + (room < MANUAL_STEP ? room : MANUAL_STEP);
     }
-    if (mv + BAND_MV < target) {
-        uint16_t step = target > mv + 250U ? 16U : 2U;
-        return duty > COUNTS - step ? COUNTS : duty + step;
-    }
-    return duty;
+
+    // Adaptive fine control in both directions; no accumulated error.
+    uint16_t step = error > 250U ? 4U : error > 100U ? 2U : 1U;
+    if (mv > target) return duty > step ? duty - step : 0;
+    return duty > COUNTS - step ? COUNTS : duty + step;
 }
 
 #ifdef HOST_TEST
@@ -61,13 +68,39 @@ int main(void)
     assert(manual_next(0)==41 && manual_next(4090)==4096);
     assert(manual_next(4096)==4096);
     assert(auto_next(100,0,12000)==0);
-    assert(auto_next(0,12000,11800)==2);
-    assert(auto_next(0,12000,11000)==16);
-    assert(auto_next(100,12000,12060)==100);
-    assert(auto_next(100,12000,12061)==98);
-    assert(auto_next(5,12000,12300)==0);
-    assert(auto_next(4090,13000,12000)==4096);
+    assert(auto_next(0,12000,11800)==41);
+    assert(auto_next(1200,12000,11800)==1228);
+    assert(auto_next(1228,12000,11800)==1230);
+    assert(auto_next(0,12000,11900)==1);
+    assert(auto_next(1500,12000,11940)==1500);
+    assert(auto_next(1500,12000,11939)==1501);
+    assert(auto_next(1500,12000,11750)==1502);
+    assert(auto_next(1500,12000,11749)==1504);
+    assert(auto_next(1500,12000,12060)==1500);
+    assert(auto_next(1500,12000,12061)==1499);
+    assert(auto_next(1500,12000,12250)==1498);
+    assert(auto_next(1500,12000,12251)==1496);
+    assert(auto_next(2,12000,12300)==0);
+    assert(auto_next(4095,13000,12000)==4096);
     assert(auto_next(4096,13000,12000)==4096);
+    // Exhaustive duty sweep at representative errors including boundaries.
+    const uint16_t samples[] = {8000,11749,11750,11899,11900,11939,
+                                11940,12000,12060,12061,12100,12101,
+                                12250,12251,13799};
+    for (uint16_t d=0; d<=COUNTS; ++d) {
+        for (unsigned i=0;i<sizeof(samples)/sizeof(samples[0]);++i) {
+            uint16_t m=samples[i], n=auto_next(d,12000,m);
+            assert(n<=COUNTS);
+            if (m<11940) {
+                assert(n>=d);
+                if (d<APPROACH_LIMIT && m<11900) {
+                    assert(n<=APPROACH_LIMIT && n-d<=MANUAL_STEP);
+                } else assert(n-d<=4);
+            } else if (m>12060) {
+                assert(n<=d && d-n<=4);
+            } else assert(n==d);
+        }
+    }
     puts("S72 arithmetic and regulator bounds PASS");
 }
 #else
@@ -203,9 +236,9 @@ int main(void)
 #endif
             }
 #if BENCH_AUTO
-            /* Conservative first tuning: update at most ~200ms,
-               RC tau 181ms. No integral windup at endpoints. */
-            if (++ticks>=20) {
+            /* Slow normal correction; ADC/fault checks stay in the fast loop.
+               RC tau 181ms; ~89% settled after 400ms. */
+            if (++ticks>=AUTO_TICKS) {
                 ticks=0; duty=auto_next(duty,target,mv); pwm_set(duty);
             }
 #endif
