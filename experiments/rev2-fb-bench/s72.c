@@ -1,7 +1,7 @@
 /* S72 direct gate PWM, isolated Charge-05 Rev.2 bench. NOT charger.
  * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-high
  * momentary TTP223 with external pulldown; PA0 UPDI; PB1/PB0 free.
- * R0 4.7k, Rlim 2.2k, no RV1; 10k/47k/10uF gate RC (auto v3).
+ * R0 4.7k, Rlim 2.2k, no RV1; 10k series, 10uF gate RC; GATE_PULLDOWN_KOHM=47/15/10 (auto v4).
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
  */
@@ -21,9 +21,21 @@
 #define EXIT_MV 45U /* hold hysteresis */
 #define SETTLE_TICKS 3U /* consecutive control samples in acquisition window */
 #define MANUAL_STEP 41U /* about 1 percentage point */
-#define FAST_LIMIT 1146U /* floor(28% of 4096) */
-#define APPROACH_LIMIT 1310U /* floor(32% of 4096) */
-#define MID_LIMIT 1474U /* floor(36% of 4096) */
+/* Select the actual gate-to-RET resistor at build time.
+ * 47k remains the default for backward compatibility.
+ * New thresholds preserve the nominal gate voltages of the v3 stages,
+ * rounded down; they are hypotheses, not safety boundaries.
+ */
+#ifndef GATE_PULLDOWN_KOHM
+#define GATE_PULLDOWN_KOHM 47
+#endif
+#if GATE_PULLDOWN_KOHM != 47 && GATE_PULLDOWN_KOHM != 15 && GATE_PULLDOWN_KOHM != 10
+#error "GATE_PULLDOWN_KOHM must match the installed resistor: 47, 15 or 10"
+#endif
+#define SCALE_GATE(n) ((n)*47UL*(10UL+GATE_PULLDOWN_KOHM)/(57UL*GATE_PULLDOWN_KOHM))
+#define FAST_LIMIT ((uint16_t)SCALE_GATE(1146U))
+#define APPROACH_LIMIT ((uint16_t)SCALE_GATE(1310U))
+#define MID_LIMIT ((uint16_t)SCALE_GATE(1474U))
 #define AUTO_TICKS 20U /* >=200ms delay + ADC overhead */
 #if VREF_MV < 4500UL || VREF_MV > 5500UL
 #error "Measure VDD; expected regulated 5 V"
@@ -157,8 +169,20 @@ int main(void)
         }
     }
     assert(next(0,12000,11800)==82);
-    assert(next(1310,12000,11800)==1318);
-    assert(next(1473,12000,11800)==1474);
+    assert(FAST_LIMIT<APPROACH_LIMIT && APPROACH_LIMIT<MID_LIMIT && MID_LIMIT<COUNTS);
+#if GATE_PULLDOWN_KOHM == 47
+    assert(FAST_LIMIT==1146 && APPROACH_LIMIT==1310 && MID_LIMIT==1474);
+#elif GATE_PULLDOWN_KOHM == 15
+    assert(FAST_LIMIT==1574 && APPROACH_LIMIT==1800 && MID_LIMIT==2025);
+#else
+    assert(FAST_LIMIT==1889 && APPROACH_LIMIT==2160 && MID_LIMIT==2430);
+#endif
+    assert(next(FAST_LIMIT-1,12000,11800)==FAST_LIMIT);
+    assert(next(FAST_LIMIT,12000,11800)==FAST_LIMIT+16);
+    assert(next(APPROACH_LIMIT-1,12000,11800)==APPROACH_LIMIT);
+    assert(next(APPROACH_LIMIT,12000,11800)==APPROACH_LIMIT+8);
+    assert(next(MID_LIMIT-1,12000,11800)==MID_LIMIT);
+    assert(next(MID_LIMIT,12000,11800)==MID_LIMIT+2);
     assert(next(1500,12000,11950)==1501);
     assert(next(1500,12000,12050)==1499);
     Control s={0};
@@ -334,7 +358,7 @@ int main(void)
 #endif
             }
 #if BENCH_AUTO
-            /* 10uF: tau ~82.5ms, ~91% settled after 200ms.
+            /* 10uF: tau ~50/60/82.5ms (10/15/47k).
                ADC/fault checks stay in the fast loop. */
             if (++ticks>=AUTO_TICKS) {
                 ticks=0; duty=auto_next(&control,duty,target,mv); pwm_set(duty);
