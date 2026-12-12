@@ -30,3 +30,7 @@ USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull)
 
 CI включает прежние HOST_TEST + AVR builds, UART profiles и decoder tests. Первая реализация 6701e73: CI 48923192498 полностью PASS, auto UART 2600/4096 B Flash и 58/256 B static SRAM, manual UART 1976 B / 56 B, все 6 AVR profiles и 3 decoder tests PASS. Увеличение частоты до ~20Hz и PWM event проверяются отдельным CI; аппаратные тесты не проводились. После сборки проверить flash <=4096 и SRAM+stack <=256. Сначала проверить ~3.3V idle и декодирование на коротком проводе, затем DMM VOUT/ADJ/VGS, 0↔3.5 A, при устойчивости 3.5↔7 A в рамках 100 W; сравнить с OLED baseline. Внешняя подтяжка 4.7k к 3.3V — только запасной вариант. 
 Источники: [Microchip errata](https://www.microchip.com/DS80000956), [Armbian overlays](https://docs.armbian.com/User-Guide_Allwinner_overlays/).
+
+## Актуальная сборка
+
+- CI [48923361949](https://github.com/naked-singularity/charge-05/actions/runs/48923361949), firmware e336429: fb-bench PASS (host regression 10/15/47k, 4 decoder tests, all 6 AVR profiles); s72-uart 2652/4096 B Flash, 60/256 B static SRAM; manual 2018/4096 B, 58/256 B; OLED unchanged 3956/69 B. [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/48923361949/artifacts/16594029068). Timing, stack, electrical pull-up, actual VDD/F_CPU and physical testing remain unverified.

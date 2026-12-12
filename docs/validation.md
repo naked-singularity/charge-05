@@ -175,3 +175,5 @@
 - 2026-12-12: UART S72: статически проверены PB2 default USART TX, ODME и DIR=0 erratum, RX disabled; добавлены decoder tests и AVR CI profiles. CI результат и физические pull-up/фронты, память/stack, отсутствие backfeed, timing и регулятор под нагрузкой не подтверждены на момент коммита. Инструкция: rev.2/fb-bench-uart.md.
 
 - CI 48923192498, 6701e73: validate/fb-bench PASS; UART auto 2600/4096 B Flash, 58/256 B static SRAM; manual 1976/4096 B, 56/256 B; 6 AVR profiles, host S72 (3 pull-down values), 3 decoder tests PASS. Добавлены PWM event, 5-loop snapshots и тест byte-by-byte resync; новый CI pending. Stack/период цикла/электрическая совместимость не измерялись.
+
+- CI [48923361949](https://github.com/naked-singularity/charge-05/actions/runs/48923361949), firmware e336429: fb-bench PASS (host regression 10/15/47k, 4 decoder tests, all 6 AVR profiles); s72-uart 2652/4096 B Flash, 60/256 B static SRAM; manual 2018/4096 B, 58/256 B; OLED unchanged 3956/69 B. [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/48923361949/artifacts/16594029068). Timing, stack, electrical pull-up, actual VDD/F_CPU and physical testing remain unverified.
