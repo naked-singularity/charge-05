@@ -1,0 +1,32 @@
+# S72 — односторонний Open Drain UART, без внешних резисторов
+
+2026-12-12. Пользователь согласовал вариант с внутренней подтяжкой Orange Pi One. Только стенд, не основная Rev.2. Текущий Auto v4, пороги 8.0/13.8 V, target 12.0–13.5 V, PWM/UPDI/ADC неизменны. Полная OLED-версия уже 3956/4096 B; отдельные профили s72-uart и s72-uart-manual без OLED UI, сохраняют измерения PA4/PA5 и VOUT; прежние OLED-профили не изменены. OLED физически можно оставить, не обновляется, PA6 не используется. В UART-профиле прежние LED patterns без OLED. Совместная полная сборка запрещена до оптимизации.
+
+## OPI (Armbian)
+
+До соединения сигнала и при выключенном/отсоединённом стенде:
+1. Проверить отсутствие SPI1/другого владельца PA14, остановить другие UART monitor/getty. В /boot/armbianEnv.txt убрать штатный uart3 из overlays, если он был, чтобы не было двух overlay на одни пины. Не отключать остальные нужные overlays.
+2. Скопировать uart3-rx-pullup.dts из experiments/rev2-fb-bench на OPI; sudo armbian-add-overlay uart3-rx-pullup.dts; проверить user_overlays=uart3-rx-pullup, reboot. Overlay включает UART3, только PA14 mux uart3 с bias-pull-up (3.3V), PA13 TX не используется. Требуется Armbian H3 DT с символами pio/uart3; если не компилируется/не применён, не соединять. Не пытаться менять pull через gpiod при UART mux.
+3. ls -l /dev/ttyS*; sudo mount -t debugfs debugfs /sys/kernel/debug (если не смонтирован); sudo grep -H PA14 /sys/kernel/debug/pinctrl/*/pinmux-pins /sys/kernel/debug/pinctrl/*/pinconf-pins. Проверить UART3 и pull-up; на физическом pin10 относительно pin6 DMM должен показать ~3.3V без MCU. Нумерация /dev/ttyS3 предполагается, проверить. Если pull не включён или фронты слабые — не подключать 5V push-pull, решить DT либо использовать внешний 4.7k к 3.3V.
+4. При необходимости sudo systemctl stop serial-getty@ttyS3.service; sudo fuser -v /dev/ttyS3. Не использовать старый T1 monitor.
+
+## MCU и подключение
+
+Собрать pio run -d experiments/rev2-fb-bench -e s72-uart. HEX .pio/build/s72-uart/firmware.hex. F_CPU=20MHz, VREF_MV=5000, gate pull-down=10k в профиле; при другом измеренном VDD/fuse пересобрать. Использовать прежний UPDI workflow с verify; отключить UART провод при первой прошивке/при смене на неизвестную firmware. Не менять fuse. Сначала без АКБ, инвертора и открытой сетевой стороны.
+USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull), RXEN=0. PB2 pin7 → Orange Pi One PA14 pin10. GND pin14 → OPI pin6 (PSU−). UPDI PA0 pin10 остаётся программатору. Не соединять 5V/3.3V; OPI TX не подключать. Перед прямым соединением проверить PB2 с тестовым 10k на GND (опциональный временный резистор, без OPI): ни idle, ни передача не должны поднимать PB2 к 5V. Лучше осциллограф; DMM не доказывает отсутствие кратких выбросов. Убедиться, что оба устройства имеют безопасную общую низковольтную землю, питание стабильно, нет обхода ACS712. Соединять при снятом питании, включать OPI и MCU; не оставлять провод при длительном отключении одной стороны, возможен backfeed. Для постоянной прямой связи использовать только проверенные Open Drain builds; неверная firmware может повредить H3.
+
+## Запись
+
+На OPI из каталога experiments/rev2-fb-bench:
+    sudo stty -F /dev/ttyS3 9600 cs8 -cstopb -parenb -crtscts -ixon -ixoff raw -echo clocal cread
+    sudo python3 -u uart_decode.py < /dev/ttyS3 | tee -a s72.jsonl
+Если нет прав на redirect, использовать sudo sh -c 'python3 -u uart_decode.py < /dev/ttyS3' | tee -a s72.jsonl. Остановить Ctrl-C. Не cat бинарные кадры. Python stdlib; CRC-8, поиск sync, JSONL с UTC временем приёма, sequence gap (при reset также меняется seq). Logs не коммитить. UART 9600 8N1.
+
+## Данные
+
+27 B кадр A5 5A + 10 LE u16: seq, loop, OUT mV, target mV, PWM counts, ADC sum, GATE mV, ADJ mV, interval min/max mV; 4 u8 mode (бит7 startup), fault (0 none/1 overvolt/2 low/3 ADC), events (bits 0 short/1 long/2 mode/3 target/4 fault), settled; CRC-8/ATM poly 0x07 init 0, payload only. UINT16_MAX = missing. Snapshot примерно каждые 10 циклов (~100ms + ADC), раньше при событиях; события объединяются пока передатчик занят. min/max всех валидных VOUT samples между кадрами, не осциллограф; raw/OUT last valid frozen при fault, raw null при ADC fault; target/duty pre-fault, effective PWM=0, PSU не выключается. GATE/ADJ диагностические, чередуются каждые 5 циклов, null до первого замера и при ADC timeout. loop 16-bit wraps, время не точное wall clock; timestamp host. CRC ошибки stderr, seq gaps помогают выявить пропуски, не гарантируют отсутствие потерянных событий. Никаких UART blocking waits: один байт при DRE в 500us шагах существующей ~10ms задержки; управление/OVP до diagnostics, CRC/ADC/loop timing проверить физически. Не использовать telemetry как защиту.
+
+## Проверка
+
+CI включает прежние HOST_TEST + AVR builds, UART profiles и decoder tests. На момент коммита результат CI ещё не подтверждён; аппаратные тесты не проводились. После сборки проверить flash <=4096 и SRAM+stack <=256. Сначала проверить ~3.3V idle и декодирование на коротком проводе, затем DMM VOUT/ADJ/VGS, 0↔3.5 A, при устойчивости 3.5↔7 A в рамках 100 W; сравнить с OLED baseline. Внешняя подтяжка 4.7k к 3.3V — только запасной вариант. 
+Источники: [Microchip errata](https://www.microchip.com/DS80000956), [Armbian overlays](https://docs.armbian.com/User-Guide_Allwinner_overlays/).

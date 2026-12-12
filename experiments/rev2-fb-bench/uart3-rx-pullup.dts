@@ -1,0 +1,24 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+    compatible = "allwinner,sun8i-h3";
+    fragment@0 {
+        target = <&pio>;
+        __overlay__ {
+            s72_uart3_rx: s72-uart3-rx-pins {
+                pins = "PA14";
+                function = "uart3";
+                bias-pull-up;
+            };
+        };
+    };
+    fragment@1 {
+        target = <&uart3>;
+        __overlay__ {
+            pinctrl-names = "default";
+            pinctrl-0 = <&s72_uart3_rx>;
+            status = "okay";
+        };
+    };
+};

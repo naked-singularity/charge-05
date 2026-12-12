@@ -1,0 +1,30 @@
+import contextlib
+import io
+import struct
+import unittest
+from uart_decode import crc8, frames, decode, SYNC
+
+class UARTTest(unittest.TestCase):
+    def test_crc(self):
+        self.assertEqual(crc8(b"123456789"), 0xf4)
+    def test_decode_and_resync(self):
+        payload = struct.pack("<10H4B", 7, 20, 12980, 13000, 2000, 12345, 1200, 80, 12960, 13010, 2, 0, 9, 3)
+        packet = SYNC + payload + bytes([crc8(payload)])
+        bad = packet[:-1] + bytes([packet[-1] ^ 1])
+        with contextlib.redirect_stderr(io.StringIO()):
+            result = list(frames(io.BytesIO(b"junk\xa5" + bad + packet + packet)))
+        self.assertEqual(result, [payload, payload])
+        row = decode(result[0])
+        self.assertEqual(row["error_mv"], -20)
+        self.assertEqual(row["mode"], "HOLD")
+        self.assertEqual(row["event"], ["TOUCH_SHORT", "TARGET"])
+    def test_fault_and_sentinel(self):
+        p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
+        row = decode(p)
+        self.assertIsNone(row["out_mv"])
+        self.assertEqual(row["fault"], "ADC")
+        self.assertEqual(row["effective_pwm_counts"], 0)
+        self.assertTrue(row["frozen"])
+
+if __name__ == "__main__":
+    unittest.main()

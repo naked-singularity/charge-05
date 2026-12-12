@@ -51,4 +51,6 @@
 | ADR-0027 | [Rev.2: параллельная наладка FB](0027-rev2-parallel-fb-validation.md) | accepted: порядок разработки; электрический baseline заменён ADR-0028 |
 | ADR-0028 | [Rev.2: прямой S72 + RC 10k/10k/10uF](0028-rev2-direct-s72-fb-baseline.md) | accepted 2026-12-11; околофинальный стенд, пользователь подтвердил стабильность; квалификация открыта |
 
+| ADR-0029 | [S72: стендовый Open Drain UART](0029-s72-bench-open-drain-uart.md) | accepted; implementation in separate profile, hardware unverified |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

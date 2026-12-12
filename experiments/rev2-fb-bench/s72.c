@@ -15,6 +15,12 @@
 #ifndef BENCH_OLED
 #define BENCH_OLED 0
 #endif
+#ifndef BENCH_UART
+#define BENCH_UART 0
+#endif
+#if BENCH_UART && BENCH_OLED
+#error "ATtiny404 flash budget: select full UART or full OLED profile"
+#endif
 #define COUNTS 4096U
 #define MIN_MV 8000U
 #define TRIP_MV 13800U
@@ -245,6 +251,9 @@ int main(void)
 #if BENCH_OLED
 #include "oled.h"
 #endif
+#if BENCH_UART
+#include "uart.h"
+#endif
 
 #define PWM PIN3_bm
 #define LED PIN2_bm
@@ -274,6 +283,9 @@ static void init(void)
 #if BENCH_OLED
     oled_init();
 #endif
+#if BENCH_UART
+    uart_init();
+#endif
 }
 static void pwm_set(uint16_t d)
 {
@@ -297,6 +309,9 @@ static uint16_t read_adc(void)
 static uint16_t read_mv(void)
 {
     uint16_t sum = 0;
+#if BENCH_UART
+    u_raw=UINT16_MAX;
+#endif
     for (uint8_t i=0;i<16;i++) {
         uint16_t sample=read_adc();
         if (sample>1023U) return UINT16_MAX;
@@ -305,9 +320,13 @@ static uint16_t read_mv(void)
 #if BENCH_OLED
     diag.raw = sum;
 #endif
-    return measured_mv(sum);
+    uint16_t mv=measured_mv(sum);
+#if BENCH_UART
+    u_raw=sum; u_mv=mv;
+#endif
+    return mv;
 }
-#if BENCH_OLED
+#if BENCH_OLED || BENCH_UART
 /* Sense channels are diagnostic only. Always restore AIN1, even on timeout.
  * Discard first conversion after each mux change. */
 static uint16_t sense_mv(uint8_t mux)
@@ -362,10 +381,18 @@ int main(void)
             else if (mv>=TRIP_MV) fault=1;
             // Low voltage allowed only during initial PSU startup grace.
         }
+#if BENCH_UART
+        uart_capture(0,0,LED_IDLE,fault,0,0,1);
+        if (!fault) uart_wait();
+#else
         if (!fault) _delay_ms(10);
+#endif
     }
     PORTA.OUTCLR=LED;
     for (;;) {
+#if BENCH_UART
+        uint8_t uart_event=0;
+#endif
 #if BENCH_OLED
         uint8_t prior_fault=fault;
 #endif
@@ -392,6 +419,15 @@ int main(void)
         }
 #endif
         if (fault) {
+#if BENCH_UART
+            if (!u_fault) {
+                u_fault=fault==2 && u_raw==UINT16_MAX ? 3 : fault;
+                u_fault_duty=duty;
+#if BENCH_AUTO
+                u_fault_target=target;
+#endif
+            }
+#endif
             duty=0;
 #if BENCH_AUTO
             target=0; control.settled=0;
@@ -402,6 +438,9 @@ int main(void)
             pwm_set(0); /* RC still needs time to discharge; PSU remains on */
         } else {
             uint8_t event=touch_update(&touch, !!(PORTA.IN & BTN), 1);
+#if BENCH_UART
+            uart_event=event;
+#endif
             if (event==2) {
                 duty=0; pwm_set(0);
 #if BENCH_AUTO
@@ -468,6 +507,19 @@ int main(void)
 #endif
         }
         oled_tick();
+#elif BENCH_UART
+        if (!fault && ++u_sense_tick>=5) {
+            u_sense_tick=0;
+            if (u_sense_select) u_adj=sense_mv(ADC_MUXPOS_AIN5_gc);
+            else u_gate=sense_mv(ADC_MUXPOS_AIN4_gc);
+            u_sense_select^=1;
+        }
+#if BENCH_AUTO
+        uart_capture(target,duty,mode,u_fault,uart_event,control.settled,0);
+#else
+        uart_capture(0,duty,mode,u_fault,uart_event,0,0);
+#endif
+        uart_wait();
 #else
         _delay_ms(10);
 #endif

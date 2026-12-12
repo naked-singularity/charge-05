@@ -12,3 +12,5 @@
 Проверена карта GPIO и исходник на HEAD 5afb000, номиналы рассчитаны. Сборка UART и аппаратные тесты не проводились, реальный tty/pinctrl и работа ОС OPI не подтверждены. Выбор и реализация открыты.
 
 Источники: [ATtiny404](https://www.microchip.com/en-us/product/ATtiny404), [errata DS80000956](https://www.microchip.com/DS80000956), [H3 electrical characteristics](https://wiki.friendlyelec.com/wiki/images/a/a4/Allwinner_H3_Datasheet_V1.1.pdf), [Orange Pi One manual](https://device.report/m/b11dc744f83d119fc99bae37f2c99d678da0f80b5d7e5a40319b4427a2150a04), [Armbian overlays](https://github.com/armbian/sunxi-DT-overlays/blob/master/sun8i-h3/README.sun8i-h3-overlays).
+
+2026-12-12: пользователь выбрал Open Drain с внутренней подтяжкой; реализация и ограничения в [fb-bench-uart.md](fb-bench-uart.md). Делитель остаётся альтернативой, не обязательным для выбранного стенда.
