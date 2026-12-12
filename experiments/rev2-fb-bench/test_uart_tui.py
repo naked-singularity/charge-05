@@ -3,7 +3,7 @@ import io
 import json
 import unittest
 
-from uart_tui import Lines, State, MAX_LINE, validate
+from uart_tui import Lines, State, MAX_LINE, validate, draw
 
 
 def row(seq=1, **changes):
@@ -56,6 +56,35 @@ class TUITest(unittest.TestCase):
         self.assertEqual(state.total, 1)
         self.assertEqual(raw.getvalue(), b"invalid\n"+row())
 
+    def test_adc_labels_at_minimum_terminal_width(self):
+        class Screen:
+            def __init__(self):
+                self.cells = [[' '] * 60 for _ in range(20)]
+            def erase(self):
+                pass
+            def getmaxyx(self):
+                return 20, 60
+            def addnstr(self, y, x, text, limit, attr):
+                for i, ch in enumerate(text[:limit]):
+                    self.cells[y][x+i] = ch
+            def refresh(self):
+                pass
+        s = State()
+        s.link(True, "connected")
+        colors = dict.fromkeys(("title","dim","ok","warn","error","event","info"),0)
+        for extra, expected in [
+            (dict(vdd_mv=5084,intref_sum=8049,adc_calibrated=False),
+             "INTREF_SUM 8049"),
+            ({}, "INTREF_SUM --"),
+        ]:
+            screen = Screen()
+            s.ingest(row(**extra), 0, None)
+            draw(screen,s,"test",None,0,colors)
+            self.assertIn("ADC_SUM 9632","".join(screen.cells[7]))
+            self.assertIn(expected,"".join(screen.cells[7]))
+            if extra:
+                self.assertIn("CAL LOCK","".join(screen.cells[8]))
+                self.assertIn("5.084","".join(screen.cells[8]))
     def test_scroll_and_snapshots(self):
         s = State()
         s.show_samples = True

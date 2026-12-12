@@ -208,8 +208,8 @@ def draw(screen, state, endpoint, path, now, colors):
     def rule(y, title):
         put(y, 0, "-- " + title + " " + "-" * w, colors["dim"])
 
-    if h < 19 or w < 60:
-        put(0, 0, "Charge-05 | resize terminal to >= 60 x 19", colors["warn"])
+    if h < 20 or w < 60:
+        put(0, 0, "Charge-05 | resize terminal to >= 60 x 20", colors["warn"])
         put(1, 0, "Q quit | data reception and logging continue")
         screen.refresh()
         return
@@ -237,27 +237,25 @@ def draw(screen, state, endpoint, path, now, colors):
         put(5, split, f"FAULT   {row['fault']}", fault_color)
         put(6, 2, f"VGS     {voltage(row['gate_mv'])}", value_attr)
         put(6, split, f"ADJ     {voltage(row['adj_mv'])}", value_attr)
-        if row.get("adc_calibrated") is not None:
-            put(7, 2, f"ADC {number(row['adc_sum'])} REF {number(row.get('intref_sum'))}", value_attr)
-            put(7, split, f"VDD {voltage(row.get('vdd_mv'))} CAL {'OK' if row['adc_calibrated'] else 'LOCK'}", value_attr)
-            put(4, split, f"PWM {row['pwm_pct']:.2f}% EFF {row['effective_pwm_counts']}", value_attr)
-        else:
-            put(7, 2, f"ADC SUM {number(row['adc_sum'])}", value_attr)
-            put(7, split, f"EFFECTIVE PWM {number(row['effective_pwm_counts'])}", value_attr)
-        put(8, 2, f"SEQ {row['seq']}  LOOP {row['loop']}", colors["dim"])
-        put(8, split, f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}", colors["dim"])
-    rule(9, "ROLLING 5s (ADC samples, not scope)")
+        put(7, 2, f"ADC_SUM {number(row['adc_sum'])}", value_attr)
+        put(7, split, f"INTREF_SUM {number(row.get('intref_sum'))}", value_attr)
+        cal = row.get("adc_calibrated")
+        put(8, 2, f"VDD {voltage(row.get('vdd_mv'))} CAL " + ("--" if cal is None else "OK" if cal else "LOCK"), colors["warn"] if cal is False else value_attr)
+        put(8, split, f"EFFECTIVE PWM {number(row['effective_pwm_counts'])}", value_attr)
+        put(9, 2, f"SEQ {row['seq']}  LOOP {row['loop']}", colors["dim"])
+        put(9, split, f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}", colors["dim"])
+    rule(10, "ROLLING 5s (ADC samples, not scope)")
     for i, (label, key) in enumerate((("OUT", "out_mv"), ("VGS", "gate_mv"), ("ADJ", "adj_mv"))):
         lo, hi = state.bounds(key)
         pp = "--" if lo is None else str(hi - lo)
-        put(10+i, 2, f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV")
-    put(13, 2, f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}")
-    rule(14, "EVENT LOG / " + ("FOLLOW" if state.follow else "PAUSED") +
+        put(11+i, 2, f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV")
+    put(14, 2, f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}")
+    rule(15, "EVENT LOG / " + ("FOLLOW" if state.follow else "PAUSED") +
          (" + 1s snapshots" if state.show_samples else ""))
-    capacity = max(1, h - 17)
+    capacity = max(1, h - 18)
     items = list(state.events)
     end = max(0, len(items) - state.offset)
-    for y, (stamp, level, message) in enumerate(items[max(0, end-capacity):end], 15):
+    for y, (stamp, level, message) in enumerate(items[max(0, end-capacity):end], 16):
         put(y, 1, f"{stamp} {message}", colors.get(level, 0))
     put(h-2, 1, "RAW: " + (str(path) if path else "disabled"), colors["dim"])
     put(h-1, 1, "Q quit | Space follow | Up/Down/PgUp/PgDn scroll | End live | S snapshots", colors["title"])

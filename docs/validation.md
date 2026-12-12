@@ -49,3 +49,5 @@
 
 
 - CI [49029800594](https://github.com/naked-singularity/charge-05/actions/runs/49029800594) на f33b21e: PASS, host C regression включая INTREF, UART v1/v2, 18 Python tests, Markdown links, calibrated variant и все 4 AVR profiles. s72-uart calibration lock: 2388/4096 B Flash, 70/256 B static SRAM; calibrated variant: 3022/4096 B, 70/256 B. Первый CI 49029669073 на 12ff5fa выявил несовместимость collector со старыми JSONL (KeyError vdd_mv), устранено в f33b21e. Стек/timing, реальные измерения, OPI decoder deployment и калибровка остаются открыты. Firmware не менялась в коммите отчёта.
+
+- Проверка пользователем INTREF: +4mV относительно DMM в одной точке, VOUT −172mV. Добавлен тест отрисовки TUI при 60×20 (старый и новый JSONL); CI ожидается. Аппаратная точность во всём диапазоне не установлена.
