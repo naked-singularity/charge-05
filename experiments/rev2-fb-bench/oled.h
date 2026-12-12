@@ -110,22 +110,21 @@ static const uint8_t layouts[][2] PROGMEM={
     {MIN,MAX},{ERR,DUTY},{REC,LIM},{PP,EVENT},
     {FAULT,NONE},{MV,NONE},{TARGET,DUTY},{NONE,NONE}
 };
-static const char modes[][6] PROGMEM={"IDLE","RAISE","HOLD","LIMIT","OVERV","LOW","MANUAL","LOWER"};
+static const char modes[][6] PROGMEM={"IDLE  ","ADJUST","HOLD  ","LIMIT ","OVERV ","LOW   ","MANUAL"};
 static char row[21];
 static void format(uint8_t id,char *dst)
 {
     if(id==NONE) return;
     if(id==STATE) {
-        uint8_t m=diag.mode;
-        if(m==LED_REGULATING && diag.mv>diag.target) m=7;
-        memcpy_P(dst,modes[m],6); return;
+        memcpy_P(dst,modes[diag.mode],6); return;
     }
     if(id==EVENT) {
         memcpy_P(dst,diag.active?PSTR("ACTIVE"):PSTR("DONE  "),6); return;
     }
     if(id==FAULT) {
-        memcpy_P(dst,diag.fault==1?PSTR("FAULT OVERVOLT  "):
-                         diag.bad_adc?PSTR("FAULT ADC       "):PSTR("FAULT LOW/SENSOR"),16);
+        memcpy_P(dst,PSTR("FAULT "),6);
+        memcpy_P(dst+6,diag.fault==1?PSTR("OVERV "):
+                         diag.bad_adc?PSTR("ADC   "):PSTR("LOW   "),6);
         return;
     }
     memcpy_P(dst,labels[id],4);
@@ -151,18 +150,13 @@ static __attribute__((noinline)) void render(uint8_t line)
     uint8_t idx=(diag.fault?4:diag.page)*4+line;
     if(!diag.fault) {
         diag.error=(uint16_t)(diag.mv-diag.target);
-        diag.pct=((diag.duty>>4)*25U+32U)>>6; /* integer percent */
+        diag.pct=(diag.duty+20U)/41U; /* rounded integer percent */
         diag.pp=diag.max-diag.min;
         diag.duration=diag.rec_ticks/10U; diag.lim=diag.lim_ticks/10U;
     }
-    if(idx==19) { memcpy_P(row,PSTR("PWM OFF - NO CUTOFF"),19); return; }
-    if(diag.page==3 && !diag.target && !diag.fault) {
-        if(!line) memcpy_P(row,PSTR("NO AUTO TARGET"),14);
-        return;
-    }
+    if(idx==19) { memcpy_P(row,PSTR("PWM0 NO CUTOFF"),14); return; }
     format(pgm_read_byte(&layouts[idx][0]),row);
     format(pgm_read_byte(&layouts[idx][1]),row+11);
-    for(uint8_t i=0;i<sizeof(row);i++) if(!row[i]) row[i]=' ';
 }
 /* One short transaction chunk per loop; NACK/error/timeout disables OLED.
  * No retry loop, no unbounded wait. Last-resort bus disable releases outputs. */
@@ -201,8 +195,7 @@ static __attribute__((noinline)) uint8_t start(uint8_t control)
 static void stop(void) { TWI0.MCTRLB=TWI_MCMD_STOP_gc; }
 static const uint8_t setup[] PROGMEM={
     0xae,0xd5,0x80,0xa8,31,0xd3,0,0x40,0x8d,0x14,
-    0x20,0x02,0xa1,0xc8,0xda,0x02,0x81,0x7f,0xd9,0xf1,
-    0xdb,0x40,0xa4,0xa6,0xaf
+    0x20,0x02,0xa1,0xc8,0xda,0x02,0xa4,0xa6,0xaf
 };
 static void oled_init(void)
 {

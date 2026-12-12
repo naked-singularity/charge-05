@@ -167,3 +167,5 @@
 - CI 48914869559: manual OLED AVR PASS 4026 B flash/86 B SRAM, v4 PASS, host PASS; auto OLED relocation overflow. Сокращены расчётные дубли, убран ISR, сохранены реальные ADC/основные события. Повторная проверка отдельно.
 
 - CI 48915116687: host regression/основной validate PASS; v4 1546 B, manual OLED 3726 B/78 B SRAM PASS; auto 4588 B/78 B SRAM, FAILED size. Убраны второстепенные счётчики, упрощена OLED-specific LED ack/фаза; повторная сборка отдельно.
+
+- CI 48915362908: host PASS, v4 1546 B, manual OLED 3660 B/69 B static SRAM PASS, auto OLED 4112 B/69 B (16 B overflow). Сокращены статусные строки и код форматирования; добавлена альтернативная сборка 16MHz/5050mV/0x3D. Результаты следующего CI отдельно.

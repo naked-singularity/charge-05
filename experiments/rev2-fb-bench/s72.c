@@ -384,6 +384,8 @@ int main(void)
                 diag.duty=duty;
 #if BENCH_AUTO
                 diag.target=target;
+#else
+                diag.target=0;
 #endif
                 diag.page=3;
             }
