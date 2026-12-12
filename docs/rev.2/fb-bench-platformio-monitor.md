@@ -48,3 +48,34 @@
 Upload через General → Upload использует прежний /dev/ttyUSB0 и не конкурирует с Monitor. VS Code может остановить Monitor во время Upload; открыть снова после безопасного подключения. SSH-туннель оставлять открытым; Ctrl-C останавливает только туннель. При обрыве SSH заново запустить скрипт, затем Monitor. Не использовать Set Fuses/Burn Bootloader. После прошивки проверить ODME/уровни согласно UART инструкции. Если Monitor пуст, проверить профиль (только UART передают логи), питание, PA14/pull-up, соединение, журнал сервиса. Connection refused: проверить сервис, SSH-туннель, свободный TCP 8765 на рабочей станции и разрешённый SSH LocalForward. Порт 8765 выбран для инструмента; при конфликте согласованно менять обе стороны и platformio.ini.
 
 Остановить сервис: sudo systemctl disable --now charge05-fb-monitor.service. Для обновления снова запустить monitor-install.sh без overlay, затем sudo systemctl start charge05-fb-monitor.service. Удаление: отключить сервис, удалить /etc/systemd/system/charge05-fb-monitor.service и /usr/local/lib/charge05-fb-monitor, systemctl daemon-reload; overlay не удаляется автоматически. Не хранить SSH ключи/пароли в Git.
+
+## UART0 (отладочный разъём): конфликт getty и права
+
+2026-12-12 пользователь выбрал UART0 /dev/ttyS0. Это альтернативный физический интерфейс, не новая утверждённая электрическая схема. Проверить ревизию платы, RX/GND, безопасные уровни и Open Drain; перед перезагрузкой OPI отсоединить сигнал, чтобы не прервать U-Boot. Для UART0 не нужен UART3 overlay. В /etc/default/charge05-fb-monitor указать UART_DEVICE=/dev/ttyS0. У пользователя /proc/consoles и /proc/cmdline уже показывают только tty1 (console=display в Armbian); отсутствие kernel console НЕ гарантирует отсутствие getty. Armbian может включать serial-getty явно при сборке образа.
+
+Наблюдение: root:tty 0600 → после ручного chown/chmod мост запустился → после udev события 10:46:02 UART disconnected, затем снова EACCES и root:tty 0600. Вероятная причина — конкурирующий getty/vhangup, пока не подтверждено журналом getty. Оператор := в udev не препятствует последующему chmod/chown другим процессом. Не запускать мост от root, не использовать 0666 или периодический chmod.
+
+При выделении UART0 исключительно под стенд (доступ по SSH/HDMI сохранён):
+
+    sudo systemctl stop charge05-fb-monitor.service
+    systemctl status serial-getty@ttyS0.service --no-pager
+    sudo journalctl -b -u serial-getty@ttyS0.service -n 30 --no-pager
+    sudo systemctl disable --now serial-getty@ttyS0.service
+    sudo systemctl mask serial-getty@ttyS0.service
+    sudo systemctl mask --now getty@ttyS0.service
+    sudo fuser -v /dev/ttyS0
+
+Ожидается masked/inactive; других владельцев порта быть не должно. Затем:
+
+    echo 'SUBSYSTEM=="tty", KERNEL=="ttyS0", GROUP:="dialout", MODE:="0660"' | sudo tee /etc/udev/rules.d/99-charge05-uart.rules
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --action=change --sysname-match=ttyS0
+    sudo udevadm settle
+    ls -l /dev/ttyS0
+    sudo systemctl restart charge05-fb-monitor
+    sleep 10
+    systemctl show charge05-fb-monitor -p ActiveState -p SubState -p NRestarts
+    ls -l /dev/ttyS0
+    ss -ltn | grep ':8765'
+
+Ожидается root:dialout 0660, active/running, счётчик рестартов не растёт, 127.0.0.1:8765. Проверить после перезагрузки с отсоединённым PB2. Если права снова меняются, проверить журнал обеих getty, владельцев порта, udevadm test; при необходимости auditd для установления процесса, меняющего права. Не считать гипотезу подтверждённой без проверки. После стабильного запуска отдельно проверить поток JSONL и сырые байты. Firmware/bridge/systemd unit не менялись.
