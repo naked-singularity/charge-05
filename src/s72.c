@@ -23,7 +23,11 @@ static void init(void)
     PORTA.OUTCLR = LED;
     PORTA.DIRSET = LED;
     PORTA.DIRCLR = BTN | PIN1_bm;
+#if BENCH_BUTTON
+    PORTA.PIN3CTRL = PORT_PULLUPEN_bm; /* tactile switch to RET */
+#else
     PORTA.PIN3CTRL = 0; /* active-high TTP223, external pulldown */
+#endif
     PORTA.PIN1CTRL = PORT_ISC_INPUT_DISABLE_gc;
     ccp_write_io((void *)&CLKCTRL.MCLKCTRLB, 0); /* no fuse writes */
     TCA0.SINGLE.CTRLA = 0;
@@ -122,7 +126,7 @@ int main(void)
     if (read_adc()>1023U) fault=FAULT_ADC; // discard first conversion
     PORTA.OUTSET=LED; // boot indicator, not ready
     for (uint8_t i=0;i<200 && !fault;i++) {
-        (void)touch_update(&touch, !!(PORTA.IN & BTN), 0);
+        (void)touch_update(&touch, button_pressed(PORTA.IN & BTN), 0);
         if (!fault) {
             uint16_t mv=read_mv();
             fault=sample_fault(mv,1);
@@ -162,7 +166,7 @@ int main(void)
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP0EN_bm;
             pwm_set(0); /* RC still needs time to discharge; PSU remains on */
         } else {
-            uint8_t event=touch_update(&touch, !!(PORTA.IN & BTN), 1);
+            uint8_t event=touch_update(&touch, button_pressed(PORTA.IN & BTN), 1);
 #if BENCH_UART
             uart_event=event;
 #endif

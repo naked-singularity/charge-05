@@ -2,7 +2,8 @@
 #define CHARGE05_S72_CONTROL_H
 /* S72 direct gate PWM, isolated Charge-05 Rev.2 bench. NOT charger.
  * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-high
- * momentary TTP223 with external pulldown; PA0 UPDI; PB1/PB0 free.
+ * momentary TTP223 with external pulldown (default), or active-low
+ * tactile switch with internal pull-up (BENCH_BUTTON=1); PA0 UPDI; PB1/PB0 free.
  * R0 4.7k, Rlim 2.2k, no RV1; 10k series, 10uF gate RC; GATE_PULLDOWN_KOHM=47/15/10 (auto v4).
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
@@ -17,6 +18,17 @@
 #ifndef BENCH_UART
 #define BENCH_UART 0
 #endif
+#ifndef BENCH_BUTTON
+#define BENCH_BUTTON 0
+#endif
+#if BENCH_BUTTON != 0 && BENCH_BUTTON != 1
+#error "BENCH_BUTTON must be 0 or 1"
+#endif
+/* Normalize the electrical level before the existing debounce state machine. */
+static inline uint8_t button_pressed(uint8_t pin_high)
+{
+    return BENCH_BUTTON ? !pin_high : !!pin_high;
+}
 #define COUNTS 4096U
 #define MIN_MV 8000U
 #define TRIP_MV 13800U

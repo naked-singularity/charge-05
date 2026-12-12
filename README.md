@@ -19,6 +19,10 @@
 | s72-uart-manual | ручной | Open drain, 9600 |
 | s72-v4 | Auto v4 | нет |
 | s72-manual | ручной | нет |
+| s72-uart-button | Auto v4, тактовая кнопка (эксперимент) | Open drain, 9600 |
+| s72-uart-manual-button | ручной, тактовая кнопка (эксперимент) | Open drain, 9600 |
+
+Новые профили только для PA3→кнопка→RET без прежнего pull-down; ADC пока прежний 47k/10k. [Порядок проверки кнопки и ADC](docs/rev.2/fb-button-adc-stage.md).
 
 SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate RC. Не менять fuse. Перед Upload отсоединить прямой UART Orange Pi. [Подключение и мониторинг](docs/rev.2/fb-bench-uart.md), [SSH Monitor](docs/rev.2/fb-bench-platformio-monitor.md).
 

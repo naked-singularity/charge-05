@@ -46,6 +46,24 @@ int main(void)
     assert(auto_next(&s,1500,12000,11960)==1500);
     assert(auto_next(&s,1500,12000,11954)==1501 && !s.settled);
     assert(auto_next(&s,1500,0,12000)==0);
+    assert(button_pressed(0)==BENCH_BUTTON);
+    assert(button_pressed(8)==!BENCH_BUTTON);
+    /* Physical level -> debounce, including release bounce and held boot. */
+    uint8_t idle=BENCH_BUTTON ? 8 : 0, pressed=BENCH_BUTTON ? 0 : 8;
+    Touch b={1,0,0,0,0};
+    for (int i=0;i<200;i++) assert(!touch_update(&b,button_pressed(pressed),0));
+    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(idle),1));
+    for (int i=0;i<2;i++) assert(!touch_update(&b,button_pressed(pressed),1));
+    assert(!touch_update(&b,button_pressed(idle),1));
+    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(pressed),1));
+    assert(!touch_update(&b,button_pressed(idle),1));
+    assert(!touch_update(&b,button_pressed(pressed),1));
+    for (int i=0;i<2;i++) assert(!touch_update(&b,button_pressed(idle),1));
+    assert(touch_update(&b,button_pressed(idle),1)==1);
+    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(pressed),1));
+    for (int i=0;i<88;i++) assert(!touch_update(&b,button_pressed(pressed),1));
+    assert(touch_update(&b,button_pressed(pressed),1)==2);
+    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(idle),1));
     Touch t={1,0,0,0,0};
     for (int i=0;i<200;i++) assert(touch_update(&t,0,0)==0);
     for (int i=0;i<3;i++) assert(touch_update(&t,1,1)==0);

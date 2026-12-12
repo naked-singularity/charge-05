@@ -26,6 +26,8 @@ jobs:
             gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DVREF_MV=${v}UL -DGATE_PULLDOWN_KOHM=10 test/host/test_s72.c -o /tmp/s72-test
             /tmp/s72-test
           done
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_BUTTON=1 -DGATE_PULLDOWN_KOHM=10 test/host/test_s72.c -o /tmp/s72-test
+          /tmp/s72-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude test/host/test_uart.c -o /tmp/s72-uart-test
           /tmp/s72-uart-test
       - name: UART decoder and bridge regression
@@ -35,7 +37,7 @@ jobs:
       - name: Markdown local link paths
         run: python test/host/check_doc_links.py
       - name: AVR build (all active profiles)
-        run: pio run -e s72-v4 -e s72-manual -e s72-uart -e s72-uart-manual
+        run: pio run -e s72-v4 -e s72-manual -e s72-uart -e s72-uart-manual -e s72-uart-button -e s72-uart-manual-button
       - uses: actions/upload-artifact@v4
         with:
           name: rev2-fb-bench-builds
