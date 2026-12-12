@@ -29,6 +29,10 @@ class GrafanaTest(unittest.TestCase):
         self.assertNotIn("gate_volts", v)
         self.assertEqual(v["mode"], 2)
         self.assertEqual(v["event_mask"], 32)
+        _, v = metrics(sample(vdd_mv=5075,intref_sum=8063,adc_calibrated=False))
+        self.assertAlmostEqual(v['vdd_volts'],5.075)
+        self.assertEqual(v['intref_sum'],8063)
+        self.assertEqual(v['adc_calibrated'],0)
 
     def test_batch(self):
         data, n = encode([json.dumps(sample()), b"bad",

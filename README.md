@@ -32,3 +32,5 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 - [Измерения](docs/measurements/README.md) · [Проектирование Rev.2](docs/rev.2/README.md) · [Аудит](docs/audit-2026-12-12.md)
 
 `src/` — стендовый код; `include/` — чистые функции управления и UART; `test/host/` — тесты C; `experiments/rev2-fb-bench/` — инструменты OPI и Python-тесты; `docs/rev.2/` — электрический проект, монтаж и обсуждения. Производные схемы могут отставать от ADR-0028; проверить перед сборкой.
+
+Основной s72-uart использует INTREF; первоначальная сборка ADC_CALIBRATED=0 блокирует PWM до калибровки. UART v2 требует обновить декодер на OPI. [Калибровка](docs/calibration.md).

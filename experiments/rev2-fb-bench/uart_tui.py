@@ -48,6 +48,11 @@ def validate(line):
             raise ValueError(key)
         if key != "pwm_pct" and type(value) is not int:
             raise ValueError(key)
+    for key in ("vdd_mv", "intref_sum"):
+        if row.get(key) is not None and type(row[key]) is not int:
+            raise ValueError(key)
+    if row.get("adc_calibrated") is not None and type(row["adc_calibrated"]) is not bool:
+        raise ValueError("adc_calibrated")
     if row["mode"] not in MODES or row["fault"] not in FAULTS:
         raise ValueError("mode/fault")
     if not isinstance(row["event"], list) or not all(isinstance(x, str) for x in row["event"]):
@@ -232,8 +237,13 @@ def draw(screen, state, endpoint, path, now, colors):
         put(5, split, f"FAULT   {row['fault']}", fault_color)
         put(6, 2, f"VGS     {voltage(row['gate_mv'])}", value_attr)
         put(6, split, f"ADJ     {voltage(row['adj_mv'])}", value_attr)
-        put(7, 2, f"ADC SUM {number(row['adc_sum'])}", value_attr)
-        put(7, split, f"EFFECTIVE PWM {number(row['effective_pwm_counts'])}", value_attr)
+        if row.get("adc_calibrated") is not None:
+            put(7, 2, f"ADC {number(row['adc_sum'])} REF {number(row.get('intref_sum'))}", value_attr)
+            put(7, split, f"VDD {voltage(row.get('vdd_mv'))} CAL {'OK' if row['adc_calibrated'] else 'LOCK'}", value_attr)
+            put(4, split, f"PWM {row['pwm_pct']:.2f}% EFF {row['effective_pwm_counts']}", value_attr)
+        else:
+            put(7, 2, f"ADC SUM {number(row['adc_sum'])}", value_attr)
+            put(7, split, f"EFFECTIVE PWM {number(row['effective_pwm_counts'])}", value_attr)
         put(8, 2, f"SEQ {row['seq']}  LOOP {row['loop']}", colors["dim"])
         put(8, split, f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}", colors["dim"])
     rule(9, "ROLLING 5s (ADC samples, not scope)")

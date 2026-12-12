@@ -26,6 +26,7 @@ FIELDS = {
     "adc_sum": ("adc_sum", 1),
     "vdd_mv": ("vdd_volts", 0.001),
     "intref_sum": ("intref_sum", 1),
+    "adc_calibrated": ("adc_calibrated", 1),
     "settled": ("settled", 1),
     "seq": ("seq", 1),
     "loop": ("loop", 1),
@@ -45,7 +46,7 @@ def metrics(row):
     ms = int(timestamp.timestamp() * 1000)
     vals = {}
     for field, (name, scale) in FIELDS.items():
-        v = row[field]
+        v = row.get(field) if field in ('vdd_mv','intref_sum','adc_calibrated') else row[field]
         if v is None:
             continue
         if not isinstance(v, (int, float)) or not math.isfinite(v):
