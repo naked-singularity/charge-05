@@ -24,4 +24,4 @@ ADR-0022/0023 уже приняли VDD+INTREF 2.5V, 15k/4.7k/100nF оба ка�
 
 Повторный переход и long reset: [анализ и нагрузки](../measurements/2026-12-13-s72-r0-10k-auto-rise.md). Следующий этап — known-load test before algorithm agreement.
 
-13.12: [load step](../measurements/2026-12-13-s72-led-load-step.md) showed VDD 5080→~5037mV, PWM 2688→2729, sampled overshoot +611mV after apparent disconnect. Ideal VDD normalization accounts for ~23 counts of 41 count change, not proven causation. Verify actual current/DMM VDD and ground with known resistor, then agree adaptive control; no code/ADR change.
+13.12: первый load step INVALID (отозван пользователем), не использовать VDD sag/overshoot или ~23 counts estimate. [Повтор](../measurements/2026-12-13-s72-led-load-step-corrected.md): 0.37/0.45A measured, PWM fixed 2689, OUT mean drop 59.4mV, all HOLD, VDD stable. Не менять hysteresis и downward response по недействительным данным. VDD normalization остаётся проектной опцией, не доказанным решением ошибки. Основная задача — ускорение валидного startup/ramp. Следующий тест loaded idle→12V→reset, затем согласовать алгоритм. No code/ADR changes.

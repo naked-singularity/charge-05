@@ -61,4 +61,4 @@
 
 - Repeat after long reset: DMM/TUI 11.96/11.97V, 1082 frames, HOLD 34.331s/35.977s, no fault/seq_gap, reset interval min 9697mV. [Results and load plan](measurements/2026-12-13-s72-r0-10k-auto-rise.md). Known load and temperature qualification pending.
 
-- LED load-step 13.12: 430 frames, 25.2s, TARGET 12V, −446/+611mV extrema, ~4s recovery, VDD 5.080→~5.037→5.080V. Reported 4.6–4.7 on 200m DMM range interpreted provisionally as mA; wiring and switching not independently confirmed. [Analysis](measurements/2026-12-13-s72-led-load-step.md). Need known resistive load and DMM VDD/ground check before adaptive FB. No code change.
+- LED load-step 13.12: первый эксперимент отозван пользователем (ошибка RET/тока), не использовать для FB выводов. [Повтор](measurements/2026-12-13-s72-led-load-step-corrected.md): ток 450mA DMM / 370mA амперметр, точность неизвестна; 466 frames, HOLD, FAULT NONE, PWM=2689 неизменный, OUT 11.964–12.038V, средняя просадка 59.4mV, VDD stable. Дальнейший adaptive FB обсуждать по валидным данным; loaded ramp/temperature/full-load qualification открыты.

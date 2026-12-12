@@ -14,4 +14,5 @@
 
 - [13.12 — первый Auto v4 переход с R0=10k после калибровки](2026-12-13-s72-r0-10k-auto-rise.md)
 
-- [13.12 — LED load-step at 12V](2026-12-13-s72-led-load-step.md)
+- [13.12 — LED load-step at 12V (INVALID, отозван)](2026-12-13-s72-led-load-step.md)
+- [13.12 — повторный LED load-step, исправлен RET](2026-12-13-s72-led-load-step-corrected.md)
