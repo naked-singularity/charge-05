@@ -154,3 +154,5 @@
 - 2026-12-12: по запросу пользователя настроен штатный SerialUPDI Upload в PlatformIO для всех шести профилей стенда FB (57600, `/dev/ttyUSB0` по умолчанию); [инструкция](rev.2/fb-bench-uart.md#upload-через-platformio--vs-code). Исходники, build flags, основная конфигурация и fuse не изменены. Проверка реального порта и аппаратная прошивка открыты.
 
 - 2026-12-12: добавлен отдельный PlatformIO Monitor через OPI UART→JSONL→loopback TCP→SSH; [инструкция](rev.2/fb-bench-platformio-monitor.md). Сохранён SerialUPDI Upload. Добавлены installer, systemd unit, туннель и PTY/TCP regression в CI. Аппаратная проверка и запуск на OPI/VS Code открыты.
+
+- CI [48928107082](https://github.com/naked-singularity/charge-05/actions/runs/48928107082) (74edd2b): validate и fb-bench PASS, включая PTY/TCP+decoder regression, Bash syntax, S72 host regression и все 6 AVR profiles. Follow-up 3a2b11e исправляет проверку первого токена uart3 в overlays и явно отключает программный flow control; CI [48928166343](https://github.com/naked-singularity/charge-05/actions/runs/48928166343) ещё не завершён на момент записи. OPI/SSH/VS Code и аппаратная проверка остаются открыты.
