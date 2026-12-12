@@ -22,6 +22,7 @@ def open_uart(device):
         fcntl.ioctl(fd, termios.TIOCEXCL)
         tty.setraw(fd)
         attrs = termios.tcgetattr(fd)
+        attrs[0] &= ~(termios.IXON | termios.IXOFF | termios.IXANY)
         attrs[2] &= ~(termios.CSIZE | termios.PARENB | termios.CSTOPB |
                       getattr(termios, "CRTSCTS", 0))
         attrs[2] |= termios.CS8 | termios.CLOCAL | termios.CREAD

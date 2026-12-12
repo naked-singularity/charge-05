@@ -10,7 +10,8 @@ command -v systemctl >/dev/null
 getent group dialout >/dev/null
 if [[ ${1:-} == --install-overlay ]]; then
     command -v armbian-add-overlay >/dev/null
-    if grep -Eq '^overlays=.*[[:space:]=]uart3([[:space:]]|$)' /boot/armbianEnv.txt; then
+    test -r /boot/armbianEnv.txt
+    if grep -Eq '^overlays=([[:space:]]*|.*[[:space:]])uart3([[:space:]]|$)' /boot/armbianEnv.txt; then
         echo "Remove stock uart3 from overlays= (preserve other overlays), then retry." >&2
         exit 1
     fi
