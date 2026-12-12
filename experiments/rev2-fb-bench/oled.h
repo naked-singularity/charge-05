@@ -12,71 +12,77 @@
 #include <avr/interrupt.h>
 #include <string.h>
 
-static volatile uint32_t clock_ms;
+/* 1ms clock: elapsed differences are valid across wrap; no interval
+ * between main-loop calls should reach 65.5s. Display elapsed in 0.1s. */
+static volatile uint16_t clock_ms;
 ISR(TCB0_INT_vect) { TCB0.INTFLAGS=TCB_CAPT_bm; ++clock_ms; }
-static uint32_t now_ms(void)
+static uint16_t now_ms(void)
 {
     uint8_t status=SREG; cli();
-    uint32_t n=clock_ms; SREG=status; return n;
+    uint16_t n=clock_ms; SREG=status; return n;
 }
+enum { MV,TARGET,DUTY,RAW,GATE,ADJ,MIN,MAX,EMIN,EMAX,
+       CHANGES,OUTSIDE,SAMPLES,HOLD,STEP,REC,LIM,
+       ERR,PCT,CALC,FREE,PP,DROP,OVER,HOLDPC,NONE };
 static struct {
-    uint16_t mv, target, duty, raw, gate, adj, min, max, emin, emax;
-    uint16_t changes, outside, samples, hold, step_duty;
-    uint32_t started, duration, lim_ms, prev_ms;
-    uint8_t page, mode, prev_hold, prev_limit, active, fault, bad_adc;
-    uint8_t sense_tick, sense_select, btn, debounce, initialized;
+    union {
+        struct {
+            uint16_t mv,target,duty,raw,gate,adj,min,max,emin,emax;
+            uint16_t changes,outside,samples,hold,step_duty,duration,lim;
+        };
+        uint16_t v[17];
+    };
+    uint16_t prev_ms;
+    uint8_t page,mode,prev_hold,prev_limit,active,fault,bad_adc;
+    uint8_t sense_tick,sense_select,btn,debounce,initialized;
 } diag;
-
-static void stats_reset(uint16_t mv, uint32_t n)
+static __attribute__((noinline)) void diag_update(uint16_t mv,uint16_t target,
+                        uint16_t duty,uint16_t old,uint8_t mode,uint8_t settled)
 {
-    diag.min=diag.max=diag.emin=diag.emax=mv;
-    diag.changes=diag.outside=diag.samples=diag.hold=0;
-    diag.duration=diag.lim_ms=0;
-    diag.step_duty=0;
-    diag.started=n;
-    diag.prev_ms=n;
-    diag.prev_hold=diag.prev_limit=0;
-}
-static void diag_update(uint16_t mv,uint16_t target,uint16_t duty,
-                        uint16_t old,uint8_t mode,uint8_t settled)
-{
-    uint32_t n=now_ms();
-    uint8_t h=target && settled>=SETTLE_TICKS && voltage_error(target,mv)<=EXIT_MV;
+    uint16_t n=now_ms();
+    uint16_t error=voltage_error(target,mv);
+    uint8_t h=target && settled>=SETTLE_TICKS && error<=EXIT_MV;
     uint8_t limit=mode==LED_LIMIT;
     if (!diag.initialized || target!=diag.target) {
-        stats_reset(mv,n); diag.initialized=1;
-        diag.active=!!target; diag.page=0;
+        diag.min=diag.max=diag.emin=diag.emax=mv;
+        diag.changes=diag.outside=diag.samples=diag.hold=0;
+        diag.duration=diag.lim=diag.step_duty=0;
+        diag.prev_ms=n;
+        diag.initialized=1; diag.active=!!target; diag.page=0;
     } else if ((diag.prev_hold && !h) || (limit && !diag.prev_limit)) {
         if (!diag.active) {
-            diag.emin=diag.emax=mv; diag.started=n; diag.active=1;
+            diag.emin=diag.emax=mv; diag.duration=0; diag.active=1;
         }
         diag.page=3;
     }
-    if (mv<diag.min) diag.min=mv;
-    if (mv>diag.max) diag.max=mv;
-    if (diag.active) {
-        if (mv<diag.emin) diag.emin=mv;
-        if (mv>diag.emax) diag.emax=mv;
-        diag.duration=n-diag.started;
-        if (h) diag.active=0;
+    if(mv<diag.min) diag.min=mv;
+    if(mv>diag.max) diag.max=mv;
+    if(diag.active) {
+        if(mv<diag.emin) diag.emin=mv;
+        if(mv>diag.emax) diag.emax=mv;
     }
-    if (limit && diag.prev_limit) diag.lim_ms+=n-diag.prev_ms;
-    diag.prev_ms=n;
-    if (duty!=old) {
-        diag.step_duty=(uint16_t)(int16_t)(duty-old);
-        if (diag.changes<65535U) ++diag.changes;
+    /* Count wall-clock deciseconds; main loop executes much faster.
+       Interval edges are quantized to about 100ms. */
+    if((uint16_t)(n-diag.prev_ms)>=100U) {
+        diag.prev_ms+=100U;
+        if(diag.active && diag.duration<9999) ++diag.duration;
+        if(limit && diag.lim<9999) ++diag.lim;
     }
-    /* Counters sample the fast loop; halve together to avoid rollover. */
-    if (diag.samples==65535U) {
+    if(h) diag.active=0;
+    if(duty!=old) {
+        diag.step_duty=(uint16_t)(duty-old);
+        if(diag.changes<65535U) ++diag.changes;
+    }
+    /* Keep ratio multiplication in 16 bits. Approximate recent fraction. */
+    if(diag.samples>=600U) {
         diag.samples>>=1; diag.hold>>=1; diag.outside>>=1;
     }
     ++diag.samples;
-    if (h) ++diag.hold;
-    if (target && voltage_error(target,mv)>EXIT_MV) ++diag.outside;
+    if(h) ++diag.hold;
+    if(target && error>EXIT_MV) ++diag.outside;
     diag.mv=mv; diag.target=target; diag.duty=duty; diag.mode=mode;
     diag.prev_hold=h; diag.prev_limit=limit;
 }
-
 /* 5x7 fixed glyphs, ASCII space..Z. Only characters used by UI populated.
  * Stored in flash, not RAM. */
 static const uint8_t font[59][5] PROGMEM={
@@ -103,111 +109,99 @@ static const uint8_t font[59][5] PROGMEM={
     ['W'-' ']={0x3f,0x40,0x38,0x40,0x3f}, ['X'-' ']={0x63,0x14,8,0x14,0x63},
     ['Y'-' ']={7,8,0x70,8,7}, ['Z'-' ']={0x61,0x51,0x49,0x45,0x43}
 };
+/* Fixed-width field templates. # digit, ~ sign, . decimal separator.
+ * Generic formatter avoids a large per-page drawing program. */
+typedef struct { char text[22]; uint8_t a,b; } Layout;
+static const Layout layouts[] PROGMEM={
+    {"OUT##### SET##### MV",MV,TARGET},
+    {"ERR~#### PWM###.#%",ERR,PCT},
+    {"G#### ADJ#### MV",GATE,ADJ},
+    {"ADC#####",RAW,NONE},
+    {"GATE#### CALC#### MV",GATE,CALC},
+    {"ADJ #### MV",ADJ,NONE},
+    {"PWM ####/4096",DUTY,NONE},
+    {"STEP~#### FREE####",STEP,FREE},
+    {"MIN##### MAX#####",MIN,MAX},
+    {"P-P##### MV",PP,NONE},
+    {"CORR##### OUT#####",CHANGES,OUTSIDE},
+    {"HOLD###% N#####",HOLDPC,SAMPLES},
+    {"LOW##### HIGH#####",EMIN,EMAX},
+    {"DROP#### OVER####",DROP,OVER},
+    {"REC###.#S",REC,NONE},
+    {"LIM###.#S PWM####",LIM,DUTY},
+    {"FAULT",NONE,NONE},
+    {"LAST OUT##### MV",MV,NONE},
+    {"SET##### PWM####",TARGET,DUTY},
+    {"PWM OFF - NO CUTOFF",NONE,NONE}
+};
 static char row[21];
-static void number(uint8_t pos,uint8_t width,uint16_t v)
+static uint16_t field(uint8_t id)
 {
-    while(width) { row[pos+--width]='0'+v%10U; v/=10U; }
-}
-static void millivolts(uint8_t pos,uint16_t v)
-{
-    if(v==UINT16_MAX) { memset(row+pos,'-',4); return; }
-    number(pos,4,v);
-}
-static void signnum(uint8_t pos,int16_t v)
-{
-    row[pos]=v<0?'-':'+';
-    number(pos+1,4,(uint16_t)(v<0?-(int32_t)v:v));
-}
-static uint16_t tenths(uint32_t ms)
-{
-    ms/=100U; return ms>9999U?9999U:(uint16_t)ms;
-}
-#define LABEL(x) memcpy_P(row,PSTR(x),sizeof(x)-1)
-static void render(uint8_t line)
-{
-    memset(row,' ',sizeof(row));
-    if(diag.fault) {
-        switch(line) {
-        case 0: if(diag.fault==1) { LABEL("FAULT OVERVOLT"); }
-                else if(diag.bad_adc) { LABEL("FAULT ADC"); }
-                else { LABEL("FAULT LOW/SENSOR"); } break;
-        case 1: LABEL("LAST OUT00000 MV");
-                if(diag.mv==UINT16_MAX) memcpy_P(row+8,PSTR("-----"),5);
-                else number(8,5,diag.mv); break;
-        case 2: LABEL("SET00000 PWM0000");
-                number(3,5,diag.target); number(12,4,diag.duty); break;
-        case 3: LABEL("PWM OFF - NO CUTOFF"); break;
-        }
-        return;
-    }
-    if(diag.page==0) {
-        switch(line) {
-        case 0: LABEL("OUT00000 SET00000 MV");
-                number(3,5,diag.mv); number(12,5,diag.target); break;
-        case 1: LABEL("ERR+0000 PWM000.0%");
-                if(diag.target) signnum(3,(int16_t)(diag.mv-diag.target));
-                else memcpy_P(row+3,PSTR("-----"),5);
-                { uint16_t pct=(uint16_t)((diag.duty*125UL+256)/512);
-                  number(12,3,pct/10); number(16,1,pct%10); } break;
-        case 2: LABEL("G0000 ADJ0000 MV"); millivolts(1,diag.gate); millivolts(9,diag.adj); break;
-        case 3: LABEL("ADC00000");
-                number(3,5,diag.raw);
-                if(diag.mode==LED_STABLE) memcpy_P(row+9,PSTR("HOLD"),4);
-                else if(diag.mode==LED_LIMIT) memcpy_P(row+9,PSTR("LIMIT"),5);
-                else if(diag.mode==LED_IDLE) memcpy_P(row+9,PSTR("IDLE"),4);
-                else if(diag.mode==LED_MANUAL) memcpy_P(row+9,PSTR("MANUAL"),6);
-                else if(diag.mv<diag.target) memcpy_P(row+9,PSTR("RAISE"),5);
-                else memcpy_P(row+9,PSTR("LOWER"),5); break;
-        }
-    } else if(diag.page==1) {
-        switch(line) {
-        case 0: LABEL("GATE0000 CALC0000 MV");
-                millivolts(4,diag.gate);
-                number(13,4,(uint16_t)((uint32_t)diag.duty*VREF_MV*GATE_PULLDOWN_KOHM/
-                    (COUNTS*(10UL+GATE_PULLDOWN_KOHM)))); break;
-        case 1: LABEL("ADJ 0000 MV");
-                millivolts(4,diag.adj); break;
-        case 2: LABEL("PWM 0000/4096");
-                number(4,4,diag.duty); break;
-        case 3: LABEL("STEP+0000 FREE0000");
-                signnum(4,(int16_t)diag.step_duty); number(14,4,COUNTS-diag.duty); break;
-        }
-    } else if(diag.page==2) {
-        switch(line) {
-        case 0: LABEL("MIN00000 MAX00000");
-                number(3,5,diag.min); number(12,5,diag.max); break;
-        case 1: LABEL("P-P00000 MV");
-                number(3,5,diag.max-diag.min); break;
-        case 2: LABEL("CORR00000 OUT00000");
-                number(4,5,diag.changes); number(13,5,diag.outside); break;
-        case 3: LABEL("HOLD000% N00000");
-                number(4,3,diag.samples?(uint16_t)((uint32_t)diag.hold*100/diag.samples):0);
-                number(10,5,diag.samples); break;
-        }
-    } else {
-        if(!diag.target) { if(!line) { LABEL("NO AUTO TARGET"); } return; }
-        switch(line) {
-        case 0: LABEL("LOW00000 HIGH00000");
-                number(3,5,diag.emin); number(13,5,diag.emax); break;
-        case 1: LABEL("DROP0000 OVER0000");
-                number(4,4,diag.target>diag.emin?diag.target-diag.emin:0);
-                number(13,4,diag.emax>diag.target&&diag.target?diag.emax-diag.target:0); break;
-        case 2: LABEL("REC000.0S");
-                {uint16_t t=tenths(diag.duration); number(3,3,t/10); number(7,1,t%10);}
-                if(diag.active) memcpy_P(row+10,PSTR("ACTIVE"),6);
-                else memcpy_P(row+10,PSTR("DONE"),4); break;
-        case 3: LABEL("LIM000.0S PWM0000");
-                {uint16_t t=tenths(diag.lim_ms); number(3,3,t/10); number(7,1,t%10);}
-                number(13,4,diag.duty); break;
-        }
+    if(id<=LIM) return diag.v[id];
+    switch(id) {
+    case ERR: return (uint16_t)(diag.mv-diag.target);
+    case PCT: return (uint16_t)((diag.duty*125UL+256)>>9);
+    case CALC: return (uint16_t)((diag.duty*(VREF_MV*GATE_PULLDOWN_KOHM/
+                             (10UL+GATE_PULLDOWN_KOHM))+2048)>>12);
+    case FREE: return COUNTS-diag.duty;
+    case PP: return diag.max-diag.min;
+    case DROP: return diag.target>diag.emin?diag.target-diag.emin:0;
+    case OVER: return diag.emax>diag.target?diag.emax-diag.target:0;
+    default: return diag.samples?diag.hold*100U/diag.samples:0;
     }
 }
-#undef LABEL
-
+static const char modes[][7] PROGMEM={
+    "IDLE","RAISE","HOLD","LIMIT","OVERV","LOW","MANUAL","LOWER"
+};
+static __attribute__((noinline)) void render(uint8_t line)
+{
+    uint8_t idx=(diag.fault?4:diag.page)*4+line;
+    memcpy_P(row,layouts[idx].text,sizeof(row));
+    uint8_t id=pgm_read_byte(&layouts[idx].a);
+    for(uint8_t i=0;i<sizeof(row);i++) {
+        char c=row[i];
+        if(!c) { row[i]=' '; continue; }
+        if(c!='#' && c!='~') continue;
+        uint16_t v=field(id);
+        uint8_t invalid=(v==UINT16_MAX && (id==MV||id==GATE||id==ADJ)) ||
+                        (id==ERR&&!diag.target);
+        if(c=='~') {
+            if(invalid) row[i]='-';
+            else if((int16_t)v<0) {row[i]='-'; v=(uint16_t)-v;}
+            else row[i]='+';
+            ++i;
+        }
+        uint8_t end=i;
+        while(end<sizeof(row)&&(row[end]=='#'||row[end]=='.')) ++end;
+        for(uint8_t j=end;j>i;) {
+            --j;
+            if(row[j]!='#') continue;
+            row[j]=invalid?'-':(char)('0'+v%10U);
+            v/=10U;
+        }
+        i=end-1; id=pgm_read_byte(&layouts[idx].b);
+    }
+    if(idx==3) {
+        uint8_t m=diag.mode;
+        if(m==LED_REGULATING && diag.mv>diag.target) m=7;
+        memcpy_P(row+9,modes[m],6);
+    } else if(idx==14) {
+        memcpy_P(row+10,diag.active?PSTR("ACTIVE"):PSTR("DONE  "),6);
+    } else if(idx==16) {
+        const char *p=diag.fault==1?PSTR("OVERVOLT  "):
+                     diag.bad_adc?PSTR("ADC       "):PSTR("LOW/SENSOR");
+        memcpy_P(row+6,p,10);
+    }
+    if(diag.page==3 && !diag.target && !diag.fault) {
+        memset(row,' ',sizeof(row));
+        if(!line) memcpy_P(row,PSTR("NO AUTO TARGET"),14);
+    }
+    for(uint8_t i=0;i<sizeof(row);i++) if(!row[i]) row[i]=' ';
+}
 /* One short transaction chunk per loop; NACK/error/timeout disables OLED.
  * No retry loop, no unbounded wait. Last-resort bus disable releases outputs. */
 static uint8_t display_ok, line_no, column, shown_page=255;
-static uint8_t wait_ack(void)
+static __attribute__((noinline)) uint8_t wait_ack(void)
 {
     for(uint16_t i=0;i<250;i++) {
         uint8_t st=TWI0.MSTATUS;
@@ -222,11 +216,11 @@ static uint8_t wait_ack(void)
     TWI0.MCTRLA=0; display_ok=0;
     return 0;
 }
-static uint8_t put(uint8_t b)
+static __attribute__((noinline)) uint8_t put(uint8_t b)
 {
     TWI0.MDATA=b; return wait_ack();
 }
-static uint8_t start(uint8_t control)
+static __attribute__((noinline)) uint8_t start(uint8_t control)
 {
     if(!display_ok) return 0;
     /* STOP from preceding chunk must finish before START. */
@@ -269,7 +263,7 @@ static void oled_init(void)
         stop();
     }
 }
-static void chunk(void)
+static __attribute__((noinline)) void chunk(void)
 {
     uint8_t page=diag.fault?4:diag.page;
     if(shown_page!=page) { shown_page=page; line_no=column=0; }
@@ -294,7 +288,7 @@ static void chunk(void)
 }
 static void oled_tick(void)
 {
-    uint32_t n=now_ms();
+    uint16_t n=now_ms();
     uint8_t pressed=!(PORTA.IN&PIN6_bm);
     if(pressed!=diag.btn) {
         if(++diag.debounce>=3) {
@@ -305,5 +299,5 @@ static void oled_tick(void)
     if(display_ok) chunk();
     /* Retain the original ~10ms delay including UI work, with measured clock.
      * At most one short transfer before the next VOUT/fault check. */
-    while((uint32_t)(now_ms()-n)<=10U) {}
+    while((uint16_t)(now_ms()-n)<=10U) {}
 }
