@@ -42,6 +42,11 @@ static void init(void)
     ADC0.CTRLC = ADC_REFSEL_VDDREF_gc | ADC_PRESC_DIV64_gc;
     ADC0.MUXPOS = ADC_MUXPOS_AIN1_gc;
     ADC0.CTRLA = ADC_ENABLE_bm;
+#if BENCH_INTREF
+    VREF.CTRLA = VREF_ADC0REFSEL_2V5_gc;
+    VREF.CTRLB = VREF_ADC0REFEN_bm; /* force on with VDDREF */
+    _delay_us(100);
+#endif
 #if BENCH_UART
     uart_init();
 #endif
@@ -69,6 +74,25 @@ static uint16_t read_adc(void)
 /* A failed restore conversion makes the next control sample invalid. */
 static uint8_t adc_restore_failed;
 #endif
+#if BENCH_INTREF
+/* Refresh before every control sample, including boot. No stale fallback. */
+static uint8_t refresh_vdd(void)
+{
+    u_ref=UINT16_MAX; u_vdd=UINT16_MAX;
+    ADC0.MUXPOS=ADC_MUXPOS_INTREF_gc;
+    uint16_t sum=read_adc()>1023U ? UINT16_MAX : 0;
+    for (uint8_t i=0;i<16 && sum!=UINT16_MAX;i++) {
+        uint16_t a=read_adc();
+        if (a>1023U) sum=UINT16_MAX;
+        else sum+=a;
+    }
+    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
+    if (read_adc()>1023U) return 0;
+    u_ref=sum;
+    u_vdd=intref_vdd(sum);
+    return u_vdd!=UINT16_MAX;
+}
+#endif
 static uint16_t read_mv(void)
 {
     uint16_t sum = 0;
@@ -76,12 +100,20 @@ static uint16_t read_mv(void)
     u_raw=UINT16_MAX;
     if (adc_restore_failed) return UINT16_MAX;
 #endif
+#if BENCH_INTREF
+    if (!refresh_vdd()) return UINT16_MAX;
+#endif
     for (uint8_t i=0;i<16;i++) {
         uint16_t sample=read_adc();
         if (sample>1023U) return UINT16_MAX;
         sum+=sample;
     }
+#if BENCH_INTREF
+    uint16_t mv=compensated_out(sum,u_vdd);
+    if (mv==UINT16_MAX) return mv;
+#else
     uint16_t mv=measured_mv(sum);
+#endif
 #if BENCH_UART
     u_raw=sum; u_mv=mv;
 #endif
@@ -104,8 +136,13 @@ static uint16_t sense_mv(uint8_t mux)
         adc_restore_failed=1;
         return UINT16_MAX;
     }
+#if BENCH_INTREF
+    return sum==UINT16_MAX || u_vdd==UINT16_MAX ? UINT16_MAX :
+        (uint16_t)(((uint32_t)sum*u_vdd+2046UL)/4092UL);
+#else
     return sum==UINT16_MAX ? UINT16_MAX :
         (uint16_t)(((uint32_t)sum*VREF_MV+2046UL)/4092UL);
+#endif
 }
 #endif
 int main(void)
@@ -170,6 +207,8 @@ int main(void)
 #if BENCH_UART
             uart_event=event;
 #endif
+            /* Calibration-only build: report button events, never raise PWM. */
+            if (BENCH_INTREF && !ADC_CALIBRATED) event=0;
             if (event==2) {
                 duty=0; pwm_set(0);
 #if BENCH_AUTO

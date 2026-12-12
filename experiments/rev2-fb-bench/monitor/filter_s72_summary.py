@@ -76,6 +76,10 @@ class Summary:
                           f"PP={pp}mV n={self.count}\n"
                           f"             VGS={self.span('gate_mv')}V "
                           f"ADJ={self.span('adj_mv')}V\n")
+            if row.get("adc_calibrated") is not None:
+                result.append(f"             VDD={volts(row.get('vdd_mv'))}V "
+                              f"INTREF_SUM={row.get('intref_sum')} ADC_SUM={row.get('adc_sum')} "
+                              f"CAL={'OK' if row['adc_calibrated'] else 'REQUIRED (PWM locked)'}\n")
             self.start = now
             self.count = 0
             self.bounds.clear()

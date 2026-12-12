@@ -24,6 +24,8 @@ FIELDS = {
     "pwm_counts": ("pwm_counts", 1),
     "effective_pwm_counts": ("effective_pwm_counts", 1),
     "adc_sum": ("adc_sum", 1),
+    "vdd_mv": ("vdd_volts", 0.001),
+    "intref_sum": ("intref_sum", 1),
     "settled": ("settled", 1),
     "seq": ("seq", 1),
     "loop": ("loop", 1),

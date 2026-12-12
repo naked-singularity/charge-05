@@ -26,6 +26,19 @@ class UARTTest(unittest.TestCase):
         packet = SYNC + payload + bytes([crc8(payload)])
         self.assertEqual(list(frames(Split(packet))), [payload])
         self.assertEqual(decode(payload)["event"], ["PWM"])
+    def test_mixed_versions(self):
+        from uart_decode import SYNC_V2
+        p = struct.pack("<10H4B", 1,2,12000,0,0,9380,1530,485,12000,12000,0,0,0,0)
+        q = p + struct.pack("<HHB",5075,8063,0)
+        old = SYNC+p+bytes([crc8(p)])
+        new = SYNC_V2+q+bytes([crc8(q)])
+        bad = new[:-1]+bytes([new[-1]^1])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(list(frames(io.BytesIO(old+bad+new+old))),[p,q,p])
+        row=decode(q)
+        self.assertEqual((row["vdd_mv"],row["intref_sum"],row["adc_calibrated"]),(5075,8063,False))
+        self.assertIsNone(decode(p)["vdd_mv"])
+        self.assertTrue(decode(p+struct.pack("<HHB",5075,8063,1))["adc_calibrated"])
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

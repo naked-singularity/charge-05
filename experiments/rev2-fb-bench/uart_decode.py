@@ -7,6 +7,8 @@ import sys
 
 SYNC = b"\xa5\x5a"
 SIZE = 27
+SYNC_V2 = b"\xa5\x5b"
+SIZE_V2 = 32
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL")
 FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC")
 EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM")
@@ -28,19 +30,25 @@ class FrameParser:
         buf = self.buf
         buf.extend(chunk)
         while True:
-            i = buf.find(SYNC)
+            i = buf.find(b"\xa5")
             if i < 0:
-                buf[:] = buf[-1:] if buf.endswith(SYNC[:1]) else b""
+                buf.clear()
                 return
             del buf[:i]
-            if len(buf) < SIZE:
+            if len(buf) < 2:
                 return
-            if crc8(buf[2:26]) != buf[26]:
+            size = {0x5a: SIZE, 0x5b: SIZE_V2}.get(buf[1])
+            if size is None:
+                del buf[:1]
+                continue
+            if len(buf) < size:
+                return
+            if crc8(buf[2:size-1]) != buf[size-1]:
                 print("UART CRC error; resync", file=sys.stderr)
                 del buf[:1]
                 continue
-            payload = bytes(buf[2:26])
-            del buf[:SIZE]
+            payload = bytes(buf[2:size-1])
+            del buf[:size]
             yield payload
 
 
@@ -53,10 +61,13 @@ def frames(stream):
         yield from parser.feed(chunk)
 
 def decode(payload):
-    seq, tick, mv, target, duty, raw, gate, adj, lo, hi, mode, fault, events, settled = struct.unpack("<10H4B", payload)
+    seq, tick, mv, target, duty, raw, gate, adj, lo, hi, mode, fault, events, settled = struct.unpack("<10H4B", payload[:24])
     valid = lambda v: None if v == 65535 else v
     v = valid(mv)
-    return dict(seq=seq, loop=tick, boot=bool(mode & 128),
+    vdd, ref, calibrated = struct.unpack("<HHB", payload[24:]) if len(payload)==29 else (65535,65535,None)
+    return dict(vdd_mv=valid(vdd), intref_sum=valid(ref),
+                adc_calibrated=None if calibrated is None else bool(calibrated & 1),
+                seq=seq, loop=tick, boot=bool(mode & 128),
                 mode=MODES[mode & 127] if (mode & 127) < len(MODES) else "UNKNOWN",
                 fault=FAULTS[fault] if fault < len(FAULTS) else "UNKNOWN",
                 event=[label for bit, label in enumerate(EVENTS) if events & (1 << bit)],

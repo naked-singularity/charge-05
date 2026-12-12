@@ -36,6 +36,30 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #if BENCH_ADC_NEW != 0 && BENCH_ADC_NEW != 1
 #error "BENCH_ADC_NEW must be 0 (47k/10k) or 1 (15k/4.7k)"
 #endif
+#ifndef BENCH_INTREF
+#define BENCH_INTREF 0
+#endif
+#ifndef INTREF_MV
+#define INTREF_MV 2500UL
+#endif
+#ifndef OUT_GAIN_Q14
+#define OUT_GAIN_Q14 16384UL
+#endif
+#ifndef OUT_OFFSET_MV
+#define OUT_OFFSET_MV 0
+#endif
+#ifndef ADC_CALIBRATED
+#define ADC_CALIBRATED 0
+#endif
+#if BENCH_INTREF && (!BENCH_ADC_NEW || !BENCH_UART)
+#error "INTREF requires new divider and UART telemetry"
+#endif
+#if INTREF_MV < 2300UL || INTREF_MV > 2700UL || OUT_GAIN_Q14 < 14746UL || OUT_GAIN_Q14 > 18022UL || OUT_OFFSET_MV < -500 || OUT_OFFSET_MV > 500
+#error "Calibration outside supported bounds"
+#endif
+#if ADC_CALIBRATED != 0 && ADC_CALIBRATED != 1
+#error "ADC_CALIBRATED must be 0 or 1"
+#endif
 #define COUNTS 4096U
 #define MIN_MV 8000U
 #define TRIP_MV 13800U
@@ -76,22 +100,42 @@ static uint8_t sample_fault(uint16_t mv, uint8_t startup)
     if (!startup && mv < MIN_MV) return FAULT_LOW;
     return FAULT_NONE;
 }
-static uint16_t measured_mv(uint16_t sum)
+static inline uint16_t measured_mv_at(uint16_t sum, uint16_t vdd)
 {
 #if BENCH_ADC_NEW
     /* 15k/4.7k: K=197/47=4+9/47. Keep the existing 16*1023
        endpoint convention and round only the final result. Splitting K
        avoids uint32 overflow; n*9 <= 810216000 at VREF <= 5500.
        Flooring n*9/47 before the final integer division is exact here. */
-    uint32_t n=(uint32_t)sum*VREF_MV;
+    uint32_t n=(uint32_t)sum*vdd;
     return (uint16_t)((n*4UL+n*9UL/47UL+8184UL)/16368UL);
 #else
     /* Average without discarding fractional ADC codes; nominal ratio 5.7.
        Reduce 57/163680 to 19/54560 to avoid uint32 overflow.
        sum <= 16*1023; max product < 1.72e9 for allowed VREF. */
-    return (uint16_t)(((uint32_t)sum * VREF_MV * 19UL + 27280UL) / 54560UL);
+    return (uint16_t)(((uint32_t)sum * vdd * 19UL + 27280UL) / 54560UL);
 #endif
 }
+static inline uint16_t measured_mv(uint16_t sum)
+{
+    return measured_mv_at(sum,VREF_MV);
+}
+#if BENCH_INTREF
+/* Sixteen 10-bit conversions, endpoint convention 1023. */
+static inline uint16_t intref_vdd(uint16_t sum)
+{
+    if (!sum || sum>=16368U) return UINT16_MAX;
+    uint32_t mv=(INTREF_MV*16368UL+sum/2U)/sum;
+    return mv<4500UL || mv>5500UL ? UINT16_MAX : (uint16_t)mv;
+}
+static inline uint16_t compensated_out(uint16_t sum, uint16_t vdd)
+{
+    if (sum>=16368U || vdd<4500U || vdd>5500U) return UINT16_MAX;
+    uint16_t base=measured_mv_at(sum,vdd);
+    int32_t corrected=(int32_t)(((uint32_t)base*OUT_GAIN_Q14+8192UL)/16384UL)+OUT_OFFSET_MV;
+    return corrected<0 ? 0 : (uint16_t)corrected;
+}
+#endif
 static __attribute__((unused)) uint16_t manual_next(uint16_t duty)
 {
     if (duty >= COUNTS) return duty;

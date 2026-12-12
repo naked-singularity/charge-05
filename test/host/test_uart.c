@@ -3,6 +3,10 @@
 #include <stdint.h>
 #include <stdio.h>
 #define F_CPU 20000000UL
+#ifndef BENCH_INTREF
+#define BENCH_INTREF 0
+#endif
+#define ADC_CALIBRATED 0
 #define PIN2_bm 4
 #define PIN4_bm 16
 #define PIN5_bm 32
@@ -30,12 +34,18 @@ int main(void) {
     for(unsigned i=0;i<9;i++) crc=uart_crc(crc,(uint8_t)vector[i]);
     assert(crc==0xf4); // CRC-8/ATM check vector
     u_mv=12000; u_raw=6000;
+#if BENCH_INTREF
+    u_vdd=5075; u_ref=8063;
+#endif
     uart_capture(12000,1234,1,0,1,0,0);
     USART0.STATUS=0; uart_wait(); assert(u_pos==0); // DRE not ready: never block
-    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5a);
+    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==(BENCH_INTREF?0x5b:0x5a));
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));
-    crc=0; for(unsigned i=2;i<26;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[26]);
+    crc=0; for(unsigned i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[UART_SIZE-1]);
+#if BENCH_INTREF
+    assert(word(26)==5075 && word(28)==8063 && u_frame[30]==0);
+#endif
     u_mv=11900; uart_capture(12000,1235,1,0,2,0,0);
     assert(word(10)==1234); // do not overwrite in-flight packet
     drain();

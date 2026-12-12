@@ -6,7 +6,15 @@
  * 27-byte frame: A5 5A, 10 LE uint16s, four uint8s, CRC-8/ATM (payload).
  */
 #define UART_BAUD 9600UL
+#ifndef BENCH_INTREF
+#define BENCH_INTREF 0
+#endif
+#if BENCH_INTREF
+#define UART_SIZE 32
+static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
+#else
 #define UART_SIZE 27
+#endif
 #define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 27 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
 static uint16_t u_seq,u_tick,u_last_sent,u_last_target,u_last_duty;
@@ -69,16 +77,20 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_last_mode=mode; u_last_target=target; u_last_fault=fault; u_last_duty=duty;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
     if (!u_pending && (uint16_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
-    u_frame[0]=0xa5; u_frame[1]=0x5a;
+    u_frame[0]=0xa5; u_frame[1]=BENCH_INTREF?0x5b:0x5a;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
     uart_word(12,u_raw); uart_word(14,u_gate); uart_word(16,u_adj);
     uart_word(18,u_min); uart_word(20,u_min==UINT16_MAX?UINT16_MAX:u_max);
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
+#if BENCH_INTREF
+    uart_word(26,u_vdd); uart_word(28,u_ref);
+    u_frame[30]=ADC_CALIBRATED;
+#endif
     uint8_t crc=0;
-    for(uint8_t i=2;i<26;i++) crc=uart_crc(crc,u_frame[i]);
-    u_frame[26]=crc;
+    for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
+    u_frame[UART_SIZE-1]=crc;
     u_pending=0; u_last_sent=u_tick;
     u_min=UINT16_MAX; u_max=0; u_pos=0;
 }
