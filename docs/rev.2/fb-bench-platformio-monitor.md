@@ -91,3 +91,25 @@ Upload через General → Upload использует прежний /dev/tt
     pio device monitor -e s72-uart -f direct -f log2file
 
 Фильтр обработки расположен в experiments/rev2-fb-bench/monitor/filter_s72_summary.py. PlatformIO custom filter API: https://docs.platformio.org/en/latest/core/userguide/device/cmd_monitor.html. Тесты проверяют фрагментацию входа, интервальные min/max, события, пропуски и null. Реальное отображение PIO после обновления ещё не проверено.
+
+## Отдельный TUI на рабочей станции
+
+Из корня rev-2 при уже работающем SSH-туннеле:
+
+    python3 experiments/rev2-fb-bench/uart_tui.py
+
+Не требует pip, использует curses/stdlib, рекомендуемый размер >= 100x30 (минимум 60x19, при узком окне длинные поля обрезаются). Один дополнительный TCP-клиент; может работать одновременно с PIO Monitor и Upload (с прежними правилами безопасного физического соединения). Ничего не отправляет MCU. OPI service, прошивка, PlatformIO config не меняются.
+
+Верх: последние OUT/SET/error/PWM, mode/fault, VGS/ADJ, ADC, effective PWM, boot/frozen/settled и sequence. Средняя часть: rolling 5s min/max/PP из всех пришедших кадров (OUT учитывает interval_min/max; это не осциллограф), частота приёма, возраст последнего кадра, счётчики. Низ: события (смена режима, fault, target, PWM, boot, frozen, seq gap/reset, разрыв/возврат связи), при желании секундные снимки. Gap counter считает сообщения о gap/reset, не число потерянных пакетов. Старые значения помечаются как неактуальные через 2s без кадров; при разрыве очистка rolling окна, reconnect раз в 2s. Сводки и UI не являются защитой. Не делать вывод о безопасности по HOLD.
+
+Клавиши: Q/Esc выход; Space пауза/возврат автопрокрутки нижней области (приём и запись продолжаются); стрелки/PgUp/PgDn прокрутка, End к текущим событиям; S включить/выключить секундные снимки. Журнал в памяти ограничен 1000 строк, полные входящие JSONL записи по умолчанию сохраняются в charge05-data/s72-*.jsonl (игнорируется Git), без накопления между сессиями. Неполные/слишком большие записи отбрасываются с предупреждением. При необходимости:
+
+    python3 experiments/rev2-fb-bench/uart_tui.py --snapshots
+    python3 experiments/rev2-fb-bench/uart_tui.py --log charge05-data/experiment.jsonl
+    python3 experiments/rev2-fb-bench/uart_tui.py --no-log
+
+При отсутствии туннеля запустить в другом терминале:
+
+    bash experiments/rev2-fb-bench/monitor-tunnel.sh axon
+
+Тесты: test_uart_tui.py в существующем discovery test_uart*.py; покрытие фрагментации TCP, JSONL, окна, null, stale, reconnect state, событий и паузы. Реальный терминал/SSH/OPI ещё требуют проверки.

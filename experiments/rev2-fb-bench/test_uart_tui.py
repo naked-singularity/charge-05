@@ -1,0 +1,73 @@
+import datetime
+import io
+import json
+import unittest
+
+from uart_tui import Lines, State, MAX_LINE, validate
+
+
+def row(seq=1, **changes):
+    r = dict(ts="2026-12-12T08:55:48.625971+00:00", seq=seq, loop=5*seq,
+             mode="HOLD", fault="NONE", event=[], boot=False, frozen=False,
+             out_mv=12333, target_mv=12300, error_mv=33, pwm_counts=2632,
+             pwm_pct=64.258, effective_pwm_counts=2632, adc_sum=9632,
+             gate_mv=3760, adj_mv=3598, interval_min_mv=12330,
+             interval_max_mv=12335, settled=3, seq_gap=0)
+    r.update(changes)
+    return (json.dumps(r)+"\n").encode()
+
+
+class TUITest(unittest.TestCase):
+    def test_chunking_and_raw(self):
+        lines, state, raw = Lines(), State(), io.BytesIO()
+        data = row(1)+row(2, gate_mv=3600)+row(3, out_mv=None)
+        for i in range(0, len(data), 7):
+            for line in lines.feed(data[i:i+7]):
+                state.ingest(line, float(state.total)/20, raw)
+        self.assertEqual(raw.getvalue(), data)
+        self.assertEqual(state.total, 3)
+        self.assertEqual(state.bounds("out_mv"), (12330, 12335))
+        self.assertEqual(state.bounds("gate_mv"), (3600, 3760))
+        self.assertAlmostEqual(state.rate(), 20)
+        state.prune(6)
+        self.assertEqual(state.bounds("out_mv"), (None, None))
+
+    def test_events_fault_and_stale(self):
+        s = State()
+        s.link(True, "connected")
+        s.ingest(row(), 0, None)
+        self.assertEqual(s.health(1), "LIVE")
+        self.assertEqual(s.health(2), "STALE / NO DATA")
+        s.ingest(row(2, mode="OVERVOLT", fault="OVERVOLT", frozen=True,
+                     seq_gap=4, event=["FAULT"]), 3, None)
+        self.assertEqual(s.gaps, 1)
+        self.assertEqual(s.events[-1][1], "error")
+        self.assertIn("FAULT=OVERVOLT", s.events[-1][2])
+        self.assertEqual(len(s.samples), 1)
+        s.link(False, "closed")
+        self.assertEqual(s.health(3), "DISCONNECTED")
+        self.assertEqual(len(s.samples), 0)
+
+    def test_invalid_and_oversize(self):
+        lines, state, raw = Lines(), State(), io.BytesIO()
+        for line in lines.feed(b"x"*(MAX_LINE+1)+b"\n"+b"invalid\n"+row()):
+            state.ingest(line, 0, raw)
+        self.assertEqual(state.invalid, 2)
+        self.assertEqual(state.total, 1)
+        self.assertEqual(raw.getvalue(), b"invalid\n"+row())
+
+    def test_scroll_and_snapshots(self):
+        s = State()
+        s.show_samples = True
+        s.ingest(row(), 0, None)
+        n = len(s.events)
+        s.follow = False
+        s.ingest(row(2), 0.5, None)
+        self.assertEqual(len(s.events), n)
+        s.ingest(row(3), 1, None)
+        self.assertEqual(s.offset, 1)
+        self.assertEqual(len(s.events), n+1)
+
+
+if __name__ == "__main__":
+    unittest.main()
