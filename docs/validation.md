@@ -161,3 +161,5 @@
 - CI 48913937823: основной validate PASS; полный S72 HOST_TEST профили 10/15/47 PASS, v4 AVR PASS (1546 B flash), обе OLED сборки FAILED на R_AVR_13_PCREL (код не помещался). Уплотнены форматирование, статистика и флаги компиляции; результат повторной сборки отдельно.
 
 - CI 48914344453: host regression PASS, AVR v4 PASS 1546 B; компактный OLED ещё не поместился (manual 4604 B, 76 B static SRAM; auto relocation overflow). Реализована более компактная табличная двухколоночная отрисовка и packed glyph; повторная сборка открыта.
+
+- CI 48914600490: ручной OLED AVR PASS 4034 B flash/76 B static SRAM, v4 PASS 1546 B, host PASS; auto OLED relocation overflow. Упрощена общая статистика и форматирование, новый CI отдельно.
