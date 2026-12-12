@@ -32,6 +32,7 @@ static void stats_reset(uint16_t mv, uint32_t n)
     diag.min=diag.max=diag.emin=diag.emax=mv;
     diag.changes=diag.outside=diag.samples=diag.hold=0;
     diag.duration=diag.lim_ms=0;
+    diag.step_duty=0;
     diag.started=n;
     diag.prev_ms=n;
     diag.prev_hold=diag.prev_limit=0;
@@ -131,10 +132,11 @@ static void render(uint8_t line)
                 else if(diag.bad_adc) { LABEL("FAULT ADC"); }
                 else { LABEL("FAULT LOW/SENSOR"); } break;
         case 1: LABEL("LAST OUT00000 MV");
-                number(8,5,diag.mv); break;
+                if(diag.mv==UINT16_MAX) memcpy_P(row+8,PSTR("-----"),5);
+                else number(8,5,diag.mv); break;
         case 2: LABEL("SET00000 PWM0000");
                 number(3,5,diag.target); number(12,4,diag.duty); break;
-        case 3: LABEL("PWM OFF - PSU ON"); break;
+        case 3: LABEL("PWM OFF - NO CUTOFF"); break;
         }
         return;
     }
@@ -183,6 +185,7 @@ static void render(uint8_t line)
                 number(10,5,diag.samples); break;
         }
     } else {
+        if(!diag.target) { if(!line) { LABEL("NO AUTO TARGET"); } return; }
         switch(line) {
         case 0: LABEL("LOW00000 HIGH00000");
                 number(3,5,diag.emin); number(13,5,diag.emax); break;
@@ -226,6 +229,12 @@ static uint8_t put(uint8_t b)
 static uint8_t start(uint8_t control)
 {
     if(!display_ok) return 0;
+    /* STOP from preceding chunk must finish before START. */
+    uint16_t i=250;
+    while((TWI0.MSTATUS&TWI_BUSSTATE_gm)!=TWI_BUSSTATE_IDLE_gc) {
+        if(!--i) { TWI0.MCTRLA=0; display_ok=0; return 0; }
+        _delay_us(1);
+    }
     TWI0.MADDR=OLED_ADDR<<1;
     return wait_ack() && put(control);
 }
@@ -237,7 +246,7 @@ static const uint8_t setup[] PROGMEM={
 };
 static void oled_init(void)
 {
-    diag.gate=diag.adj=UINT16_MAX;
+    diag.mv=diag.gate=diag.adj=UINT16_MAX;
     PORTA.DIRCLR=PIN4_bm|PIN5_bm|PIN6_bm;
     PORTA.PIN4CTRL=PORT_ISC_INPUT_DISABLE_gc;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc;

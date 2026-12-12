@@ -27,3 +27,25 @@ jobs:
             hardware/schematic/Charge-05_Rev1.svg
             build/Charge-05_Rev1.png
           if-no-files-found: error
+
+  fb-bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install platformio
+      - name: S72 host regression (all profiles)
+        run: |
+          for r in 10 15 47; do
+            gcc -std=c11 -O2 -Wall -Wextra -DHOST_TEST -DGATE_PULLDOWN_KOHM=$r experiments/rev2-fb-bench/s72.c -o /tmp/s72-test
+            /tmp/s72-test
+          done
+      - name: AVR build (auto, manual, original)
+        run: pio run -d experiments/rev2-fb-bench -e s72-oled -e s72-manual-oled -e s72-v4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fb-bench-builds
+          path: experiments/rev2-fb-bench/.pio/build/*/firmware.hex
+          if-no-files-found: error

@@ -340,7 +340,12 @@ int main(void)
     Control control={0};
 #endif
     /* Gate actively discharged through 10k; allow PSU to start. */
-    if (read_adc()==UINT16_MAX) fault=2; // discard first conversion
+    if (read_adc()==UINT16_MAX) {
+        fault=2;
+#if BENCH_OLED
+        diag.bad_adc=1;
+#endif
+    } // discard first conversion
     PORTA.OUTSET=LED; // boot indicator, not ready
     for (uint8_t i=0;i<200 && !fault;i++) {
         (void)touch_update(&touch, !!(PORTA.IN & BTN), 0);
@@ -348,6 +353,7 @@ int main(void)
             uint16_t mv=read_mv();
 #if BENCH_OLED
             if (mv!=UINT16_MAX) diag.mv=mv;
+            else diag.bad_adc=1;
 #endif
             if (mv==UINT16_MAX) fault=2;
             else if (mv>=TRIP_MV) fault=1;
@@ -357,6 +363,9 @@ int main(void)
     }
     PORTA.OUTCLR=LED;
     for (;;) {
+#if BENCH_OLED
+        uint8_t prior_fault=fault;
+#endif
         uint16_t mv=fault ? 0 : read_mv();
         if (!fault) {
             if (mv==UINT16_MAX || mv<MIN_MV) fault=2;
@@ -365,10 +374,10 @@ int main(void)
 #if BENCH_OLED
         /* Snapshot before the fault branch clears the controller state. */
         if (!diag.fault) {
-            if (mv!=UINT16_MAX && (!fault || mv!=0)) diag.mv=mv;
+            if (!prior_fault && mv!=UINT16_MAX) diag.mv=mv;
             if (fault) {
                 diag.fault=fault;
-                diag.bad_adc=(mv==UINT16_MAX);
+                diag.bad_adc|=(mv==UINT16_MAX);
                 diag.duty=duty;
 #if BENCH_AUTO
                 diag.target=target;
