@@ -336,7 +336,10 @@ int main(void)
     uint8_t phase=0, fault=0;
     Touch touch={1,0,0,0,0};
 #if BENCH_AUTO
-    uint8_t ticks=0, last_mode=255, ack=0;
+    uint8_t ticks=0;
+#if !BENCH_OLED
+    uint8_t last_mode=255, ack=0;
+#endif
     Control control={0};
 #endif
     /* Gate actively discharged through 10k; allow PSU to start. */
@@ -385,7 +388,6 @@ int main(void)
                 diag.page=3;
             }
         }
-        uint16_t old_duty=duty;
 #endif
         if (fault) {
             duty=0;
@@ -401,7 +403,10 @@ int main(void)
             if (event==2) {
                 duty=0; pwm_set(0);
 #if BENCH_AUTO
-                target=0; ticks=0; ack=0; control.settled=0;
+                target=0; ticks=0; control.settled=0;
+#if !BENCH_OLED
+                ack=0;
+#endif
 #endif
             } else if (event==1) {
 #if BENCH_AUTO
@@ -409,7 +414,9 @@ int main(void)
                     if (!target) { target=FIRST_MV; ticks=AUTO_TICKS-1; }
                     else target+=100;
                     control.settled=0;
+#if !BENCH_OLED
                     ack=16; // distinct short on/off acknowledgment
+#endif
                 } // at maximum, ignore click without losing settled state
 #else
                 duty=manual_next(duty);
@@ -426,10 +433,15 @@ int main(void)
         }
 #if BENCH_AUTO
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
+#if BENCH_OLED
+        /* Fault flashes remain; normal mode text lives on the display. */
+        uint8_t on=led_on(mode,phase);
+#else
         if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
         if (fault) ack=0;
         else if (ack) { on=ack>8; if (!--ack) phase=0; }
+#endif
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
 #else
@@ -448,9 +460,9 @@ int main(void)
                 diag.sense_select^=1;
             }
 #if BENCH_AUTO
-            diag_update(mv,target,duty,old_duty,mode,control.settled);
+            diag_update(mv,target,duty,mode);
 #else
-            diag_update(mv,0,duty,old_duty,mode,0);
+            diag_update(mv,0,duty,mode);
 #endif
         }
         oled_tick();

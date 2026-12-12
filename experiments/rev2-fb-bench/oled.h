@@ -13,32 +13,29 @@
 
 /* Minimal diagnostics: times are lower-bound estimates based on the
  * original 10ms delay, plus ADC/CPU overhead (not oscilloscope timing). */
-enum { MV,TARGET,DUTY,RAW,GATE,ADJ,MIN,MAX,CHANGES,OUTSIDE,SAMPLES,HOLD,
+enum { MV,TARGET,DUTY,RAW,GATE,ADJ,MIN,MAX,CHANGES,
        STEP,REC,LIM,ERR,PP,PCT,NONE,STATE,EVENT,FAULT };
 static struct {
     union {
         struct {
-            uint16_t mv,target,duty,raw,gate,adj,min,max,changes,outside,samples,hold;
+            uint16_t mv,target,duty,raw,gate,adj,min,max,changes;
             uint16_t step_duty,duration,lim,error,pp,pct;
         };
-        uint16_t v[18];
+        uint16_t v[15];
     };
     uint16_t rec_ticks,lim_ticks;
-    uint8_t page,mode,prev_hold,prev_limit,active,fault,bad_adc;
-    uint8_t sense_tick,sense_select,btn,debounce,initialized;
+    uint8_t page,mode,active,fault,bad_adc;
+    uint8_t sense_tick,sense_select,btn,debounce;
 } diag;
 static __attribute__((noinline)) void diag_update(uint16_t mv,uint16_t target,
-                        uint16_t duty,uint16_t old,uint8_t mode,uint8_t settled)
+                        uint16_t duty,uint8_t mode)
 {
-    uint16_t error=voltage_error(target,mv);
-    uint8_t h=target && settled>=SETTLE_TICKS && error<=EXIT_MV;
-    uint8_t limit=mode==LED_LIMIT;
-    if(!diag.initialized || target!=diag.target) {
-        diag.changes=diag.outside=diag.samples=diag.hold=0;
-        diag.lim_ticks=diag.step_duty=0;
-        diag.active=!!target; diag.initialized=1; diag.page=0;
+    if(target!=diag.target) {
+        diag.changes=diag.lim_ticks=diag.step_duty=0;
+        diag.active=!!target; diag.page=0;
         diag.min=diag.max=mv; diag.rec_ticks=0;
-    } else if((diag.prev_hold&&!h)||(limit&&!diag.prev_limit)) {
+    } else if((diag.mode==LED_STABLE && mode!=LED_STABLE)||
+              (mode==LED_LIMIT && diag.mode!=LED_LIMIT)) {
         if(!diag.active) {
             diag.min=diag.max=mv; diag.active=1; diag.rec_ticks=0;
         }
@@ -47,24 +44,17 @@ static __attribute__((noinline)) void diag_update(uint16_t mv,uint16_t target,
     if(mv<diag.min) diag.min=mv;
     if(mv>diag.max) diag.max=mv;
     if(diag.active) {
-        if(diag.rec_ticks<65535U) ++diag.rec_ticks;
-        if(h) diag.active=0;
+        if(diag.rec_ticks!=65535U) ++diag.rec_ticks;
+        if(mode==LED_STABLE) diag.active=0;
     }
-    if(limit && diag.lim_ticks<65535U) ++diag.lim_ticks;
-    if(duty!=old) {
-        diag.step_duty=(uint16_t)(duty-old);
-        if(diag.changes<65535U) ++diag.changes;
+    if(mode==LED_LIMIT && diag.lim_ticks!=65535U) ++diag.lim_ticks;
+    if(duty!=diag.duty) {
+        diag.step_duty=(uint16_t)(duty-diag.duty);
+        if(diag.changes!=65535U) ++diag.changes;
     }
-    if(diag.samples==65535U) {
-        diag.samples>>=1; diag.hold>>=1; diag.outside>>=1;
-    }
-    ++diag.samples;
-    if(h) ++diag.hold;
-    if(target && error>EXIT_MV) ++diag.outside;
     diag.mv=mv; diag.target=target; diag.duty=duty; diag.mode=mode;
-    diag.prev_hold=h; diag.prev_limit=limit;
 }
-/* Packed 3x5 glyphs, expanded to 5x7 at transmit time. */
+/* Packed 3x5 glyphs, expanded horizontally to 5 columns. */
 static const uint16_t font[59] PROGMEM={
     ['0'-' ']=0x7e3f,
     ['1'-' ']=0x43f2,
@@ -110,13 +100,13 @@ static const uint16_t font[59] PROGMEM={
 };
 /* Fixed label/value slots, no printf or framebuffer. */
 static const char labels[][4] PROGMEM={
-    "OUT ","SET ","PWM ","ADC ","GATE","ADJ ","MIN ","MAX ","CORR","OUT ",
-    "N   ","HOLD","STEP","REC ","LIM ","ERR ","P-P ","PWM%"
+    "OUT ","SET ","PWM ","ADC ","GATE","ADJ ","MIN ","MAX ","CORR",
+    "STEP","REC ","LIM ","ERR ","P-P ","PWM%"
 };
 static const uint8_t layouts[][2] PROGMEM={
     {MV,TARGET},{ERR,PCT},{GATE,ADJ},{RAW,STATE},
     {GATE,ADJ},{DUTY,PCT},{STEP,ERR},{RAW,MV},
-    {MIN,MAX},{PP,CHANGES},{OUTSIDE,SAMPLES},{HOLD,NONE},
+    {MIN,MAX},{PP,CHANGES},{MV,TARGET},{RAW,STATE},
     {MIN,MAX},{ERR,DUTY},{REC,LIM},{PP,EVENT},
     {FAULT,NONE},{MV,NONE},{TARGET,DUTY},{NONE,NONE}
 };
@@ -151,7 +141,7 @@ static void format(uint8_t id,char *dst)
     }
     for(uint8_t i=5;i>sign;) {
         --i;
-        if(i==3&&(id==PCT||id==REC||id==LIM)) dst[i]='.';
+        if(i==3&&(id==REC||id==LIM)) dst[i]='.';
         else { dst[i]='0'+v%10U; v/=10U; }
     }
 }
@@ -161,7 +151,7 @@ static __attribute__((noinline)) void render(uint8_t line)
     uint8_t idx=(diag.fault?4:diag.page)*4+line;
     if(!diag.fault) {
         diag.error=(uint16_t)(diag.mv-diag.target);
-        diag.pct=((diag.duty>>3)*125U+32U)>>6; /* ~0.2% resolution */
+        diag.pct=((diag.duty>>4)*25U+32U)>>6; /* integer percent */
         diag.pp=diag.max-diag.min;
         diag.duration=diag.rec_ticks/10U; diag.lim=diag.lim_ticks/10U;
     }
@@ -216,7 +206,7 @@ static const uint8_t setup[] PROGMEM={
 };
 static void oled_init(void)
 {
-    diag.mv=diag.gate=diag.adj=UINT16_MAX;
+    diag.mv=diag.gate=diag.adj=diag.target=UINT16_MAX;
     PORTA.DIRCLR=PIN4_bm|PIN5_bm|PIN6_bm;
     PORTA.PIN4CTRL=PORT_ISC_INPUT_DISABLE_gc;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc;
@@ -253,7 +243,6 @@ static __attribute__((noinline)) void chunk(void)
         uint16_t g=pgm_read_word(&font[c-32]);
         for(uint8_t i=0;i<3;i++) {
             uint8_t b=g&31U; g>>=5;
-            b=(b&1U)|((b&31U)<<1)|((b&16U)<<2);
             if(!put(b)) return;
             if(i!=1&&!put(b)) return;
         }
