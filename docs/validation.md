@@ -65,3 +65,5 @@
 - [CI 49036493094](https://github.com/naked-singularity/charge-05/actions/runs/49036493094) (`687b0cd`) PASS. Пользовательский [первый Auto v4 переход](measurements/2026-12-13-s72-r0-10k-auto-rise.md) достиг HOLD ~34s и повторного HOLD ~42s, FAULT NONE в логе; не подтверждены DMM в HOLD, long reset, повторяемость, нагрузка/температура/выбросы. Алгоритм не изменён.
 
 - Repeat and long reset verified in user log, DMM difference +10mV at HOLD; [results](measurements/2026-12-13-s72-r0-10k-auto-rise.md). Load/temperature/scope tests open; no firmware changes.
+
+- [LED load-step](measurements/2026-12-13-s72-led-load-step.md): 430 JSONL frames, no faults/gaps, sampled OUT min/max 11.554/12.611V; VDD correlates with suspected load changes. Test not full-load qualification, current and timing inferred/unconfirmed, DMM power/RET verification open.
