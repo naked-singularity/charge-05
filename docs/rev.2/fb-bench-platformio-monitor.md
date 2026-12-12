@@ -113,3 +113,27 @@ Upload через General → Upload использует прежний /dev/tt
     bash experiments/rev2-fb-bench/monitor-tunnel.sh axon
 
 Тесты: test_uart_tui.py в существующем discovery test_uart*.py; покрытие фрагментации TCP, JSONL, окна, null, stale, reconnect state, событий и паузы. Реальный терминал/SSH/OPI ещё требуют проверки.
+
+## Grafana: полный поток измерений через VictoriaMetrics
+
+Существующий UART-мост остаётся единственным читателем UART. Независимый клиент uart_grafana.py подключается к TCP 8765 через уже открытый SSH-туннель (или локально на OPI); сохраняет все полученные полные JSONL строки на диск, параллельно пакетами отправляет числовые метрики с исходными UTC timestamp в миллисекундах в VictoriaMetrics single-node /api/v1/import. Без pip. Не меняет прошивку, мост, UART или PIO. При недоступности базы запись продолжается, uploader повторяет batch; после остановки/ошибки при необходимости replay исходного файла. Повторная отправка может создать дубли одинаковых timestamp; не импортировать повторно без необходимости. HTTP success не гарантирует отсутствие ошибок парсинга на стороне VM, проверять vm_rows_invalid_total и запросы. Нет сохранённого checkpoint между процессами; сырые файлы остаются источником для повторного импорта. Не писать несколько collectors с одинаковым bench на один источник. Null пропускаются; mode/fault -1 unknown. Boot/frozen и event flags 0/1. Target=0 означает выключенную уставку, не 0V на выходе. Seq_gap может быть reset. История только во время получения пакетов. Не использовать Grafana как защиту.
+
+### Установка
+
+Если уже есть VictoriaMetrics single-node, использовать его HTTP base URL. VictoriaLogs не является хранилищем этих Prometheus-метрик. Иначе на машине сборщика, из корня:
+
+    docker compose -f experiments/rev2-fb-bench/grafana/compose.yaml up -d
+
+Опциональный экземпляр хранит данные 30d в named volume и публикует только localhost:8428. Если Grafana в отдельном Docker контейнере/на другом хосте, localhost внутри Grafana не является localhost сборщика: использовать общую Docker сеть (http://victoria-metrics:8428) или существующий защищённый LAN endpoint VM; не открывать неаутентифицированный порт в интернет. При занятом 8428 использовать действующую VM либо изменить mapping.
+
+При активном SSH-туннеле:
+
+    python3 experiments/rev2-fb-bench/uart_grafana.py --vm-url http://127.0.0.1:8428
+
+Если VM на другом сервере, заменить URL на реально доступный для сборщика. На OPI можно запускать этот же скрипт напрямую (без туннеля), но нужен доступ до VM и диск для логов; не требуется root. По умолчанию новый charge05-data/grafana-s72-*.jsonl, путь печатается. --log PATH задаёт новый файл. --bench LABEL отличает стенды. Восстановление исторических логов TUI/collector:
+
+    python3 experiments/rev2-fb-bench/uart_grafana.py --vm-url http://127.0.0.1:8428 --replay charge05-data/s72-EXAMPLE.jsonl
+
+В Grafana: Connections → Data sources → Add data source → Prometheus. URL базы, доступный именно серверу Grafana (не браузеру), Save & test. Затем Dashboards → New → Import → Upload JSON file → experiments/rev2-fb-bench/grafana/dashboard.json → выбрать datasource → Import. Bench=s72. Last 5 minutes, обновление 1s (если Grafana ограничивает минимум, выбрать 5s или изменить min_refresh_interval осознанно). Zoom 10–30s для детализации. Графики используют диапазонные min/max/avg и 100ms минимальный шаг; хранение всех кадров не означает показ всех точек при широком диапазоне. В частности OUT min/max из interval_min/max, события max_over_time. Полные данные остаются в JSONL. Если No data: проверить часы OPI и диапазон, bench, URL и query charge05_out_volts{bench="s72"} в Explore. Проверка с VM: curl -G http://127.0.0.1:8428/api/v1/query --data-urlencode 'query=charge05_out_volts{bench="s72"}'. Остановить collector Ctrl-C. Docker compose down не удаляет volume без -v.
+
+Документация: https://docs.victoriametrics.com/victoriametrics/ , https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/ . Проверка реального Grafana/VM и OPI открыта.
