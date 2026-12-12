@@ -48,3 +48,5 @@
 - TUI: P freezes display for terminal selection, P resumes, logging and receive continue. Screenshot raw=9008/ref=8048 and prior DMM unchanged; 5% resistors confirmed. 1% alternative divider discussed in measurement record; no hardware/firmware change before agreement.
 
 - Пользователь согласовал 6.8k/2.2k (1%) на стенде, измерил 6.76k/2.21k с неизвестной точностью мультиметра. Firmware s72-uart K=45/11, INTREF_MV=2498; gain/offset номинальные, CAL LOCK сохранён, остальные profiles/пороги/UART неизменны. [ADR-0033](decisions/0033-s72-divider-6k8-2k2.md). CI и новая аппаратная калибровка открыты.
+
+- 2026-12-13 00:23: первая точка нового делителя 6.8k/2.2k: DMM OUT=11.920V / PA1=2.930V, MCU OUT=12.030V, raw=9475/ref=8048, VDD=5080mV, rolling PP=21mV, 3410 кадров без gap/reset reports и invalid. CI 49033054440 PASS. Предварительный одноточечный OUT_GAIN_Q14=16234, offset неизвестен; firmware не менялась, CAL LOCK до второй точки/проверки. [Измерение](measurements/2026-12-13-s72-6k8-2k2-calibration.md).
