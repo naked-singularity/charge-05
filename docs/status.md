@@ -10,4 +10,6 @@
 
 - Регулятор и host tests разделены; локально исправлены ADC discard/restore, классификация fault и фаза manual LED. Подробности в аудите; новых уставок нет.
 
-- CI 48931166058: пять конфигураций host C, UART encoder, 5 Python tests, Bash syntax, четыре AVR profiles PASS. Auto UART 2684/4096 B Flash, 61/256 B static SRAM; manual UART 2102/4096 B, 59/256 B. Runtime stack и физические проверки открыты. Последующий commit устраняет host-only warnings и вводит проверку внутренних Markdown путей; его CI отдельно.
+- CI 48931166058: пять конфигураций host C, UART encoder, 5 Python tests, Bash syntax, четыре AVR profiles PASS. Auto UART 2684/4096 B Flash, 61/256 B static SRAM; manual UART 2102/4096 B, 59/256 B. Runtime stack и физические проверки открыты. Последующий 6d7bb47 устраняет host-only warnings и вводит проверку внутренних Markdown путей; CI 48931707178 полностью PASS, размеры прежние. Рабочий код проверен, аппаратная квалификация открыта.
+
+- [Финальный CI](https://github.com/naked-singularity/charge-05/actions/runs/48931707178) (6d7bb47) PASS. Коммит отчёта меняет только документацию, не проверенные исходники/сборку.
