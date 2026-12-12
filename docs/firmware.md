@@ -4,4 +4,4 @@
 
 Чистые функции регулятора: [s72_control.h](../include/s72_control.h); UART encoder: [s72_uart.h](../include/s72_uart.h); тесты: [test/host](../test/host/). Сборка AVR не включает тестовый код.
 
-Экспериментальные `s72-uart-button` и `s72-uart-manual-button` отличаются только электрической полярностью входа PA3 и включением внутренней подтяжки. [Проверка и следующий этап ADC](rev.2/fb-button-adc-stage.md).
+Основной `s72-uart` переведён на active-low кнопку и внутреннюю подтяжку PA3. Остальные три профиля сохраняют TTP223; не использовать их с новой кнопкой. Отдельные button environments удалены. [Проверка и следующий этап ADC](rev.2/fb-button-adc-stage.md).

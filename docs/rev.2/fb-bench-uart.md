@@ -42,3 +42,5 @@ CI включает прежние HOST_TEST + AVR builds, UART profiles и deco
 ## Monitor в VS Code
 
 [Установка SSH-моста и ежедневная работа](fb-bench-platformio-monitor.md). Systemd-мост и ручной uart_decode.py не должны читать UART одновременно. Upload остаётся отдельным.
+
+**Актуализация 2026-12-12:** основной `s72-uart` теперь требует тактовую кнопку PA3–RET без прежнего внешнего pull-down. Остальные существующие профили пока TTP223. ADC 47k/10k/100nF подтверждён; коэффициент и UART протокол неизменны. См. [этап кнопки и ADC](fb-button-adc-stage.md).

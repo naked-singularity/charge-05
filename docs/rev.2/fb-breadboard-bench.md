@@ -12,9 +12,9 @@
 |---|---|
 | 1 VDD / 14 GND | Питание и RET |
 | 6 PB3 | TCA WO0 alternate, PWM |
-| 11 PA1 | VOUT ADC, номинально 47k/10k; проверить номиналы/фильтр |
+| 11 PA1 | VOUT ADC, 47k/10k/100nF, подтверждено пользователем |
 | 12 PA2 | LED active-high через резистор |
-| 13 PA3 | TTP223 momentary active-high, внешняя подтяжка вниз; альтернативно тактовая кнопка active-low с internal pull-up в отдельных button профилях |
+| 13 PA3 | основной s72-uart: тактовая кнопка active-low с internal pull-up; остальные профили: прежний TTP223 active-high с внешней подтяжкой вниз |
 | 10 PA0 | UPDI (не менять fuse) |
 | 7 PB2 | Только Open Drain TX в UART профилях |
 | 2 PA4 / 3 PA5 | Диагностические GATE/ADJ в UART профилях |
@@ -39,4 +39,4 @@
 
 [Измерения LRS](../measurements/2026-12-10-lrs100-fb-photo-analysis.md), [manual](../measurements/2026-12-11-s72-manual-bench.md), [10k Auto v4 и нагрузочные результаты](../measurements/2026-12-11-s72-10k-validation.md). Фактический потолок при 10k, нагрузка 7A, температура и 14.4/14.8V остаются открытыми; не считать их утверждёнными уставками. [Проверки CI](../validation.md).
 
-Экспериментальные `s72-uart-button` / `s72-uart-manual-button`: [порядок перехода и проверок](fb-button-adc-stage.md). Старые профили и коэффициент ADC неизменны.
+Основной `s72-uart`: [порядок перехода на кнопку и проверок ADC](fb-button-adc-stage.md). Остальные три профиля исторически совместимы с TTP223, не с новой кнопкой. На входе LM7805 подтверждён 22uF/50V. Коэффициент ADC пока неизменен.

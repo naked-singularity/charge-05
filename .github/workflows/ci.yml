@@ -37,7 +37,7 @@ jobs:
       - name: Markdown local link paths
         run: python test/host/check_doc_links.py
       - name: AVR build (all active profiles)
-        run: pio run -e s72-v4 -e s72-manual -e s72-uart -e s72-uart-manual -e s72-uart-button -e s72-uart-manual-button
+        run: pio run -e s72-v4 -e s72-manual -e s72-uart -e s72-uart-manual
       - uses: actions/upload-artifact@v4
         with:
           name: rev2-fb-bench-builds
