@@ -34,7 +34,7 @@ jobs:
           /tmp/s72-uart-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_INTREF=1 test/host/test_uart.c -o /tmp/s72-uart-v2-test
           /tmp/s72-uart-v2-test
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_INTREF=1 -DBENCH_ADC_NEW=1 -DBENCH_UART=1 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-test
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_INTREF=1 -DBENCH_ADC_NEW=1 -DBENCH_UART=1 -DINTREF_MV=2498UL -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-test
           /tmp/s72-adc-test
       - name: UART decoder and bridge regression
         run: |

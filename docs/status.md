@@ -46,3 +46,5 @@
 - Проверка INTREF пользователем: VDD 5.084V / DMM 5.080V, VOUT 11.728V / DMM 11.900V, PA1 2.77–2.78V. Остаток −172mV, калибровка ещё открыта. TUI отображает полные ADC_SUM/INTREF_SUM раздельно; VDD/CAL отдельная строка, минимум 60x20. [Измерения](measurements/2026-12-12-s72-adc-divider-error.md). Firmware не менялась, CAL LOCK сохранён.
 
 - TUI: P freezes display for terminal selection, P resumes, logging and receive continue. Screenshot raw=9008/ref=8048 and prior DMM unchanged; 5% resistors confirmed. 1% alternative divider discussed in measurement record; no hardware/firmware change before agreement.
+
+- Пользователь согласовал 6.8k/2.2k (1%) на стенде, измерил 6.76k/2.21k с неизвестной точностью мультиметра. Firmware s72-uart K=45/11, INTREF_MV=2498; gain/offset номинальные, CAL LOCK сохранён, остальные profiles/пороги/UART неизменны. [ADR-0033](decisions/0033-s72-divider-6k8-2k2.md). CI и новая аппаратная калибровка открыты.

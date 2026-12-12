@@ -9,7 +9,7 @@ int main(void)
     uint16_t prev=0;
     for (uint16_t sum=0;sum<=16368;++sum) {
 #if BENCH_ADC_NEW
-        assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*197+384648)/769296);
+        assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*45+90024)/180048);
 #else
         assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*57+81840)/163680);
 #endif

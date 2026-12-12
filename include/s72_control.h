@@ -34,7 +34,7 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #define BENCH_ADC_NEW 0
 #endif
 #if BENCH_ADC_NEW != 0 && BENCH_ADC_NEW != 1
-#error "BENCH_ADC_NEW must be 0 (47k/10k) or 1 (15k/4.7k)"
+#error "BENCH_ADC_NEW must be 0 (47k/10k) or 1 (6.8k/2.2k)"
 #endif
 #ifndef BENCH_INTREF
 #define BENCH_INTREF 0
@@ -103,12 +103,11 @@ static uint8_t sample_fault(uint16_t mv, uint8_t startup)
 static inline uint16_t measured_mv_at(uint16_t sum, uint16_t vdd)
 {
 #if BENCH_ADC_NEW
-    /* 15k/4.7k: K=197/47=4+9/47. Keep the existing 16*1023
-       endpoint convention and round only the final result. Splitting K
-       avoids uint32 overflow; n*9 <= 810216000 at VREF <= 5500.
-       Flooring n*9/47 before the final integer division is exact here. */
+    /* 6.8k/2.2k: K=45/11=4+1/11. Preserve 16*1023 convention.
+       n <= 90024000; split K to keep intermediate products in uint32.
+       Flooring n/11 before final rounded division is exact here. */
     uint32_t n=(uint32_t)sum*vdd;
-    return (uint16_t)((n*4UL+n*9UL/47UL+8184UL)/16368UL);
+    return (uint16_t)((n*4UL+n/11UL+8184UL)/16368UL);
 #else
     /* Average without discarding fractional ADC codes; nominal ratio 5.7.
        Reduce 57/163680 to 19/54560 to avoid uint32 overflow.

@@ -53,3 +53,5 @@
 - Проверка пользователем INTREF: +4mV относительно DMM в одной точке, VOUT −172mV. Добавлен тест отрисовки TUI при 60×20 (старый и новый JSONL); CI ожидается. Аппаратная точность во всём диапазоне не установлена.
 
 - Added mock TUI run regression: display pause suppresses redraw while all four received records continue to raw log; CI pending. Real terminal selection behavior not yet tested by user.
+
+- 6.8k/2.2k: тест всех 16369 сумм при 4500/5000/5500mV с 64-bit reference, INTREF compensation regression с 2498mV; CI ожидается. Аппаратные проверки после замены делителя открыты.

@@ -13,7 +13,7 @@ int main(void)
         uint16_t estimate=intref_vdd(ref);
         if (estimate==UINT16_MAX) { assert(v==4500 || v==5500); continue; }
         assert(estimate>=v-1 && estimate<=v+1);
-        uint16_t raw=(uint16_t)((12000ULL*47*16368+197ULL*v/2)/(197ULL*v));
+        uint16_t raw=(uint16_t)((12000ULL*11*16368+45ULL*v/2)/(45ULL*v));
         uint16_t out=compensated_out(raw,estimate);
         assert(out>=11994 && out<=12006);
     }
