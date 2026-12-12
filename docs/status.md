@@ -58,3 +58,5 @@
 - Независимая ADC проверка: R0=10k||20k временно, DMM 11.050V, MCU 11.065V (+15mV), VDD DMM/MCU 5.080V; raw=8796/ref=8048, PP=28mV. Калибровка принята для дальнейших контролируемых FB испытаний, ADC_CALIBRATED=1; коэффициенты и пороги неизменны. Перед тестом восстановить R0=10k при отключённом питании. CI 49035742231 PASS, новый CI ожидается. [Измерения](measurements/2026-12-13-s72-6k8-2k2-calibration.md).
 
 - Первый переход после снятия CAL LOCK: 9.920→12.001V, первый HOLD ~34s, повторный ~42s, FAULT NONE в предоставленном event log. PWM 65.60% в финале; фиксированные staged limits замедляют разгон с R0=10k. [Измерения/анализ](measurements/2026-12-13-s72-r0-10k-auto-rise.md). CI 49036493094 PASS. Следующий этап — согласование adaptive FB после DMM/HOLD/reset, cold/warm и known-load checks. Код/калибровка/пороги неизменны.
+
+- Repeat after long reset: DMM/TUI 11.96/11.97V, 1082 frames, HOLD 34.331s/35.977s, no fault/seq_gap, reset interval min 9697mV. [Results and load plan](measurements/2026-12-13-s72-r0-10k-auto-rise.md). Known load and temperature qualification pending.
