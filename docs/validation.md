@@ -61,3 +61,5 @@
 - Двухточечная калибровка: добавлена host regression для реальных raw, signed offset, saturation, monotonicity и порогов по всем кодам; CI ожидается. R0=10k/9.92V подтверждено одним статическим замером, не испытание запуска/нагрузки/динамики. CAL LOCK до независимой точки.
 
 - [CI 49035742231](https://github.com/naked-singularity/charge-05/actions/runs/49035742231) (`4288fca`) PASS. Независимая точка 11.05V DMM/11.065V MCU, расхождение +15mV, VDD 5.08V совпало. Добавлен raw replay третьей точки, CI теперь проверяет locked variant и основной разблокированный профиль. Новый CI ожидается; аппаратное регулирование после разблокировки ещё не проверено.
+
+- [CI 49036493094](https://github.com/naked-singularity/charge-05/actions/runs/49036493094) (`687b0cd`) PASS. Пользовательский [первый Auto v4 переход](measurements/2026-12-13-s72-r0-10k-auto-rise.md) достиг HOLD ~34s и повторного HOLD ~42s, FAULT NONE в логе; не подтверждены DMM в HOLD, long reset, повторяемость, нагрузка/температура/выбросы. Алгоритм не изменён.
