@@ -31,3 +31,7 @@ SSD1306 аппаратный TWI ~100kHz, packed 3x5 glyph в flash (5 коло�
 ## Фактический результат CI
 
 CI [48915620696](https://github.com/naked-singularity/charge-05/actions/runs/48915620696), commit 2509543: validate и fb-bench PASS; полный HOST_TEST S72 (10/15/47 kΩ) PASS, AVR auto OLED 3956/4096 B Flash, 69/256 B static SRAM, manual OLED 3512/4096 B, 69/256 B, v4 1546/4096 B и 0 B static SRAM, альтернативный OLED 16MHz/VDD=5050mV/0x3D 3956 B/69 B. [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/48915620696/artifacts/16590698533). Запас auto 140 B Flash и 187 B SRAM до учёта стека; runtime stack, физический I2C/ADC, timing/устойчивость и flash не проверены. Для фактического VDD/F_CPU/адреса пересобрать и проверить размер; не прошивать чужую конфигурацию.
+
+## Upload через PlatformIO / VS Code
+
+Для всех стендовых профилей задан SerialUPDI, 57600 бод, `/dev/ttyUSB0`. Открыть `experiments/rev2-fb-bench`, выбрать нужный профиль → General → Upload. Проверка порта, альтернативный порт и условия безопасной прошивки: [инструкция Upload](fb-bench-uart.md#upload-через-platformio--vs-code). При смене UART/OLED профиля отключить прямой провод PB2→OPI. Fuse не менять. Аппаратная проверка Upload открыта.

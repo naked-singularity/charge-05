@@ -34,3 +34,7 @@ CI включает прежние HOST_TEST + AVR builds, UART profiles и deco
 ## Актуальная сборка
 
 - CI [48923361949](https://github.com/naked-singularity/charge-05/actions/runs/48923361949), firmware e336429: fb-bench PASS (host regression 10/15/47k, 4 decoder tests, all 6 AVR profiles); s72-uart 2652/4096 B Flash, 60/256 B static SRAM; manual 2018/4096 B, 58/256 B; OLED unchanged 3956/69 B. [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/48923361949/artifacts/16594029068). Timing, stack, electrical pull-up, actual VDD/F_CPU and physical testing remain unverified.
+
+## Upload через PlatformIO / VS Code
+
+Открывать каталог `experiments/rev2-fb-bench` как отдельный проект. Общая секция `[env]` задаёт SerialUPDI (`serialupdi`, 57600 бод, `/dev/ttyUSB0` по умолчанию) для всех шести профилей. Используется штатный AVRDUDE из `atmelmegaavr@1.10.0`, не UART логирования Orange Pi. Проверить фактический порт (`pio device list`, `ls -l /dev/serial/by-id/`) и права доступа; на Manjaro обычно группа `uucp`. В VS Code выбрать нужный профиль → General → Upload. Из корня репозитория эквивалент: `pio run -d experiments/rev2-fb-bench -e s72-uart -t upload`; другой порт можно задать `--upload-port /dev/ttyUSB1`. Не запускать Set Fuses / Burn Bootloader. Перед Upload отключить прямое соединение PB2→OPI и перевести стенд в безопасное состояние без АКБ/инвертора, как описано выше; не подключать PB2 к OPI с неизвестной или push-pull прошивкой. Реальное программирование и verify через PlatformIO пока не проверены.
