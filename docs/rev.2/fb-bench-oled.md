@@ -11,7 +11,7 @@
 ## Использование
 
 Сборка из experiments/rev2-fb-bench (VREF_MV = измеренное VDD, F_CPU = фактический fuse):
-    avr-gcc -mmcu=attiny404 -DF_CPU=20000000UL -DVREF_MV=5000UL -DBENCH_AUTO=1 -DGATE_PULLDOWN_KOHM=10 -DBENCH_OLED=1 -Os -flto -mrelax -fno-inline-small-functions -fno-inline-functions-called-once -Wall -Wextra s72.c -o s72-oled.elf
+    avr-gcc -mmcu=attiny404 -DF_CPU=20000000UL -DVREF_MV=5000UL -DBENCH_AUTO=1 -DGATE_PULLDOWN_KOHM=10 -DBENCH_OLED=1 -Os -flto -mrelax -mcall-prologues -Wall -Wextra s72.c -o s72-oled.elf
     avr-size -C --mcu=attiny404 s72-oled.elf
     avr-objcopy -O ihex -R .eeprom s72-oled.elf s72-oled.hex
 Проверить flash <=4096, static SRAM + stack <=256. Сохранить рабочий HEX; UPDI ping и write --erase --verify прежними командами с рабочей скоростью. Без LRS сначала проверить OLED/кнопку (без VOUT после startup появится LOW, это ожидаемо), затем на безопасном стенде. BENCH_OLED=0 или omit — исходный v4. BENCH_AUTO=0 — manual. OLED адрес compile-time, не автопоиск. Не менять fuse.
@@ -23,3 +23,5 @@
 Драйвер oled.h, без framebuffer/heap/printf. Передача 3 символов за цикл (7 chunks/row, 28/экран), примерно 0.3s обновление; экран может обновляться по частям, статистика ведётся постоянно. TWI hardware ~100kHz, bounded ACK polling, disable on NACK/bus error/timeout; управление продолжается без OLED. TCB0 1ms ISR для времени, задержка цикла включает короткую передачу, VOUT/защита всегда до UI; добавочные ADC и ISR меняют реальное время немного, проверка на устройстве обязательна. Сначала сравнить VOUT/ADC/DMM при OLED off/on, затем 0↔3.5A и 3.5↔7A в рамках 100W; измерить VGS/ADJ внешним DMM. Проверить отсутствие/отказ OLED, кнопка, приоритет fault, память и быстрые выбросы. Никакая телеметрия не является независимой защитой. Аппаратных тестов/прошивки здесь не проводилось.
 
 Для воспроизводимой программной проверки добавлен отдельный PlatformIO project и job fb-bench в CI (host regression всех профилей; AVR auto/manual OLED и v4). Сборки используют номинальное VDD=5000mV, для физического стенда подставить измеренное. Не считать SRAM static size гарантией достаточного stack. В режиме manual страница переходных процессов показывает NO AUTO TARGET. Статус CI проверять отдельно.
+
+Компактная отрисовка: 3×5 packed glyph, развёрнутый в 5×7, две фиксированные колонки (метка 4 символа + значение 5 символов). Числа напряжения в mV, PWM% и REC/LIM с одной десятичной цифрой; REC/LIM в секундах. Раскладка отличается от первоначальных иллюстраций, набор измерений сохранён. Счётчики N/HOLD/OUT уменьшаются совместно при 600 отсчётах. Время измеряется с дискретностью ~0.1 s.

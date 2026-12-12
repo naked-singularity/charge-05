@@ -83,56 +83,64 @@ static __attribute__((noinline)) void diag_update(uint16_t mv,uint16_t target,
     diag.mv=mv; diag.target=target; diag.duty=duty; diag.mode=mode;
     diag.prev_hold=h; diag.prev_limit=limit;
 }
-/* 5x7 fixed glyphs, ASCII space..Z. Only characters used by UI populated.
- * Stored in flash, not RAM. */
-static const uint8_t font[59][5] PROGMEM={
-    [' '-' ']={0,0,0,0,0}, ['%' - ' ']={0x23,0x13,0x08,0x64,0x62},
-    ['+'-' ']={8,8,62,8,8}, ['-'-' ']={8,8,8,8,8},
-    ['.'-' ']={0,0x60,0x60,0,0}, ['/'-' ']={0x20,0x10,8,4,2},
-    ['0'-' ']={0x3e,0x51,0x49,0x45,0x3e},
-    ['1'-' ']={0,0x42,0x7f,0x40,0}, ['2'-' ']={0x42,0x61,0x51,0x49,0x46},
-    ['3'-' ']={0x21,0x41,0x45,0x4b,0x31}, ['4'-' ']={0x18,0x14,0x12,0x7f,0x10},
-    ['5'-' ']={0x27,0x45,0x45,0x45,0x39}, ['6'-' ']={0x3c,0x4a,0x49,0x49,0x30},
-    ['7'-' ']={1,0x71,9,5,3}, ['8'-' ']={0x36,0x49,0x49,0x49,0x36},
-    ['9'-' ']={6,0x49,0x49,0x29,0x1e}, [':'-' ']={0,0x36,0x36,0,0},
-    ['A'-' ']={0x7e,0x11,0x11,0x11,0x7e}, ['B'-' ']={0x7f,0x49,0x49,0x49,0x36},
-    ['C'-' ']={0x3e,0x41,0x41,0x41,0x22}, ['D'-' ']={0x7f,0x41,0x41,0x22,0x1c},
-    ['E'-' ']={0x7f,0x49,0x49,0x49,0x41}, ['F'-' ']={0x7f,9,9,9,1},
-    ['G'-' ']={0x3e,0x41,0x49,0x49,0x7a}, ['H'-' ']={0x7f,8,8,8,0x7f},
-    ['I'-' ']={0,0x41,0x7f,0x41,0}, ['J'-' ']={0x20,0x40,0x41,0x3f,1},
-    ['K'-' ']={0x7f,8,0x14,0x22,0x41}, ['L'-' ']={0x7f,0x40,0x40,0x40,0x40},
-    ['M'-' ']={0x7f,2,0x0c,2,0x7f}, ['N'-' ']={0x7f,4,8,0x10,0x7f},
-    ['O'-' ']={0x3e,0x41,0x41,0x41,0x3e}, ['P'-' ']={0x7f,9,9,9,6},
-    ['Q'-' ']={0x3e,0x41,0x51,0x21,0x5e}, ['R'-' ']={0x7f,9,0x19,0x29,0x46},
-    ['S'-' ']={0x46,0x49,0x49,0x49,0x31}, ['T'-' ']={1,1,0x7f,1,1},
-    ['U'-' ']={0x3f,0x40,0x40,0x40,0x3f}, ['V'-' ']={0x1f,0x20,0x40,0x20,0x1f},
-    ['W'-' ']={0x3f,0x40,0x38,0x40,0x3f}, ['X'-' ']={0x63,0x14,8,0x14,0x63},
-    ['Y'-' ']={7,8,0x70,8,7}, ['Z'-' ']={0x61,0x51,0x49,0x45,0x43}
+/* Packed 3x5 glyphs, expanded to 5x7 at transmit time. */
+static const uint16_t font[59] PROGMEM={
+    ['0'-' ']=0x7e3f,
+    ['1'-' ']=0x43f2,
+    ['2'-' ']=0x5ebd,
+    ['3'-' ']=0x7eb5,
+    ['4'-' ']=0x7c87,
+    ['5'-' ']=0x76b7,
+    ['6'-' ']=0x76bf,
+    ['7'-' ']=0xfa1,
+    ['8'-' ']=0x7ebf,
+    ['9'-' ']=0x7eb7,
+    ['A'-' ']=0x78be,
+    ['B'-' ']=0x2abf,
+    ['C'-' ']=0x463f,
+    ['D'-' ']=0x3a3f,
+    ['E'-' ']=0x46bf,
+    ['F'-' ']=0x4bf,
+    ['G'-' ']=0x763f,
+    ['H'-' ']=0x7c9f,
+    ['I'-' ']=0x47f1,
+    ['J'-' ']=0x7e18,
+    ['K'-' ']=0x6c9f,
+    ['L'-' ']=0x421f,
+    ['M'-' ']=0x7cdf,
+    ['N'-' ']=0x7ddf,
+    ['O'-' ']=0x7e3f,
+    ['P'-' ']=0x1cbf,
+    ['Q'-' ']=0x7d2f,
+    ['R'-' ']=0x68bf,
+    ['S'-' ']=0x76b7,
+    ['T'-' ']=0x7e1,
+    ['U'-' ']=0x7e1f,
+    ['V'-' ']=0x3e0f,
+    ['W'-' ']=0x7d9f,
+    ['X'-' ']=0x6c9b,
+    ['Y'-' ']=0xf83,
+    ['Z'-' ']=0x4eb9,
+    ['+'-' ']=0x11c4,
+    ['-'-' ']=0x1084,
+    ['.'-' ']=0x200,
+    ['/'-' ']=0xc98,
+    ['%'-' ']=0x4c99,
 };
-/* Fixed-width field templates. # digit, ~ sign, . decimal separator.
- * Generic formatter avoids a large per-page drawing program. */
-typedef struct { char text[22]; uint8_t a,b; } Layout;
-static const Layout layouts[] PROGMEM={
-    {"OUT##### SET##### MV",MV,TARGET},
-    {"ERR~#### PWM###.#%",ERR,PCT},
-    {"G#### ADJ#### MV",GATE,ADJ},
-    {"ADC#####",RAW,NONE},
-    {"GATE#### CALC#### MV",GATE,CALC},
-    {"ADJ #### MV",ADJ,NONE},
-    {"PWM ####/4096",DUTY,NONE},
-    {"STEP~#### FREE####",STEP,FREE},
-    {"MIN##### MAX#####",MIN,MAX},
-    {"P-P##### MV",PP,NONE},
-    {"CORR##### OUT#####",CHANGES,OUTSIDE},
-    {"HOLD###% N#####",HOLDPC,SAMPLES},
-    {"LOW##### HIGH#####",EMIN,EMAX},
-    {"DROP#### OVER####",DROP,OVER},
-    {"REC###.#S",REC,NONE},
-    {"LIM###.#S PWM####",LIM,DUTY},
-    {"FAULT",NONE,NONE},
-    {"LAST OUT##### MV",MV,NONE},
-    {"SET##### PWM####",TARGET,DUTY},
-    {"PWM OFF - NO CUTOFF",NONE,NONE}
+/* Two fixed fields per line: four-character label and five-character value.
+ * Layouts and labels are in flash. One generic integer formatter. */
+enum { STATE=NONE+1, EVENT, FAULT };
+static const char labels[][4] PROGMEM={
+    "OUT ","SET ","PWM ","ADC ","GATE","ADJ ","MIN ","MAX ","LOW ","HIGH",
+    "CORR","OUT ","N   ","HOLD","STEP","REC ","LIM ","ERR ","PWM%","CALC",
+    "FREE","P-P ","DROP","OVER","HOLD"
+};
+static const uint8_t layouts[][2] PROGMEM={
+    {MV,TARGET},{ERR,PCT},{GATE,ADJ},{RAW,STATE},
+    {GATE,CALC},{ADJ,NONE},{DUTY,FREE},{STEP,NONE},
+    {MIN,MAX},{PP,CHANGES},{OUTSIDE,SAMPLES},{HOLDPC,NONE},
+    {EMIN,EMAX},{DROP,OVER},{REC,LIM},{DUTY,EVENT},
+    {FAULT,NONE},{MV,NONE},{TARGET,DUTY},{NONE,NONE}
 };
 static char row[21];
 static uint16_t field(uint8_t id)
@@ -151,52 +159,53 @@ static uint16_t field(uint8_t id)
     }
 }
 static const char modes[][7] PROGMEM={
-    "IDLE","RAISE","HOLD","LIMIT","OVERV","LOW","MANUAL","LOWER"
+    "IDLE  ","RAISE ","HOLD  ","LIMIT ","OVERV ","LOW   ","MANUAL","LOWER "
 };
-static __attribute__((noinline)) void render(uint8_t line)
+static void format(uint8_t id,char *dst)
 {
-    uint8_t idx=(diag.fault?4:diag.page)*4+line;
-    memcpy_P(row,layouts[idx].text,sizeof(row));
-    uint8_t id=pgm_read_byte(&layouts[idx].a);
-    for(uint8_t i=0;i<sizeof(row);i++) {
-        char c=row[i];
-        if(!c) { row[i]=' '; continue; }
-        if(c!='#' && c!='~') continue;
-        uint16_t v=field(id);
-        uint8_t invalid=(v==UINT16_MAX && (id==MV||id==GATE||id==ADJ)) ||
-                        (id==ERR&&!diag.target);
-        if(c=='~') {
-            if(invalid) row[i]='-';
-            else if((int16_t)v<0) {row[i]='-'; v=(uint16_t)-v;}
-            else row[i]='+';
-            ++i;
-        }
-        uint8_t end=i;
-        while(end<sizeof(row)&&(row[end]=='#'||row[end]=='.')) ++end;
-        for(uint8_t j=end;j>i;) {
-            --j;
-            if(row[j]!='#') continue;
-            row[j]=invalid?'-':(char)('0'+v%10U);
-            v/=10U;
-        }
-        i=end-1; id=pgm_read_byte(&layouts[idx].b);
-    }
-    if(idx==3) {
+    if(id==NONE) return;
+    if(id==STATE) {
         uint8_t m=diag.mode;
         if(m==LED_REGULATING && diag.mv>diag.target) m=7;
-        memcpy_P(row+9,modes[m],6);
-    } else if(idx==14) {
-        memcpy_P(row+10,diag.active?PSTR("ACTIVE"):PSTR("DONE  "),6);
-    } else if(idx==16) {
-        const char *p=diag.fault==1?PSTR("OVERVOLT  "):
-                     diag.bad_adc?PSTR("ADC       "):PSTR("LOW/SENSOR");
-        memcpy_P(row+6,p,10);
+        memcpy_P(dst,modes[m],6); return;
     }
+    if(id==EVENT) {
+        memcpy_P(dst,diag.active?PSTR("ACTIVE"):PSTR("DONE  "),6); return;
+    }
+    if(id==FAULT) {
+        memcpy_P(dst,PSTR("FAULT "),6);
+        memcpy_P(dst+6,diag.fault==1?PSTR("OVERVOLT  "):
+                         diag.bad_adc?PSTR("ADC       "):PSTR("LOW/SENSOR"),10);
+        return;
+    }
+    memcpy_P(dst,labels[id],4);
+    uint16_t v=field(id);
+    dst+=4;
+    if((v==UINT16_MAX&&(id==MV||id==GATE||id==ADJ))||(id==ERR&&!diag.target)) {
+        memset(dst,'-',5); return;
+    }
+    uint8_t sign=(id==ERR||id==STEP);
+    if(sign) {
+        *dst=(int16_t)v<0?'-':'+';
+        if((int16_t)v<0) v=(uint16_t)-v;
+    }
+    for(uint8_t i=5;i>sign;) {
+        --i;
+        if(i==3&&(id==PCT||id==REC||id==LIM)) dst[i]='.';
+        else { dst[i]='0'+v%10U; v/=10U; }
+    }
+}
+static __attribute__((noinline)) void render(uint8_t line)
+{
+    memset(row,' ',sizeof(row));
+    uint8_t idx=(diag.fault?4:diag.page)*4+line;
+    if(idx==19) { memcpy_P(row,PSTR("PWM OFF - NO CUTOFF"),19); return; }
     if(diag.page==3 && !diag.target && !diag.fault) {
-        memset(row,' ',sizeof(row));
         if(!line) memcpy_P(row,PSTR("NO AUTO TARGET"),14);
+        return;
     }
-    for(uint8_t i=0;i<sizeof(row);i++) if(!row[i]) row[i]=' ';
+    format(pgm_read_byte(&layouts[idx][0]),row);
+    format(pgm_read_byte(&layouts[idx][1]),row+11);
 }
 /* One short transaction chunk per loop; NACK/error/timeout disables OLED.
  * No retry loop, no unbounded wait. Last-resort bus disable releases outputs. */
@@ -277,7 +286,13 @@ static __attribute__((noinline)) void chunk(void)
     for(uint8_t k=0;k<3;k++) {
         uint8_t c=(uint8_t)row[column++];
         if(c<32||c>90) c=32;
-        for(uint8_t i=0;i<5;i++) if(!put(pgm_read_byte(&font[c-32][i]))) return;
+        uint16_t g=pgm_read_word(&font[c-32]);
+        for(uint8_t i=0;i<3;i++) {
+            uint8_t b=g&31U; g>>=5;
+            b=(b&1U)|((b&31U)<<1)|((b&16U)<<2);
+            if(!put(b)) return;
+            if(i!=1&&!put(b)) return;
+        }
         if(!put(0)) return;
     }
     if(column==21) {
