@@ -1,3 +1,5 @@
+#ifndef CHARGE05_S72_UART_H
+#define CHARGE05_S72_UART_H
 /* S72 receive-only diagnostic link. TX PB2, NO 5V push-pull.
  * ODME + DIR=0 per DS80000956 USART erratum; no internal pullup.
  * A 3.3V pullup at receiver is mandatory. No RX, ISR, heap or busy UART waits.
@@ -81,3 +83,5 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_pending=0; u_last_sent=u_tick;
     u_min=UINT16_MAX; u_max=0; u_pos=0;
 }
+
+#endif
