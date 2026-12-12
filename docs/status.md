@@ -39,3 +39,6 @@
 - Дополнение к ADC: пользователь измерил VDD 5.07–5.08V. Пересчёт объясняет около 45% ошибки VOUT, остаток 0.21–0.23V. INTREF по ADR-0022 пока отсутствует, рекомендуется индивидуальная калибровка ИОН и канала VOUT. [Измерения](measurements/2026-12-12-s72-adc-divider-error.md). Код и уставки не изменены.
 
 - INTREF реализован в основном s72-uart, без новых profiles: VDD/PA1/GATE/ADJ compensation, calibration-only PWM lock, UART v2 и backward-compatible decoder. Коэффициенты номинальные, реальные замеры INTREF/двухточечная калибровка и физический тест открыты; CI ожидается. [Калибровка](calibration.md).
+
+
+- CI [49029800594](https://github.com/naked-singularity/charge-05/actions/runs/49029800594) на f33b21e: PASS, host C regression включая INTREF, UART v1/v2, 18 Python tests, Markdown links, calibrated variant и все 4 AVR profiles. s72-uart calibration lock: 2388/4096 B Flash, 70/256 B static SRAM; calibrated variant: 3022/4096 B, 70/256 B. Первый CI 49029669073 на 12ff5fa выявил несовместимость collector со старыми JSONL (KeyError vdd_mv), устранено в f33b21e. Стек/timing, реальные измерения, OPI decoder deployment и калибровка остаются открыты. Firmware не менялась в коммите отчёта.
