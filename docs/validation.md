@@ -163,3 +163,5 @@
 - CI 48914344453: host regression PASS, AVR v4 PASS 1546 B; компактный OLED ещё не поместился (manual 4604 B, 76 B static SRAM; auto relocation overflow). Реализована более компактная табличная двухколоночная отрисовка и packed glyph; повторная сборка открыта.
 
 - CI 48914600490: ручной OLED AVR PASS 4034 B flash/76 B static SRAM, v4 PASS 1546 B, host PASS; auto OLED relocation overflow. Упрощена общая статистика и форматирование, новый CI отдельно.
+
+- CI 48914869559: manual OLED AVR PASS 4026 B flash/86 B SRAM, v4 PASS, host PASS; auto OLED relocation overflow. Сокращены расчётные дубли, убран ISR, сохранены реальные ADC/основные события. Повторная проверка отдельно.

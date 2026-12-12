@@ -9,70 +9,53 @@
 #error "OLED_ADDR is a 7-bit SSD1306 address"
 #endif
 #include <avr/pgmspace.h>
-#include <avr/interrupt.h>
 #include <string.h>
 
-/* TCB0 5ms clock. A 16-bit delta covers ~327s, capped at 327.6s. */
-static volatile uint16_t clock_tick;
-ISR(TCB0_INT_vect) { TCB0.INTFLAGS=TCB_CAPT_bm; ++clock_tick; }
-static uint16_t now_tick(void)
-{
-    uint8_t status=SREG; cli();
-    uint16_t n=clock_tick; SREG=status; return n;
-}
+/* Minimal diagnostics: times are lower-bound estimates based on the
+ * original 10ms delay, plus ADC/CPU overhead (not oscilloscope timing). */
 enum { MV,TARGET,DUTY,RAW,GATE,ADJ,MIN,MAX,CHANGES,OUTSIDE,SAMPLES,HOLD,
-       STEP,REC,LIM,ERR,PCT,CALC,FREE,PP,NONE,STATE,EVENT,FAULT };
+       STEP,REC,LIM,ERR,PP,PCT,NONE,STATE,EVENT,FAULT };
 static struct {
     union {
         struct {
             uint16_t mv,target,duty,raw,gate,adj,min,max,changes,outside,samples,hold;
-            uint16_t step_duty,duration,lim,error,pct,calc,free,pp;
+            uint16_t step_duty,duration,lim,error,pp,pct;
         };
-        uint16_t v[20];
+        uint16_t v[18];
     };
-    uint16_t started, prev_tick, limit_ticks;
+    uint16_t rec_ticks,lim_ticks;
     uint8_t page,mode,prev_hold,prev_limit,active,fault,bad_adc;
     uint8_t sense_tick,sense_select,btn,debounce,initialized;
 } diag;
 static __attribute__((noinline)) void diag_update(uint16_t mv,uint16_t target,
                         uint16_t duty,uint16_t old,uint8_t mode,uint8_t settled)
 {
-    uint16_t n=now_tick();
     uint16_t error=voltage_error(target,mv);
     uint8_t h=target && settled>=SETTLE_TICKS && error<=EXIT_MV;
     uint8_t limit=mode==LED_LIMIT;
     if(!diag.initialized || target!=diag.target) {
         diag.changes=diag.outside=diag.samples=diag.hold=0;
-        diag.lim=diag.limit_ticks=diag.step_duty=0;
-        diag.active=!!target; diag.initialized=1;
-        diag.page=0;
-        diag.min=diag.max=mv;
-        diag.started=n; diag.duration=0; diag.prev_tick=n;
+        diag.lim_ticks=diag.step_duty=0;
+        diag.active=!!target; diag.initialized=1; diag.page=0;
+        diag.min=diag.max=mv; diag.rec_ticks=0;
     } else if((diag.prev_hold&&!h)||(limit&&!diag.prev_limit)) {
         if(!diag.active) {
-            diag.min=diag.max=mv;
-            diag.active=1; diag.started=n; diag.duration=0;
+            diag.min=diag.max=mv; diag.active=1; diag.rec_ticks=0;
         }
         diag.page=3;
     }
     if(mv<diag.min) diag.min=mv;
     if(mv>diag.max) diag.max=mv;
     if(diag.active) {
-        uint16_t t=(uint16_t)(n-diag.started)/20U;
-        if(t>=diag.duration) diag.duration=t;
+        if(diag.rec_ticks<65535U) ++diag.rec_ticks;
         if(h) diag.active=0;
     }
-    if(limit && diag.prev_limit) {
-        uint16_t d=n-diag.prev_tick;
-        if(d>65535U-diag.limit_ticks) diag.limit_ticks=65535U;
-        else diag.limit_ticks+=d;
-    }
-    diag.prev_tick=n;
+    if(limit && diag.lim_ticks<65535U) ++diag.lim_ticks;
     if(duty!=old) {
         diag.step_duty=(uint16_t)(duty-old);
         if(diag.changes<65535U) ++diag.changes;
     }
-    if(diag.samples>=600U) {
+    if(diag.samples==65535U) {
         diag.samples>>=1; diag.hold>>=1; diag.outside>>=1;
     }
     ++diag.samples;
@@ -125,14 +108,14 @@ static const uint16_t font[59] PROGMEM={
     ['/'-' ']=0xc98,
     ['%'-' ']=0x4c99,
 };
-/* Fixed label/value slots, no formatted-print library. */
+/* Fixed label/value slots, no printf or framebuffer. */
 static const char labels[][4] PROGMEM={
     "OUT ","SET ","PWM ","ADC ","GATE","ADJ ","MIN ","MAX ","CORR","OUT ",
-    "N   ","HOLD","STEP","REC ","LIM ","ERR ","PWM%","CALC","FREE","P-P "
+    "N   ","HOLD","STEP","REC ","LIM ","ERR ","P-P ","PWM%"
 };
 static const uint8_t layouts[][2] PROGMEM={
     {MV,TARGET},{ERR,PCT},{GATE,ADJ},{RAW,STATE},
-    {GATE,CALC},{ADJ,NONE},{DUTY,FREE},{STEP,NONE},
+    {GATE,ADJ},{DUTY,PCT},{STEP,ERR},{RAW,MV},
     {MIN,MAX},{PP,CHANGES},{OUTSIDE,SAMPLES},{HOLD,NONE},
     {MIN,MAX},{ERR,DUTY},{REC,LIM},{PP,EVENT},
     {FAULT,NONE},{MV,NONE},{TARGET,DUTY},{NONE,NONE}
@@ -178,11 +161,9 @@ static __attribute__((noinline)) void render(uint8_t line)
     uint8_t idx=(diag.fault?4:diag.page)*4+line;
     if(!diag.fault) {
         diag.error=(uint16_t)(diag.mv-diag.target);
-        diag.pct=(uint16_t)((diag.duty*125UL+256)>>9);
-        diag.calc=(uint16_t)((diag.duty*(VREF_MV*GATE_PULLDOWN_KOHM/
-                             (10UL+GATE_PULLDOWN_KOHM))+2048)>>12);
-        diag.free=COUNTS-diag.duty; diag.pp=diag.max-diag.min;
-        diag.lim=diag.limit_ticks/20U;
+        diag.pct=((diag.duty>>3)*125U+32U)>>6; /* ~0.2% resolution */
+        diag.pp=diag.max-diag.min;
+        diag.duration=diag.rec_ticks/10U; diag.lim=diag.lim_ticks/10U;
     }
     if(idx==19) { memcpy_P(row,PSTR("PWM OFF - NO CUTOFF"),19); return; }
     if(diag.page==3 && !diag.target && !diag.fault) {
@@ -248,9 +229,7 @@ static void oled_init(void)
     TCB0.CTRLB=TCB_CNTMODE_INT_gc;
     TCB0.CCMP=(uint16_t)(F_CPU/400UL-1);
     TCB0.INTFLAGS=TCB_CAPT_bm;
-    TCB0.INTCTRL=TCB_CAPT_bm;
     TCB0.CTRLA=TCB_CLKSEL_CLKDIV2_gc|TCB_ENABLE_bm;
-    sei();
     /* Initial configuration performed at PWM=0. */
     display_ok=1;
     if(start(0)) {
@@ -264,10 +243,9 @@ static __attribute__((noinline)) void chunk(void)
     if(shown_page!=page) { shown_page=page; line_no=column=0; }
     if(!column) render(line_no);
     uint8_t x=column*6;
-    if(!start(0)) return;
-    if(!put(0xb0|line_no)||!put(x&15)||!put(0x10|(x>>4))) return;
-    stop();
-    if(!start(0x40)) return;
+    if(!start(0x80)) return;
+    if(!put(0xb0|line_no)||!put(0x80)||!put(x&15)||
+       !put(0x80)||!put(0x10|(x>>4))||!put(0x40)) return;
     /* Three chars = 18 bytes; at 100kHz around 2.4ms incl commands. */
     for(uint8_t k=0;k<3;k++) {
         uint8_t c=(uint8_t)row[column++];
@@ -289,7 +267,8 @@ static __attribute__((noinline)) void chunk(void)
 }
 static void oled_tick(void)
 {
-    uint16_t n=now_tick();
+    TCB0.CNT=0;
+    TCB0.INTFLAGS=TCB_CAPT_bm;
     uint8_t pressed=!(PORTA.IN&PIN6_bm);
     if(pressed!=diag.btn) {
         if(++diag.debounce>=3) {
@@ -298,7 +277,9 @@ static void oled_tick(void)
         }
     } else diag.debounce=0;
     if(display_ok) chunk();
-    /* 2 x 5ms ticks including UI work; phase uncertainty <5ms.
-     * At most one short transfer before the next VOUT/fault check. */
-    while((uint16_t)(now_tick()-n)<2U) {}
+    /* Two hardware 5ms intervals. No ISR and no OLED-induced speed-up. */
+    for(uint8_t i=0;i<2;i++) {
+        while(!(TCB0.INTFLAGS&TCB_CAPT_bm)) {}
+        TCB0.INTFLAGS=TCB_CAPT_bm;
+    }
 }
