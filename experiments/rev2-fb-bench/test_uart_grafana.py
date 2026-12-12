@@ -1,11 +1,13 @@
 import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import re
 from pathlib import Path
 import tempfile
 import threading
 import unittest
 from unittest.mock import patch
 
-from uart_grafana import encode, upload, metrics
+from uart_grafana import encode, upload, metrics, send
 
 
 def sample(**changes):
@@ -36,6 +38,34 @@ class GrafanaTest(unittest.TestCase):
         self.assertEqual(rows["charge05_out_volts"]["metric"]["bench"], "s72")
         self.assertEqual(len(rows["charge05_out_volts"]["timestamps"]), 2)
         self.assertNotIn("charge05_gate_volts", rows)
+
+    def test_dashboard_metrics(self):
+        dashboard = json.loads((Path(__file__).parent/"grafana/dashboard.json").read_text())
+        _, available = metrics(sample(gate_mv=2500))
+        for panel in dashboard["panels"]:
+            for target in panel["targets"]:
+                name = re.search(r"charge05_(\w+)\{", target["expr"]).group(1)
+                self.assertIn(name, available)
+
+    def test_http_import(self):
+        received = []
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append((self.path, self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(204)
+                self.end_headers()
+            def log_message(self, *args):
+                pass
+        with HTTPServer(("127.0.0.1", 0), Handler) as server:
+            worker = threading.Thread(target=server.handle_request)
+            worker.start()
+            try:
+                data, _ = encode([json.dumps(sample())], "s72")
+                send("http://127.0.0.1:"+str(server.server_port), data)
+                self.assertEqual(received, [("/api/v1/import", data)])
+            finally:
+                worker.join(5)
+                self.assertFalse(worker.is_alive())
 
     def test_replay(self):
         with tempfile.TemporaryDirectory() as tmp:

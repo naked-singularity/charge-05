@@ -1,12 +1,12 @@
 # Optional dedicated VictoriaMetrics on the machine running the collector.
 services:
   victoria-metrics:
-    image: victoriametrics/victoria-metrics:v1.123.0
+    image: ${VM_IMAGE:-victoriametrics/victoria-metrics:v1.123.0}
     command:
       - -storageDataPath=/victoria-metrics-data
       - -retentionPeriod=30d
     ports:
-      - "127.0.0.1:8428:8428"
+      - "${VM_BIND_IP:-127.0.0.1}:8428:8428"
     volumes:
       - charge05-vm:/victoria-metrics-data
     restart: unless-stopped

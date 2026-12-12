@@ -146,7 +146,10 @@ def capture(host, port, raw, done):
                                 discard = True
                         if i < len(parts)-1:
                             if not discard:
-                                raw.write(bytes(buf)+b"\n")
+                                try:
+                                    raw.write(bytes(buf)+b"\n")
+                                except OSError as exc:
+                                    raise RuntimeError(f"Raw log write failed: {exc}") from exc
                             buf.clear()
                             discard = False
         except OSError as exc:
