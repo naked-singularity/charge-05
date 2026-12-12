@@ -31,6 +31,7 @@ int main(void) {
     assert(crc==0xf4); // CRC-8/ATM check vector
     u_mv=12000; u_raw=6000;
     uart_capture(12000,1234,1,0,1,0,0);
+    USART0.STATUS=0; uart_wait(); assert(u_pos==0); // DRE not ready: never block
     assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5a);
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));

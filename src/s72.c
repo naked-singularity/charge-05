@@ -10,6 +10,7 @@
 #include <util/delay.h>
 #if BENCH_UART
 #include "s72_uart.h"
+static uint8_t u_fault, u_sense_tick, u_sense_select;
 #endif
 
 #define PWM PIN3_bm

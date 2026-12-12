@@ -13,8 +13,7 @@ static uint16_t u_seq,u_tick,u_last_sent,u_last_target,u_last_duty;
 static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_gate=UINT16_MAX,u_adj=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
-static uint8_t u_fault,u_last_fault,u_last_mode=255,u_pending;
-static uint8_t u_sense_tick,u_sense_select;
+static uint8_t u_last_fault,u_last_mode=255,u_pending;
 static void uart_init(void)
 {
     USART0.CTRLB=0;

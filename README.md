@@ -27,6 +27,6 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 - [Статус](docs/status.md) · [Roadmap](docs/roadmap.md) · [ADR](docs/decisions/README.md) · [Проверки](docs/validation.md)
 - [Архитектура](docs/architecture.md) · [Аппаратная часть](docs/hardware.md) · [Калибровка](docs/calibration.md)
 - [Прошивка](docs/firmware.md) · [Загрузка](docs/flashing.md) · [Телеметрия](docs/telemetry.md)
-- [Измерения](docs/measurements/README.md) · [Проектирование Rev.2](docs/rev.2/) · [Аудит](docs/audit-2026-12-12.md)
+- [Измерения](docs/measurements/README.md) · [Проектирование Rev.2](docs/rev.2/README.md) · [Аудит](docs/audit-2026-12-12.md)
 
 `src/` — стендовый код; `include/` — чистые функции управления и UART; `test/host/` — тесты C; `experiments/rev2-fb-bench/` — инструменты OPI и Python-тесты; `docs/rev.2/` — электрический проект, монтаж и обсуждения. Производные схемы могут отставать от ADR-0028; проверить перед сборкой.
