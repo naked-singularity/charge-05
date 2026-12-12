@@ -29,6 +29,13 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 {
     return BENCH_BUTTON ? !pin_high : !!pin_high;
 }
+/* VOUT divider selection must match the physical PA1 wiring. */
+#ifndef BENCH_ADC_NEW
+#define BENCH_ADC_NEW 0
+#endif
+#if BENCH_ADC_NEW != 0 && BENCH_ADC_NEW != 1
+#error "BENCH_ADC_NEW must be 0 (47k/10k) or 1 (15k/4.7k)"
+#endif
 #define COUNTS 4096U
 #define MIN_MV 8000U
 #define TRIP_MV 13800U
@@ -71,10 +78,19 @@ static uint8_t sample_fault(uint16_t mv, uint8_t startup)
 }
 static uint16_t measured_mv(uint16_t sum)
 {
+#if BENCH_ADC_NEW
+    /* 15k/4.7k: K=197/47=4+9/47. Keep the existing 16*1023
+       endpoint convention and round only the final result. Splitting K
+       avoids uint32 overflow; n*9 <= 810216000 at VREF <= 5500.
+       Flooring n*9/47 before the final integer division is exact here. */
+    uint32_t n=(uint32_t)sum*VREF_MV;
+    return (uint16_t)((n*4UL+n*9UL/47UL+8184UL)/16368UL);
+#else
     /* Average without discarding fractional ADC codes; nominal ratio 5.7.
        Reduce 57/163680 to 19/54560 to avoid uint32 overflow.
        sum <= 16*1023; max product < 1.72e9 for allowed VREF. */
     return (uint16_t)(((uint32_t)sum * VREF_MV * 19UL + 27280UL) / 54560UL);
+#endif
 }
 static __attribute__((unused)) uint16_t manual_next(uint16_t duty)
 {

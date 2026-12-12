@@ -6,8 +6,20 @@ static uint16_t next(uint16_t d,uint16_t t,uint16_t m) {
 }
 int main(void)
 {
-    for (uint16_t sum=0;sum<=16368;++sum)
+    uint16_t prev=0;
+    for (uint16_t sum=0;sum<=16368;++sum) {
+#if BENCH_ADC_NEW
+        assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*197+384648)/769296);
+#else
         assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*57+81840)/163680);
+#endif
+        uint16_t mv=measured_mv(sum);
+        assert(mv>=prev);
+        if (mv>=TRIP_MV) assert(sample_fault(mv,0)==FAULT_OVERVOLT);
+        else if (mv<MIN_MV) assert(sample_fault(mv,0)==FAULT_LOW);
+        else assert(sample_fault(mv,0)==FAULT_NONE);
+        prev=mv;
+    }
     for (uint16_t d=0;d<=COUNTS;++d) {
         assert(manual_next(d)==(d>COUNTS-41U?COUNTS:d+41U));
         for (uint16_t m=8000;m<=13800;++m) {
