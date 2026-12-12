@@ -19,27 +19,38 @@ def crc8(data):
             crc = ((crc << 1) ^ (7 if crc & 128 else 0)) & 255
     return crc
 
-def frames(stream):
-    buf = bytearray()
-    while True:
-        chunk = stream.read1(256) if hasattr(stream, "read1") else stream.read(256)
-        if not chunk:
-            return
+class FrameParser:
+    """Incremental CRC-checked framing shared by CLI and TCP bridge."""
+    def __init__(self):
+        self.buf = bytearray()
+
+    def feed(self, chunk):
+        buf = self.buf
         buf.extend(chunk)
         while True:
             i = buf.find(SYNC)
             if i < 0:
                 buf[:] = buf[-1:] if buf.endswith(SYNC[:1]) else b""
-                break
+                return
             del buf[:i]
             if len(buf) < SIZE:
-                break
+                return
             if crc8(buf[2:26]) != buf[26]:
                 print("UART CRC error; resync", file=sys.stderr)
                 del buf[:1]
                 continue
-            yield bytes(buf[2:26])
+            payload = bytes(buf[2:26])
             del buf[:SIZE]
+            yield payload
+
+
+def frames(stream):
+    parser = FrameParser()
+    while True:
+        chunk = stream.read1(256) if hasattr(stream, "read1") else stream.read(256)
+        if not chunk:
+            return
+        yield from parser.feed(chunk)
 
 def decode(payload):
     seq, tick, mv, target, duty, raw, gate, adj, lo, hi, mode, fault, events, settled = struct.unpack("<10H4B", payload)
@@ -56,15 +67,24 @@ def decode(payload):
                 interval_min_mv=valid(lo), interval_max_mv=valid(hi),
                 settled=settled, frozen=bool(fault))
 
-def main():
-    previous = None
-    for payload in frames(sys.stdin.buffer):
+class RecordEncoder:
+    def __init__(self):
+        self.previous = None
+
+    def encode(self, payload):
         row = decode(payload)
         seq = row["seq"]
-        row["seq_gap"] = None if previous is None else (seq - previous - 1) & 65535
-        previous = seq
+        row["seq_gap"] = None if self.previous is None else (seq - self.previous - 1) & 65535
+        self.previous = seq
         row["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        print(json.dumps(row, separators=(",", ":")), flush=True)
+        return json.dumps(row, separators=(",", ":"))
+
+
+def main():
+    encoder = RecordEncoder()
+    for payload in frames(sys.stdin.buffer):
+        print(encoder.encode(payload), flush=True)
+
 
 if __name__ == "__main__":
     main()

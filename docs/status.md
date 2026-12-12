@@ -152,3 +152,5 @@
 - CI [48923361949](https://github.com/naked-singularity/charge-05/actions/runs/48923361949), firmware e336429: fb-bench PASS (host regression 10/15/47k, 4 decoder tests, all 6 AVR profiles); s72-uart 2652/4096 B Flash, 60/256 B static SRAM; manual 2018/4096 B, 58/256 B; OLED unchanged 3956/69 B. [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/48923361949/artifacts/16594029068). Timing, stack, electrical pull-up, actual VDD/F_CPU and physical testing remain unverified.
 
 - 2026-12-12: по запросу пользователя настроен штатный SerialUPDI Upload в PlatformIO для всех шести профилей стенда FB (57600, `/dev/ttyUSB0` по умолчанию); [инструкция](rev.2/fb-bench-uart.md#upload-через-platformio--vs-code). Исходники, build flags, основная конфигурация и fuse не изменены. Проверка реального порта и аппаратная прошивка открыты.
+
+- 2026-12-12: добавлен отдельный PlatformIO Monitor через OPI UART→JSONL→loopback TCP→SSH; [инструкция](rev.2/fb-bench-platformio-monitor.md). Сохранён SerialUPDI Upload. Добавлены installer, systemd unit, туннель и PTY/TCP regression в CI. Аппаратная проверка и запуск на OPI/VS Code открыты.

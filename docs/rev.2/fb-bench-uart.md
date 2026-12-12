@@ -38,3 +38,7 @@ CI включает прежние HOST_TEST + AVR builds, UART profiles и deco
 ## Upload через PlatformIO / VS Code
 
 Открывать каталог `experiments/rev2-fb-bench` как отдельный проект. Общая секция `[env]` задаёт SerialUPDI (`serialupdi`, 57600 бод, `/dev/ttyUSB0` по умолчанию) для всех шести профилей. Используется штатный AVRDUDE из `atmelmegaavr@1.10.0`, не UART логирования Orange Pi. Проверить фактический порт (`pio device list`, `ls -l /dev/serial/by-id/`) и права доступа; на Manjaro обычно группа `uucp`. В VS Code выбрать нужный профиль → General → Upload. Из корня репозитория эквивалент: `pio run -d experiments/rev2-fb-bench -e s72-uart -t upload`; другой порт можно задать `--upload-port /dev/ttyUSB1`. Не запускать Set Fuses / Burn Bootloader. Перед Upload отключить прямое соединение PB2→OPI и перевести стенд в безопасное состояние без АКБ/инвертора, как описано выше; не подключать PB2 к OPI с неизвестной или push-pull прошивкой. Реальное программирование и verify через PlatformIO пока не проверены.
+
+## Monitor в VS Code
+
+[Установка SSH-моста и ежедневная работа](fb-bench-platformio-monitor.md). Systemd-мост и ручной uart_decode.py не должны читать UART одновременно. Upload остаётся отдельным.

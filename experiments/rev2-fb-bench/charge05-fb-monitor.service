@@ -1,0 +1,21 @@
+[Unit]
+Description=Charge-05 FB bench receive-only UART monitor
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+SupplementaryGroups=dialout
+Environment=UART_DEVICE=/dev/ttyS3
+EnvironmentFile=-/etc/default/charge05-fb-monitor
+ExecStart=/usr/bin/python3 -u /usr/local/lib/charge05-fb-monitor/uart_bridge.py --device ${UART_DEVICE}
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

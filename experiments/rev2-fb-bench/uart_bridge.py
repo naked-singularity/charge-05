@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Read-only Linux UART to localhost TCP JSONL; use SSH forwarding."""
+import argparse
+import fcntl
+import os
+import selectors
+import socket
+import sys
+import termios
+import tty
+
+from uart_decode import FrameParser, RecordEncoder
+
+HOST = "127.0.0.1"
+PORT = 8765
+MAX_CLIENTS = 8
+
+
+def open_uart(device):
+    fd = os.open(device, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    try:
+        fcntl.ioctl(fd, termios.TIOCEXCL)
+        tty.setraw(fd)
+        attrs = termios.tcgetattr(fd)
+        attrs[2] &= ~(termios.CSIZE | termios.PARENB | termios.CSTOPB |
+                      getattr(termios, "CRTSCTS", 0))
+        attrs[2] |= termios.CS8 | termios.CLOCAL | termios.CREAD
+        attrs[4] = attrs[5] = termios.B9600
+        attrs[6][termios.VMIN] = 1
+        attrs[6][termios.VTIME] = 0
+        termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def listen(port):
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind((HOST, port))
+        server.listen(MAX_CLIENTS)
+        server.setblocking(False)
+        return server
+    except BaseException:
+        server.close()
+        raise
+
+
+def serve(fd, server, stop=None):
+    parser, encoder = FrameParser(), RecordEncoder()
+    clients = set()
+    with selectors.DefaultSelector() as sel:
+        sel.register(fd, selectors.EVENT_READ, "uart")
+        sel.register(server, selectors.EVENT_READ, "listen")
+
+        def drop(conn):
+            sel.unregister(conn)
+            clients.discard(conn)
+            conn.close()
+
+        try:
+            while stop is None or not stop.is_set():
+                for key, _ in sel.select(timeout=0.2):
+                    if key.data == "listen":
+                        try:
+                            conn, _ = server.accept()
+                        except BlockingIOError:
+                            continue
+                        if len(clients) >= MAX_CLIENTS:
+                            conn.close()
+                            continue
+                        conn.setblocking(False)
+                        clients.add(conn)
+                        sel.register(conn, selectors.EVENT_READ, "client")
+                    elif key.data == "uart":
+                        try:
+                            chunk = os.read(fd, 4096)
+                        except BlockingIOError:
+                            continue
+                        if not chunk:
+                            raise OSError("UART disconnected")
+                        for payload in parser.feed(chunk):
+                            line = (encoder.encode(payload) + "\n").encode("ascii")
+                            for conn in tuple(clients):
+                                try:
+                                    conn.sendall(line)
+                                except OSError:
+                                    # Do not let slow clients block UART reading.
+                                    drop(conn)
+                    else:
+                        conn = key.fileobj
+                        if conn not in clients:
+                            continue
+                        try:
+                            data = conn.recv(4096)
+                        except BlockingIOError:
+                            continue
+                        except OSError:
+                            drop(conn)
+                            continue
+                        if not data:
+                            drop(conn)
+                        # All client input is discarded, never sent to MCU.
+        finally:
+            for conn in tuple(clients):
+                drop(conn)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--device", default="/dev/ttyS3")
+    ap.add_argument("--port", type=int, default=PORT)
+    args = ap.parse_args()
+    fd = open_uart(args.device)
+    try:
+        with listen(args.port) as server:
+            print(f"{args.device}: 9600 8N1 -> {HOST}:{args.port} JSONL",
+                  file=sys.stderr, flush=True)
+            serve(fd, server)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        os.close(fd)
+
+
+if __name__ == "__main__":
+    main()
