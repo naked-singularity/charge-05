@@ -16,3 +16,5 @@
 
 - [13.12 — LED load-step at 12V (INVALID, отозван)](2026-12-13-s72-led-load-step.md)
 - [13.12 — повторный LED load-step, исправлен RET](2026-12-13-s72-led-load-step-corrected.md)
+
+- [13.12 — два перехода и сброса с LED нагрузкой](2026-12-13-s72-led-loaded-ramp.md)

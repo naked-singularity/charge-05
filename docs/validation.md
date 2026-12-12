@@ -67,3 +67,5 @@
 - Repeat and long reset verified in user log, DMM difference +10mV at HOLD; [results](measurements/2026-12-13-s72-r0-10k-auto-rise.md). Load/temperature/scope tests open; no firmware changes.
 
 - Первый [LED load-step](measurements/2026-12-13-s72-led-load-step.md) INVALID, отозван пользователем. [Повторный тест](measurements/2026-12-13-s72-led-load-step-corrected.md): 466 frames, no gaps/faults, all HOLD, PWM fixed, ADC interval extrema 11.964/12.038V, VDD stable. Ток 370/450mA по разным приборам, точность неизвестна. Не квалификация полной нагрузки, температуры или быстрых выбросов.
+
+- [Two LED-loaded ramps](measurements/2026-12-13-s72-led-loaded-ramp.md): 2295 frames, HOLD 34.785/35.028s, PWM fixed during HOLD, no faults/seq_gap/boots; sampled max 12.008V, reset min 9.807/9.795V. Working estimate 450mA@12V, not calibrated current. Scope/temp/full load and higher targets remain open. Documentation-only.
