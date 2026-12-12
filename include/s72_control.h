@@ -4,7 +4,7 @@
  * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-high
  * momentary TTP223 with external pulldown (default), or active-low
  * tactile switch with internal pull-up (BENCH_BUTTON=1); PA0 UPDI; PB1/PB0 free.
- * R0 4.7k, Rlim 2.2k, no RV1; 10k series, 10uF gate RC; GATE_PULLDOWN_KOHM=47/15/10 (auto v4).
+ * Primary s72-uart bench R0 10k (historical 4.7k), Rlim 2.2k, no RV1; 10k series, 10uF gate RC; GATE_PULLDOWN_KOHM=47/15/10 (auto v4).
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
  */

@@ -15,8 +15,30 @@ int main(void)
         assert(estimate>=v-1 && estimate<=v+1);
         uint16_t raw=(uint16_t)((12000ULL*11*16368+45ULL*v/2)/(45ULL*v));
         uint16_t out=compensated_out(raw,estimate);
-        assert(out>=11994 && out<=12006);
+        uint16_t base=measured_mv_at(raw,estimate);
+        assert(base>=11994 && base<=12006);
+        int32_t expected=(int32_t)(((uint64_t)base*OUT_GAIN_Q14+8192)/16384)+OUT_OFFSET_MV;
+        assert(out==(uint16_t)(expected<0?0:expected));
     }
+#if INTREF_MV == 2498UL && OUT_GAIN_Q14 == 16262UL && OUT_OFFSET_MV == -20
+    assert(intref_vdd(8048)==5080);
+    assert(intref_vdd(8049)==5080);
+    assert(measured_mv_at(9475,5080)==12030);
+    assert(measured_mv_at(7888,5080)==10015);
+    assert(compensated_out(9475,intref_vdd(8048))==11920);
+    assert(compensated_out(7888,intref_vdd(8049))==9920);
+    assert(compensated_out(0,5080)==0);
+    /* Verify signed offset, monotonicity and corrected threshold across all codes. */
+    uint16_t prev=0;
+    for (uint16_t sum=0;sum<16368;++sum) {
+        uint16_t v=compensated_out(sum,5080);
+        int32_t expected=(int32_t)(((uint64_t)measured_mv_at(sum,5080)*16262+8192)/16384)-20;
+        assert(v==(uint16_t)(expected<0?0:expected));
+        assert(v>=prev);
+        assert(sample_fault(v,0)==(v>=TRIP_MV?FAULT_OVERVOLT:v<MIN_MV?FAULT_LOW:FAULT_NONE));
+        prev=v;
+    }
+#endif
     assert(sample_fault(compensated_out(16368,5000),0)==FAULT_ADC);
     assert(led_on(LED_IDLE,0));
     Touch t={0}; assert(!touch_update(&t,0,0));
