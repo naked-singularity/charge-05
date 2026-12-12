@@ -5,8 +5,9 @@
  */
 #define UART_BAUD 9600UL
 #define UART_SIZE 27
+#define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 27 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
-static uint16_t u_seq,u_tick,u_last_sent,u_last_target;
+static uint16_t u_seq,u_tick,u_last_sent,u_last_target,u_last_duty;
 static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_gate=UINT16_MAX,u_adj=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
@@ -63,9 +64,10 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     if (mode!=u_last_mode) u_pending|=4U;
     if (target!=u_last_target) u_pending|=8U;
     if (fault!=u_last_fault) u_pending|=16U;
-    u_last_mode=mode; u_last_target=target; u_last_fault=fault;
+    if (duty!=u_last_duty) u_pending|=32U;
+    u_last_mode=mode; u_last_target=target; u_last_fault=fault; u_last_duty=duty;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
-    if (!u_pending && (uint16_t)(u_tick-u_last_sent)<10U) return;
+    if (!u_pending && (uint16_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
     u_frame[0]=0xa5; u_frame[1]=0x5a;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);

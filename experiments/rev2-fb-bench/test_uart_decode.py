@@ -18,6 +18,14 @@ class UARTTest(unittest.TestCase):
         self.assertEqual(row["error_mv"], -20)
         self.assertEqual(row["mode"], "HOLD")
         self.assertEqual(row["event"], ["TOUCH_SHORT", "TARGET"])
+    def test_split_and_pwm_event(self):
+        class Split(io.BytesIO):
+            def read1(self, size):
+                return self.read(1)
+        payload = struct.pack("<10H4B", 1, 2, 12500, 13000, 1800, 12000, 1000, 100, 12490, 12510, 1, 0, 32, 0)
+        packet = SYNC + payload + bytes([crc8(payload)])
+        self.assertEqual(list(frames(Split(packet))), [payload])
+        self.assertEqual(decode(payload)["event"], ["PWM"])
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

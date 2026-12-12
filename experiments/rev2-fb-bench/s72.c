@@ -382,7 +382,8 @@ int main(void)
             // Low voltage allowed only during initial PSU startup grace.
         }
 #if BENCH_UART
-        uart_capture(0,0,LED_IDLE,fault,0,0,1);
+        uart_capture(0,0,fault==1?LED_OVERVOLT:fault?LED_LOW:LED_IDLE,
+                     fault==2 && u_raw==UINT16_MAX ? 3 : fault,0,0,1);
         if (!fault) uart_wait();
 #else
         if (!fault) _delay_ms(10);

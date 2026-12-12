@@ -9,7 +9,7 @@ SYNC = b"\xa5\x5a"
 SIZE = 27
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL")
 FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC")
-EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT")
+EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM")
 
 def crc8(data):
     crc = 0
