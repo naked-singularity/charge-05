@@ -1,5 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-source /etc/charge05/charge05.conf.sh
-# Manual access only; don't stop the logger implicitly.
-exec flock -n /run/lock/charge05/uart.lock picocom -b "$CHARGE_MONITOR_BAUD" "$CHARGE_PORT"

@@ -1,31 +1,32 @@
-# Charge-05 Rev.1.1 — модернизация
+# Charge-05 · Rev.2
 
-Контроллер существующей зарядки на Arduino Pro Mini, X9C103, ACS712, 7805 и Mean Well LRS-100-12. Цель — стабилизация и исследование текущего устройства без несогласованных изменений уставок и аппаратной схемы. Рабочая ветка `rev-1.1`, создана от завершённой исходной Rev.1. `main` и `rev-1` содержат оригинальную плату и оригинальную прошивку; [исходная Rev.1](https://github.com/naked-singularity/charge-05/tree/rev-1). Rev.1.1 объединяется с main только после подтверждения работы на БП и сбора/анализа данных. Следующая ревизия (вероятно Rev.2) определяется позже.
+Контроллер зарядного устройства на ATtiny404 и Mean Well LRS-100-12. Активная разработка — `rev-2`. Rev.1.1 прекращена без merge; её материалы доступны в [историческом снимке](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde).
 
-Схема `Charge-05_Rev1` описывает исходную плату без модернизации; в Rev.1.1 пока сохранена её топология, добавлена внешняя отладочная обвязка (не проверена физически).
+**В корне пока только испытательная прошивка FB S72, не полноценный зарядный контроллер.** Не использовать с АКБ/инвертором; программные ограничения не заменяют физические защиты.
 
-## Документация
+## PlatformIO
 
-- [Правила для разработчиков и агентов](AGENTS.md)
-- [Текущий статус](docs/status.md) · [Дорожная карта](docs/roadmap.md)
+Открыть корень репозитория в VS Code + PlatformIO или использовать CLI:
+
+    pio run
+    pio run -e s72-uart-manual
+    pio run -e s72-v4
+    pio run -e s72-manual
+
+| Профиль | Режим | UART |
+|---|---|---|
+| s72-uart (default) | Auto v4 | Open drain, 9600 |
+| s72-uart-manual | ручной | Open drain, 9600 |
+| s72-v4 | Auto v4 | нет |
+| s72-manual | ручной | нет |
+
+SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate RC. Не менять fuse. Перед Upload отсоединить прямой UART Orange Pi. [Подключение и мониторинг](docs/rev.2/fb-bench-uart.md), [SSH Monitor](docs/rev.2/fb-bench-platformio-monitor.md).
+
+## Навигация
+
+- [Статус](docs/status.md) · [Roadmap](docs/roadmap.md) · [ADR](docs/decisions/README.md) · [Проверки](docs/validation.md)
 - [Архитектура](docs/architecture.md) · [Аппаратная часть](docs/hardware.md) · [Калибровка](docs/calibration.md)
-- [Прошивка](docs/firmware.md) · [GPIO UART](docs/flashing.md) · [Телеметрия](docs/telemetry.md)
-- [Проверки](docs/validation.md) · [Принятые решения](docs/decisions/README.md)
-- [EasyEDA Standard](hardware/schematic/Charge-05_Rev1_EasyEDA.json) · [Изображение SVG](hardware/schematic/Charge-05_Rev1.svg) · [Netlist](hardware/netlist.txt) · [BOM](hardware/BOM.md)
-- [Исторические handoff](docs/history/README.md) — не текущие инструкции.
+- [Прошивка](docs/firmware.md) · [Загрузка](docs/flashing.md) · [Телеметрия](docs/telemetry.md)
+- [Измерения](docs/measurements/README.md) · [Проектирование Rev.2](docs/rev.2/) · [Аудит](docs/audit-2026-12-12.md)
 
-## Разработка
-
-На рабочей станции: PlatformIO, GNU Make, g++, Python 3.
-
-```sh
-python3 -m pip install -r monitor/requirements.txt
-make test
-make build
-```
-
-Для растрового экспорта схемы: `python3 -m pip install -r hardware/schematic/requirements.txt`, затем `make schematic-png`. PNG также публикуется как артефакт CI.
-
-Orange Pi One собирает телеметрию T1 и прошивает готовый HEX через GPIO UART3 с PA6/C945. Установка и эксплуатация — в docs/flashing.md. USB не штатный интерфейс.
-
-**Не прошивать автоматически.** Перед подключением UART исключить обход low-side ACS712 через внешнюю землю, проверить логические уровни и питание, состояние обратной связи и X9C при RESET. Перед первым flash выполнить резервное копирование и проверку на безопасной нагрузке. 8 A — программная уставка, а не аппаратная защита. Реальная плата и импорт EasyEDA ещё не проверены.
+`src/` — стендовый код; `include/` — UART; `experiments/rev2-fb-bench/` — инструменты OPI и Python-тесты; `docs/rev.2/` — электрический проект, монтаж и обсуждения. Производные схемы могут отставать от ADR-0028; проверить перед сборкой.

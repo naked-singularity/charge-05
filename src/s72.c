@@ -12,14 +12,8 @@
 #ifndef BENCH_AUTO
 #define BENCH_AUTO 0
 #endif
-#ifndef BENCH_OLED
-#define BENCH_OLED 0
-#endif
 #ifndef BENCH_UART
 #define BENCH_UART 0
-#endif
-#if BENCH_UART && BENCH_OLED
-#error "ATtiny404 flash budget: select full UART or full OLED profile"
 #endif
 #define COUNTS 4096U
 #define MIN_MV 8000U
@@ -248,9 +242,6 @@ int main(void)
 #include <avr/io.h>
 #include <avr/cpufunc.h>
 #include <util/delay.h>
-#if BENCH_OLED
-#include "oled.h"
-#endif
 #if BENCH_UART
 #include "uart.h"
 #endif
@@ -280,9 +271,6 @@ static void init(void)
     ADC0.CTRLC = ADC_REFSEL_VDDREF_gc | ADC_PRESC_DIV64_gc;
     ADC0.MUXPOS = ADC_MUXPOS_AIN1_gc;
     ADC0.CTRLA = ADC_ENABLE_bm;
-#if BENCH_OLED
-    oled_init();
-#endif
 #if BENCH_UART
     uart_init();
 #endif
@@ -317,16 +305,13 @@ static uint16_t read_mv(void)
         if (sample>1023U) return UINT16_MAX;
         sum+=sample;
     }
-#if BENCH_OLED
-    diag.raw = sum;
-#endif
     uint16_t mv=measured_mv(sum);
 #if BENCH_UART
     u_raw=sum; u_mv=mv;
 #endif
     return mv;
 }
-#if BENCH_OLED || BENCH_UART
+#if BENCH_UART
 /* Sense channels are diagnostic only. Always restore AIN1, even on timeout.
  * Discard first conversion after each mux change. */
 static uint16_t sense_mv(uint8_t mux)
@@ -356,27 +341,18 @@ int main(void)
     Touch touch={1,0,0,0,0};
 #if BENCH_AUTO
     uint8_t ticks=0;
-#if !BENCH_OLED
     uint8_t last_mode=255, ack=0;
-#endif
     Control control={0};
 #endif
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()==UINT16_MAX) {
         fault=2;
-#if BENCH_OLED
-        diag.bad_adc=1;
-#endif
     } // discard first conversion
     PORTA.OUTSET=LED; // boot indicator, not ready
     for (uint8_t i=0;i<200 && !fault;i++) {
         (void)touch_update(&touch, !!(PORTA.IN & BTN), 0);
         if (!fault) {
             uint16_t mv=read_mv();
-#if BENCH_OLED
-            if (mv!=UINT16_MAX) diag.mv=mv;
-            else diag.bad_adc=1;
-#endif
             if (mv==UINT16_MAX) fault=2;
             else if (mv>=TRIP_MV) fault=1;
             // Low voltage allowed only during initial PSU startup grace.
@@ -394,31 +370,11 @@ int main(void)
 #if BENCH_UART
         uint8_t uart_event=0;
 #endif
-#if BENCH_OLED
-        uint8_t prior_fault=fault;
-#endif
         uint16_t mv=fault ? 0 : read_mv();
         if (!fault) {
             if (mv==UINT16_MAX || mv<MIN_MV) fault=2;
             else if (mv>=TRIP_MV) fault=1;
         }
-#if BENCH_OLED
-        /* Snapshot before the fault branch clears the controller state. */
-        if (!diag.fault) {
-            if (!prior_fault && mv!=UINT16_MAX) diag.mv=mv;
-            if (fault) {
-                diag.fault=fault;
-                diag.bad_adc|=(mv==UINT16_MAX);
-                diag.duty=duty;
-#if BENCH_AUTO
-                diag.target=target;
-#else
-                diag.target=0;
-#endif
-                diag.page=3;
-            }
-        }
-#endif
         if (fault) {
 #if BENCH_UART
             if (!u_fault) {
@@ -446,9 +402,7 @@ int main(void)
                 duty=0; pwm_set(0);
 #if BENCH_AUTO
                 target=0; ticks=0; control.settled=0;
-#if !BENCH_OLED
                 ack=0;
-#endif
 #endif
             } else if (event==1) {
 #if BENCH_AUTO
@@ -456,9 +410,7 @@ int main(void)
                     if (!target) { target=FIRST_MV; ticks=AUTO_TICKS-1; }
                     else target+=100;
                     control.settled=0;
-#if !BENCH_OLED
                     ack=16; // distinct short on/off acknowledgment
-#endif
                 } // at maximum, ignore click without losing settled state
 #else
                 duty=manual_next(duty);
@@ -475,15 +427,10 @@ int main(void)
         }
 #if BENCH_AUTO
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
-#if BENCH_OLED
-        /* Fault flashes remain; normal mode text lives on the display. */
-        uint8_t on=led_on(mode,phase);
-#else
         if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
         if (fault) ack=0;
         else if (ack) { on=ack>8; if (!--ack) phase=0; }
-#endif
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
 #else
@@ -492,23 +439,7 @@ int main(void)
         if (led_on(mode,phase)) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=100) phase=0;
 #endif
-#if BENCH_OLED
-        if (!fault) {
-            /* Only one channel per 5 loops; VOUT/OVP evaluated first. */
-            if (++diag.sense_tick>=5) {
-                diag.sense_tick=0;
-                if (diag.sense_select) diag.adj=sense_mv(ADC_MUXPOS_AIN5_gc);
-                else diag.gate=sense_mv(ADC_MUXPOS_AIN4_gc);
-                diag.sense_select^=1;
-            }
-#if BENCH_AUTO
-            diag_update(mv,target,duty,mode);
-#else
-            diag_update(mv,0,duty,mode);
-#endif
-        }
-        oled_tick();
-#elif BENCH_UART
+#if BENCH_UART
         if (!fault && ++u_sense_tick>=5) {
             u_sense_tick=0;
             if (u_sense_select) u_adj=sense_mv(ADC_MUXPOS_AIN5_gc);

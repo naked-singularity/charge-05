@@ -10,3 +10,8 @@ samples-*.csv
 events-*.jsonl
 
 build/
+
+*.jsonl
+*.hex
+*.elf
+*.map

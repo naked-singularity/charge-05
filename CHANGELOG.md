@@ -1,14 +1,7 @@
 # Changelog
 
-## Rev.1.1 — интеграция 2026-12-02 (кандидат)
-- Maintenance firmware: X9C volatile, ADC, автомат режимов, диагностический LED и логи; прежние уставки.
-- T1 и read-only GPIO UART3 logger, systemd.
-- GPIO UART flash/backup через SSH, PA6/C945, блокировки и восстановление monitor.
-- EasyEDA JSON/netlist, тесты, правила агентов, ADR, исходные handoff.
-- Проверка HEX до RESET и при бэкапе, настройка знака ACS712 в systemd, отбрасывание повреждённых длинных строк T1 и PTY-тест.
-- Не проверены аппаратная установка, импорт EasyEDA и фактическая стабильность.
-
-## Rev.1 — исходная ревизия, завершена 2026-12-02
-- Реверс и документация исходного устройства; неизменные оригинальные firmware, DigiPotX9Cxxx и platformio.ini (a62b0677).
-- Закрытая ветка rev-1: 3072a54ce6eb338c549a0317d32cd94135458877.
-- Rev.1.1 отделена по ADR-0011; main обновляется только после завершения ревизии.
+## Rev.2 — 2026-12-12
+- Активная ветка rev-2; история Rev.1.1 сохранена без merge.
+- Корневой PlatformIO для ATtiny404, четыре S72 профиля; OLED и старый LM258 удалены из активной сборки.
+- Старые Pro Mini, T1 и GPIO flash инструменты исключены из рабочего дерева, сохранены в Git.
+- [Исторический changelog](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/CHANGELOG.md).

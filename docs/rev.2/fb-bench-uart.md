@@ -1,6 +1,6 @@
 # S72 — односторонний Open Drain UART, без внешних резисторов
 
-2026-12-12. Пользователь согласовал вариант с внутренней подтяжкой Orange Pi One. Только стенд, не основная Rev.2. Текущий Auto v4, пороги 8.0/13.8 V, target 12.0–13.5 V, PWM/UPDI/ADC неизменны. Полная OLED-версия уже 3956/4096 B; отдельные профили s72-uart и s72-uart-manual без OLED UI, сохраняют измерения PA4/PA5 и VOUT; прежние OLED-профили не изменены. OLED физически можно оставить, не обновляется, PA6 не используется. В UART-профиле прежние LED patterns без OLED. Совместная полная сборка запрещена до оптимизации.
+2026-12-12. Пользователь согласовал вариант с внутренней подтяжкой Orange Pi One. Только стенд, не основная Rev.2. Текущий Auto v4, пороги 8.0/13.8 V, target 12.0–13.5 V, PWM/UPDI/ADC неизменны. OLED исключён по ADR-0030. Профили s72-uart и s72-uart-manual сохраняют PA4/PA5 и VOUT, PA6 не используется.
 
 ## OPI (Armbian)
 
@@ -12,7 +12,7 @@
 
 ## MCU и подключение
 
-Собрать pio run -d experiments/rev2-fb-bench -e s72-uart. HEX .pio/build/s72-uart/firmware.hex. F_CPU=20MHz, VREF_MV=5000, gate pull-down=10k в профиле; при другом измеренном VDD/fuse пересобрать. Использовать прежний UPDI workflow с verify; отключить UART провод при первой прошивке/при смене на неизвестную firmware. Не менять fuse. Сначала без АКБ, инвертора и открытой сетевой стороны.
+Собрать pio run -e s72-uart. HEX .pio/build/s72-uart/firmware.hex. F_CPU=20MHz, VREF_MV=5000, gate pull-down=10k в профиле; при другом измеренном VDD/fuse пересобрать. Использовать прежний UPDI workflow с verify; отключить UART провод при первой прошивке/при смене на неизвестную firmware. Не менять fuse. Сначала без АКБ, инвертора и открытой сетевой стороны.
 USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull), RXEN=0. PB2 pin7 → Orange Pi One PA14 pin10. GND pin14 → OPI pin6 (PSU−). UPDI PA0 pin10 остаётся программатору. Не соединять 5V/3.3V; OPI TX не подключать. Перед прямым соединением проверить PB2 с тестовым 10k на GND (опциональный временный резистор, без OPI): ни idle, ни передача не должны поднимать PB2 к 5V. Лучше осциллограф; DMM не доказывает отсутствие кратких выбросов. Убедиться, что оба устройства имеют безопасную общую низковольтную землю, питание стабильно, нет обхода ACS712. Соединять при снятом питании, включать OPI и MCU; не оставлять провод при длительном отключении одной стороны, возможен backfeed. Для постоянной прямой связи использовать только проверенные Open Drain builds; неверная firmware может повредить H3.
 
 ## Запись
@@ -28,7 +28,7 @@ USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull)
 
 ## Проверка
 
-CI включает прежние HOST_TEST + AVR builds, UART profiles и decoder tests. Первая реализация 6701e73: CI 48923192498 полностью PASS, auto UART 2600/4096 B Flash и 58/256 B static SRAM, manual UART 1976 B / 56 B, все 6 AVR profiles и 3 decoder tests PASS. Увеличение частоты до ~20Hz и PWM event проверяются отдельным CI; аппаратные тесты не проводились. После сборки проверить flash <=4096 и SRAM+stack <=256. Сначала проверить ~3.3V idle и декодирование на коротком проводе, затем DMM VOUT/ADJ/VGS, 0↔3.5 A, при устойчивости 3.5↔7 A в рамках 100 W; сравнить с OLED baseline. Внешняя подтяжка 4.7k к 3.3V — только запасной вариант. 
+CI включает прежние HOST_TEST + AVR builds, UART profiles и decoder tests. Первая реализация 6701e73: CI 48923192498 полностью PASS, auto UART 2600/4096 B Flash и 58/256 B static SRAM, manual UART 1976 B / 56 B, все 6 AVR profiles и 3 decoder tests PASS. Увеличение частоты до ~20Hz и PWM event проверяются отдельным CI; аппаратные тесты не проводились. После сборки проверить flash <=4096 и SRAM+stack <=256. Сначала проверить ~3.3V idle и декодирование на коротком проводе, затем DMM VOUT/ADJ/VGS, 0↔3.5 A, при устойчивости 3.5↔7 A в рамках 100 W; сравнить с предыдущими замерами Auto v4. Внешняя подтяжка 4.7k к 3.3V — только запасной вариант. 
 Источники: [Microchip errata](https://www.microchip.com/DS80000956), [Armbian overlays](https://docs.armbian.com/User-Guide_Allwinner_overlays/).
 
 ## Актуальная сборка
@@ -37,7 +37,7 @@ CI включает прежние HOST_TEST + AVR builds, UART profiles и deco
 
 ## Upload через PlatformIO / VS Code
 
-Открывать каталог `experiments/rev2-fb-bench` как отдельный проект. Общая секция `[env]` задаёт SerialUPDI (`serialupdi`, 57600 бод, `/dev/ttyUSB0` по умолчанию) для всех шести профилей. Используется штатный AVRDUDE из `atmelmegaavr@1.10.0`, не UART логирования Orange Pi. Проверить фактический порт (`pio device list`, `ls -l /dev/serial/by-id/`) и права доступа; на Manjaro обычно группа `uucp`. В VS Code выбрать нужный профиль → General → Upload. Из корня репозитория эквивалент: `pio run -d experiments/rev2-fb-bench -e s72-uart -t upload`; другой порт можно задать `--upload-port /dev/ttyUSB1`. Не запускать Set Fuses / Burn Bootloader. Перед Upload отключить прямое соединение PB2→OPI и перевести стенд в безопасное состояние без АКБ/инвертора, как описано выше; не подключать PB2 к OPI с неизвестной или push-pull прошивкой. Реальное программирование и verify через PlatformIO пока не проверены.
+Открывать корень репозитория как проект PlatformIO. Общая секция `[env]` задаёт SerialUPDI (`serialupdi`, 57600 бод, `/dev/ttyUSB0` по умолчанию) для всех четырёх профилей. Используется штатный AVRDUDE из `atmelmegaavr@1.10.0`, не UART логирования Orange Pi. Проверить фактический порт (`pio device list`, `ls -l /dev/serial/by-id/`) и права доступа; на Manjaro обычно группа `uucp`. В VS Code выбрать нужный профиль → General → Upload. Из корня репозитория эквивалент: `pio run -e s72-uart -t upload`; другой порт можно задать `--upload-port /dev/ttyUSB1`. Не запускать Set Fuses / Burn Bootloader. Перед Upload отключить прямое соединение PB2→OPI и перевести стенд в безопасное состояние без АКБ/инвертора, как описано выше; не подключать PB2 к OPI с неизвестной или push-pull прошивкой. Реальное программирование и verify через PlatformIO пока не проверены.
 
 ## Monitor в VS Code
 

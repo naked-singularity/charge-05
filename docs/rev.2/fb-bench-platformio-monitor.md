@@ -4,7 +4,7 @@
 
 ## 1. Установка с рабочей станции
 
-Из корня репозитория на актуальной rev-1.1:
+Из корня репозитория на актуальной rev-2 (скрипты остаются в каталоге инструментов):
 
     cd experiments/rev2-fb-bench
     bash monitor-install.sh user@axon
@@ -43,7 +43,7 @@
 
     bash monitor-tunnel.sh user@axon
 
-Оставить терминал открытым. VS Code → PlatformIO → Project Tasks → s72-uart (или s72-uart-manual) → General → Monitor. Альтернатива: pio device monitor -e s72-uart из каталога стенда. PIO использует socket://127.0.0.1:8765; скорость физического UART задана сервисом. Ожидаются строки JSONL, поля описаны в fb-bench-uart.md. log2file сохраняет platformio-device-monitor-*.log локально; не коммитить. Сервис не записывает файлы на OPI; при отключённом Monitor строки не сохраняются.
+Оставить терминал открытым. VS Code → PlatformIO → Project Tasks → s72-uart (или s72-uart-manual) → General → Monitor. Альтернатива: pio device monitor -e s72-uart из корня репозитория. PIO использует socket://127.0.0.1:8765; скорость физического UART задана сервисом. Ожидаются строки JSONL, поля описаны в fb-bench-uart.md. log2file сохраняет platformio-device-monitor-*.log локально; не коммитить. Сервис не записывает файлы на OPI; при отключённом Monitor строки не сохраняются.
 
 Upload через General → Upload использует прежний /dev/ttyUSB0 и не конкурирует с Monitor. VS Code может остановить Monitor во время Upload; открыть снова после безопасного подключения. SSH-туннель оставлять открытым; Ctrl-C останавливает только туннель. При обрыве SSH заново запустить скрипт, затем Monitor. Не использовать Set Fuses/Burn Bootloader. После прошивки проверить ODME/уровни согласно UART инструкции. Если Monitor пуст, проверить профиль (только UART передают логи), питание, PA14/pull-up, соединение, журнал сервиса. Connection refused: проверить сервис, SSH-туннель, свободный TCP 8765 на рабочей станции и разрешённый SSH LocalForward. Порт 8765 выбран для инструмента; при конфликте согласованно менять обе стороны и platformio.ini.
 
