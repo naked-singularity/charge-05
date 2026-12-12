@@ -19,3 +19,6 @@ ATtiny404 4KiB flash, 256B SRAM; 512B full 128x32 framebuffer impossible. Stream
 Priority: target 13V, load steps 0/3.5/7A within 100W and existing limits, compare PSU terminals and load voltage, verify duty at 7A; record VDD, VGS, VDS and ADJ with DMM externally. OLED cannot currently measure these nodes, current, temperature, or load power. Estimate VGS only, label it as such. Compare timing and stability OLED off/on; fault injection only on safe isolated bench; check unplug/stuck bus behavior, boot/reset and memory/stack margin, AVR build and host tests. Preserve 8V low/13.8V trip, 12–13.5V target and 25/45mV windows. No battery before qualification; no weakening OVP or changing Rlim. DMM/ADC cannot capture fast overshoot, use scope on safe secondary if available. Existing load-step observations are not independent safety evidence.
 
 Sources: [ATtiny404](https://www.microchip.com/en-us/product/ATTINY404), [ADR-0021](../decisions/0021-rev2-hardware-i2c-pinout.md), [ADR-0028](../decisions/0028-rev2-direct-s72-fb-baseline.md), [s72.c](../../experiments/rev2-fb-bench/s72.c). No firmware edited, compiled, flashed or hardware tested for this proposal.
+
+## Superseded
+2026-12-12: user accepted event/manual page switching only, two real ADC sense points and a separate button. See [implementation and wiring](fb-bench-oled.md); this proposal is historical.

@@ -12,6 +12,9 @@
 #ifndef BENCH_AUTO
 #define BENCH_AUTO 0
 #endif
+#ifndef BENCH_OLED
+#define BENCH_OLED 0
+#endif
 #define COUNTS 4096U
 #define MIN_MV 8000U
 #define TRIP_MV 13800U
@@ -239,6 +242,9 @@ int main(void)
 #include <avr/io.h>
 #include <avr/cpufunc.h>
 #include <util/delay.h>
+#if BENCH_OLED
+#include "oled.h"
+#endif
 
 #define PWM PIN3_bm
 #define LED PIN2_bm
@@ -265,6 +271,9 @@ static void init(void)
     ADC0.CTRLC = ADC_REFSEL_VDDREF_gc | ADC_PRESC_DIV64_gc;
     ADC0.MUXPOS = ADC_MUXPOS_AIN1_gc;
     ADC0.CTRLA = ADC_ENABLE_bm;
+#if BENCH_OLED
+    oled_init();
+#endif
 }
 static void pwm_set(uint16_t d)
 {
@@ -293,8 +302,30 @@ static uint16_t read_mv(void)
         if (sample>1023U) return UINT16_MAX;
         sum+=sample;
     }
+#if BENCH_OLED
+    diag.raw = sum;
+#endif
     return measured_mv(sum);
 }
+#if BENCH_OLED
+/* Sense channels are diagnostic only. Always restore AIN1, even on timeout.
+ * Discard first conversion after each mux change. */
+static uint16_t sense_mv(uint8_t mux)
+{
+    ADC0.MUXPOS=mux;
+    (void)read_adc();
+    uint16_t sum=0;
+    for (uint8_t i=0;i<4;i++) {
+        uint16_t a=read_adc();
+        if (a>1023U) { sum=UINT16_MAX; break; }
+        sum+=a;
+    }
+    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
+    (void)read_adc();
+    return sum==UINT16_MAX ? UINT16_MAX :
+        (uint16_t)(((uint32_t)sum*VREF_MV+2046UL)/4092UL);
+}
+#endif
 int main(void)
 {
     init();
@@ -315,6 +346,9 @@ int main(void)
         (void)touch_update(&touch, !!(PORTA.IN & BTN), 0);
         if (!fault) {
             uint16_t mv=read_mv();
+#if BENCH_OLED
+            if (mv!=UINT16_MAX) diag.mv=mv;
+#endif
             if (mv==UINT16_MAX) fault=2;
             else if (mv>=TRIP_MV) fault=1;
             // Low voltage allowed only during initial PSU startup grace.
@@ -328,6 +362,22 @@ int main(void)
             if (mv==UINT16_MAX || mv<MIN_MV) fault=2;
             else if (mv>=TRIP_MV) fault=1;
         }
+#if BENCH_OLED
+        /* Snapshot before the fault branch clears the controller state. */
+        if (!diag.fault) {
+            if (mv!=UINT16_MAX && (!fault || mv!=0)) diag.mv=mv;
+            if (fault) {
+                diag.fault=fault;
+                diag.bad_adc=(mv==UINT16_MAX);
+                diag.duty=duty;
+#if BENCH_AUTO
+                diag.target=target;
+#endif
+                diag.page=3;
+            }
+        }
+        uint16_t old_duty=duty;
+#endif
         if (fault) {
             duty=0;
 #if BENCH_AUTO
@@ -379,7 +429,25 @@ int main(void)
         if (led_on(mode,phase)) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=100) phase=0;
 #endif
+#if BENCH_OLED
+        if (!fault) {
+            /* Only one channel per 5 loops; VOUT/OVP evaluated first. */
+            if (++diag.sense_tick>=5) {
+                diag.sense_tick=0;
+                if (diag.sense_select) diag.adj=sense_mv(ADC_MUXPOS_AIN5_gc);
+                else diag.gate=sense_mv(ADC_MUXPOS_AIN4_gc);
+                diag.sense_select^=1;
+            }
+#if BENCH_AUTO
+            diag_update(mv,target,duty,old_duty,mode,control.settled);
+#else
+            diag_update(mv,0,duty,old_duty,mode,0);
+#endif
+        }
+        oled_tick();
+#else
         _delay_ms(10);
+#endif
     }
 }
 #endif
