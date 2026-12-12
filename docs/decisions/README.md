@@ -63,6 +63,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0033 | [S72: делитель 6.8k/2.2k 1%](0033-s72-divider-6k8-2k2.md) | accepted/implemented in firmware; аппаратная калибровка открыта |
 
-| ADR-0034 | [S72: двухточечная калибровка ADC](0034-s72-two-point-calibration.md) | implemented, independent check pending; PWM locked |
+| ADR-0034 | [S72: двухточечная калибровка ADC](0034-s72-two-point-calibration.md) | implemented, independent static check passed; controlled FB tests pending |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

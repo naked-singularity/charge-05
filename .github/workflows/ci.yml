@@ -45,9 +45,9 @@ jobs:
           for script in experiments/rev2-fb-bench/*monitor*.sh; do bash -n "$script"; done
       - name: Markdown local link paths
         run: python test/host/check_doc_links.py
-      - name: AVR build (calibrated primary variant)
+      - name: AVR build (calibration-locked primary variant)
         run: |
-          sed -i 's/-DADC_CALIBRATED=0/-DADC_CALIBRATED=1/' platformio.ini
+          sed -i 's/-DADC_CALIBRATED=1/-DADC_CALIBRATED=0/' platformio.ini
           pio run -e s72-uart
           git restore platformio.ini
       - name: AVR build (all active profiles)

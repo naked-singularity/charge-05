@@ -27,6 +27,8 @@ int main(void)
     assert(measured_mv_at(7888,5080)==10015);
     assert(compensated_out(9475,intref_vdd(8048))==11920);
     assert(compensated_out(7888,intref_vdd(8049))==9920);
+    /* Independent third-point raw replay: DMM 11050mV, observed MCU 11065mV. */
+    assert(compensated_out(8796,intref_vdd(8048))==11065);
     assert(compensated_out(0,5080)==0);
     /* Verify signed offset, monotonicity and corrected threshold across all codes. */
     uint16_t prev=0;
