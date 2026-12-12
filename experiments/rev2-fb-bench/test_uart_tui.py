@@ -3,7 +3,9 @@ import io
 import json
 import unittest
 
-from uart_tui import Lines, State, MAX_LINE, validate, draw
+from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from uart_tui import Lines, State, MAX_LINE, validate, draw, run
 
 
 def row(seq=1, **changes):
@@ -85,6 +87,22 @@ class TUITest(unittest.TestCase):
             if extra:
                 self.assertIn("CAL LOCK","".join(screen.cells[8]))
                 self.assertIn("5.084","".join(screen.cells[8]))
+    def test_display_pause_continues_recording(self):
+        screen = Mock()
+        screen.getch.side_effect = [ord("p"), -1, ord("p"), ord("q")]
+        sock = Mock()
+        sock.recv.side_effect = [item for i in range(1,5)
+                                 for item in (row(i), BlockingIOError())]
+        raw = io.BytesIO()
+        args = SimpleNamespace(host="localhost",port=8765,snapshots=False)
+        with patch("uart_tui.curses.curs_set"), patch("uart_tui.curses.has_colors",return_value=False), \
+             patch("uart_tui.socket.create_connection",return_value=sock), patch("uart_tui.draw") as render:
+            run(screen,args,None,raw)
+        self.assertEqual(render.call_count,3)
+        self.assertTrue(render.call_args_list[1].kwargs["paused"])
+        self.assertEqual(raw.getvalue(),b"".join(row(i) for i in range(1,5)))
+        sock.close.assert_called_once()
+
     def test_scroll_and_snapshots(self):
         s = State()
         s.show_samples = True

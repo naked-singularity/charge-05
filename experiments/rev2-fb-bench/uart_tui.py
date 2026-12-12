@@ -194,7 +194,7 @@ class State:
         self.accept(row, now)
 
 
-def draw(screen, state, endpoint, path, now, colors):
+def draw(screen, state, endpoint, path, now, colors, paused=False):
     screen.erase()
     h, w = screen.getmaxyx()
 
@@ -216,7 +216,7 @@ def draw(screen, state, endpoint, path, now, colors):
     state.prune(now)
     health = state.health(now)
     health_color = colors["ok"] if health == "LIVE" else colors["warn"]
-    put(0, 1, "CHARGE-05 / FB S72  |  READ ONLY", colors["title"])
+    put(0, 1, "CHARGE-05 / FB S72 | " + ("DISPLAY PAUSED / P resume" if paused else "READ ONLY"), colors["warn"] if paused else colors["title"])
     put(1, 1, f"{health}  {endpoint}  |  age: " +
         ("--" if state.age(now) is None else f"{state.age(now):.2f}s") +
         f"  |  {state.rate():.1f} frames/s", health_color)
@@ -258,7 +258,7 @@ def draw(screen, state, endpoint, path, now, colors):
     for y, (stamp, level, message) in enumerate(items[max(0, end-capacity):end], 16):
         put(y, 1, f"{stamp} {message}", colors.get(level, 0))
     put(h-2, 1, "RAW: " + (str(path) if path else "disabled"), colors["dim"])
-    put(h-1, 1, "Q quit | Space follow | Up/Down/PgUp/PgDn scroll | End live | S snapshots", colors["title"])
+    put(h-1, 1, "P pause display | Q quit | Space follow | Arrows/Pg scroll | End live | S snapshots", colors["title"])
     screen.refresh()
 
 
@@ -286,6 +286,7 @@ def run(screen, args, path, raw):
     sock = None
     lines = Lines()
     retry = 0.0
+    paused = False
     state.log("Connecting via existing SSH tunnel")
     try:
         while True:
@@ -321,20 +322,29 @@ def run(screen, args, path, raw):
                         break
                     for line in lines.feed(chunk):
                         state.ingest(line, time.monotonic(), raw)
-            draw(screen, state, endpoint, path, time.monotonic(), colors)
+            if not paused:
+                draw(screen, state, endpoint, path, time.monotonic(), colors)
             key = screen.getch()
             if key in (ord("q"), ord("Q"), 27):
                 break
+            if key in (ord("p"), ord("P")):
+                paused = not paused
+                if paused:
+                    # Paint the paused marker once, then leave terminal selection alone.
+                    draw(screen, state, endpoint, path, time.monotonic(), colors, paused=True)
+                continue
+            if paused:
+                continue  # Only P or quit acts on the frozen display.
             if key == ord(" "):
                 state.follow = not state.follow
                 if state.follow:
                     state.offset = 0
             elif key in (curses.KEY_UP, curses.KEY_PPAGE):
                 state.follow = False
-                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-17)
+                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-18)
                 state.offset = min(max(0, len(state.events)-1), state.offset+step)
             elif key in (curses.KEY_DOWN, curses.KEY_NPAGE):
-                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-17)
+                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-18)
                 state.offset = max(0, state.offset-step)
             elif key == curses.KEY_END:
                 state.follow = True

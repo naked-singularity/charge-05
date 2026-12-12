@@ -139,3 +139,5 @@ Upload через General → Upload использует прежний /dev/tt
 Документация: https://docs.victoriametrics.com/victoriametrics/ , https://grafana.com/docs/grafana/latest/datasources/prometheus/configure/ . Проверка реального Grafana/VM и OPI открыта.
 
 INTREF TUI: минимальный размер 60×20, ADC_SUM и INTREF_SUM выведены полностью в двух колонках, VDD/CAL и EFFECTIVE PWM ниже. Для старых JSONL отсутствующие поля `--`. Firmware/OPI обновлять ради этой правки не нужно.
+
+TUI: клавиша `P` замораживает весь экран (DISPLAY PAUSED), приём и JSONL запись продолжаются. Выделить текст средствами терминала и скопировать, затем `P` для возврата live. `Space` по-прежнему управляет только event log. Во время паузы видимые значения намеренно устаревшие; не использовать для контроля безопасности. `Q` завершает приложение. Размер окна менять после снятия паузы.
