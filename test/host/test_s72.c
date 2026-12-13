@@ -7,8 +7,56 @@
 static uint16_t next(uint16_t d,uint16_t t,uint16_t m) {
     Control s={0}; return auto_next(&s,d,t,m,m);
 }
+static void test_start_assist(void)
+{
+    StartAssist s={0};
+    for (uint8_t i=0;i<99U;++i) start_idle(&s,8933,5080,2048);
+    assert(!start_ready(&s,10000,8933,5080,2048));
+    start_idle(&s,8933,5080,2048);
+    assert(start_ready(&s,10000,8933,5080,2048));
+    assert(!start_ready(&s,0,8933,5080,2048));
+    assert(!start_ready(&s,9500,8933,5080,2048));
+    assert(!start_ready(&s,10000,8960,5080,2048));
+    assert(!start_ready(&s,10000,8933,5151,2048));
+    assert(!start_ready(&s,10000,8933,4999,2048));
+    assert(!start_ready(&s,10000,8933,5080,UINT16_MAX));
+    assert(!start_ready(&s,10000,8933,5080,2100));
+    assert(!start_ready(&s,10000,UINT16_MAX,5080,2048));
+    StartAssist good=s;
+    assert(start_begin(&s,5080)==1500);
+    assert(!start_ready(&s,10000,8933,5080,2048));
+    for (uint8_t i=0;i<START_WAIT_LOOPS;++i)
+        assert(start_wait(&s,10000,8933,5080,2048)==1);
+    assert(start_wait(&s,10000,8933,5080,2048)==0);
+    assert(start_begin(&s,5000)==1500);
+    assert(start_wait(&s,0,8933,5080,2048)==2);
+    assert(!s.wait);
+    assert(start_begin(&s,5150)==1479);
+    assert(start_wait(&s,10000,9040,5080,2048)==2);
+    start_begin(&s,5080);
+    assert(start_wait(&s,10000,8933,5080,2100)==2);
+    start_begin(&s,5080);
+    assert(start_wait(&s,10000,8933,5151,2048)==2);
+    start_begin(&s,5080);
+    assert(start_wait(&s,9000,8933,5080,2048)==2);
+    s=good;
+    start_idle(&s,8960,5080,2048);
+    assert(s.quiet==1 && s.anchor==8960);
+    s=good;
+    start_idle(&s,8933,5080,0);
+    assert(!s.quiet);
+    s=good;
+    start_idle(&s,9100,5080,2048);
+    assert(!s.quiet);
+    for (uint16_t v=5000;v<=5150;++v) {
+        uint16_t duty=start_begin(&s,v);
+        assert(duty<=1500 && (uint32_t)duty*v<=1500UL*5080UL);
+    }
+}
+
 int main(void)
 {
+    test_start_assist();
     uint16_t prev=0;
     for (uint16_t sum=0;sum<=16368;++sum) {
         assert(measured_mv_at(sum,TEST_VDD_MV)==((uint64_t)sum*TEST_VDD_MV*45+90024)/180048);
