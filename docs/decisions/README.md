@@ -97,4 +97,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0051 | [Stop-only UI and isolated optimization](0051-s72-stop-only-ui.md) | accepted direction, implemented on feature branch only; physical validation open; merge requires user permission |
 
+| ADR-0052 | [Lower bench target and UART v4](0052-s72-lower-range-v4.md) | implemented on feature only, CI PASS, physical validation open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
