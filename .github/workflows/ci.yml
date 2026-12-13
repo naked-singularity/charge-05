@@ -45,6 +45,19 @@ jobs:
           /tmp/s72-load-v4 > /tmp/load-v4.csv
           /tmp/s72-load-v5 > /tmp/load-v5.csv
           python test/host/compare_load_response.py /tmp/load-v4.csv /tmp/load-v5.csv
+      - name: Frozen v5 exact differential and model comparison
+        run: |
+          for variant in baseline current; do
+            inc=include
+            if [ "$variant" = baseline ]; then inc=test/host/baseline-v5; fi
+            for test in test_v5_trace test_adaptive test_load_response; do
+              gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -I"$inc" "test/host/$test.c" -lm -o "/tmp/$test-$variant"
+              "/tmp/$test-$variant" > "/tmp/$test-$variant.out"
+            done
+          done
+          for test in test_v5_trace test_adaptive test_load_response; do
+            cmp "/tmp/$test-baseline.out" "/tmp/$test-current.out"
+          done
       - name: UART decoder, bridge and TUI regression
         run: |
           export PYTHONPATH=monitor:monitor/opi
@@ -77,6 +90,21 @@ jobs:
           pio run -e s72-autotest
           git restore platformio.ini
           pio run -e s72-autotest
+      - name: AVR static resource audit
+        run: |
+          mkdir -p /tmp/s72-resource
+          avr_bin="$(dirname "$(find "$HOME/.platformio/packages" -path '*/bin/avr-objdump' -print -quit)")"
+          for env in s72-uart s72-autotest; do
+            elf=".pio/build/$env/firmware.elf"
+            "$avr_bin/avr-size" -A "$elf" | tee "/tmp/s72-resource/$env-sections.txt"
+            "$avr_bin/avr-nm" -S --size-sort "$elf" > "/tmp/s72-resource/$env-symbols.txt"
+            "$avr_bin/avr-objdump" -d "$elf" > "/tmp/s72-resource/$env-disassembly.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: s72-static-resource-audit
+          path: /tmp/s72-resource/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: rev2-fb-bench-builds

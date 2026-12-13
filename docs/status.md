@@ -137,3 +137,5 @@
 ## Текущая очередь после испытаний v5
 
 [ADR-0044](decisions/0044-rev2-current-first-thermal-priorities.md), [единый handoff и план](rev.2/bench-handoff.md). Нагрев S72 нештатен; планируется управляемое охлаждение, реализации/пороги открыты. Основная цель — управление током с CV/Float/ограничениями; v5 диагностический baseline. Упрощение согласовано при сохранении работоспособности. Следующие работы: long HOLD 13V/~3A, ресурсный аудит/упрощение и регрессия, отдельный безопасный подбор верхнего диапазона при готовности пользователя, контур тока, охлаждение и production integration. Номинал Rlim и новые пределы не согласованы. Результаты уже сохранены 56aad3f; исходники JSONL остаются локально. Нет новых измерений или изменений firmware в этом коммите.
+
+- 13.12 (feature candidate only): started [FB simplification stage 1](rev.2/fb-simplification.md), frozen v5, exact host trace/model comparison and AVR static resource audit. CI and integration pending; rev-2 baseline unchanged.

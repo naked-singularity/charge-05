@@ -120,11 +120,11 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
     uint16_t motion=voltage_error(mv,early);
     /* A disturbance outside HOLD can earn an earlier decision. Do not
        shorten HOLD acquisition, or issue rising steps into unsettled VOUT. */
-    if (s->settled || mv>=target)
-        return groups==CONTROL_NORMAL ||
-            (target && motion<=ADAPT_STABLE_MV && voltage_error(mv,target)>100U);
     if (groups==CONTROL_NORMAL)
-        return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) && motion<=12U;
+        return s->settled || mv>=target ||
+            ((mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) && motion<=12U);
+    if (s->settled || mv>=target)
+        return target && motion<=ADAPT_STABLE_MV && voltage_error(mv,target)>100U;
     uint16_t error=target-mv;
     if (error<=ENTER_MV || !s->valid || motion>ADAPT_NOISE_MV ||
         voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) return 0;
@@ -152,40 +152,41 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
        single-step slope pairs (valid=1 vs accumulated window valid=2). */
     uint8_t upper=stable && target>=ADAPT_UPPER_MV && mv<target &&
         error>ENTER_MV && error<=250U && duty<COUNTS;
-    if (upper && s->valid==2U && duty>=s->prev_duty &&
-        voltage_error(mv,s->prev_mv)<=ADAPT_NOISE_MV) {
-        if ((uint16_t)(duty-s->prev_duty)>=ADAPT_UPPER_WINDOW) {
+    if (upper) {
+        s->flat=0;
+        if (s->valid!=2U || duty<s->prev_duty ||
+            voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) {
+            s->boost=0;
+            s->valid=0;
+        } else if ((uint16_t)(duty-s->prev_duty)>=ADAPT_UPPER_WINDOW) {
             if (s->boost<ADAPT_UPPER_BOOST) ++s->boost;
             s->valid=0;
         }
     } else {
         s->boost=0;
-        if (upper || s->valid==2U) s->valid=0;
-    }
-
-    /* A pair spans one unchanged-duty interval and must be quiet at both ends.
-       Small steps/noisy or contradictory responses are not slope evidence.
-       A load change may still contaminate a pair: constrain all commands. */
-    if (!upper && stable && s->valid==1U && duty && duty<COUNTS) {
-        uint16_t dd=voltage_error(duty,s->prev_duty);
-        uint16_t dv=voltage_error(mv,s->prev_mv);
-        if (dd>=16U && duty>s->prev_duty && dv<=ADAPT_NOISE_MV) {
-            if (s->flat<3U) ++s->flat;
-        } else {
-            s->flat=0;
-            if (dd>=8U && dv>ADAPT_NOISE_MV) {
-                if ((duty>s->prev_duty)==(mv>s->prev_mv)) {
-                    uint16_t estimate=(dv+dd-1U)/dd;
-                    if (estimate>ADAPT_GAIN_MAX) estimate=ADAPT_GAIN_MAX;
-                    if (estimate<ADAPT_GAIN_MIN) estimate=ADAPT_GAIN_MIN;
-                    /* Increase immediately; reduce at most 1 per qualified pair. */
-                    if (estimate>s->gain) s->gain=(uint8_t)estimate;
-                    else if (s->gain>estimate) --s->gain;
-                } else if (dv>ADAPT_REVERSE_MV && s->gain<32U) s->gain=32U;
+        /* One unchanged-duty interval, quiet at both ends. A load change
+           may still contaminate the pair: keep all command bounds. */
+        if (stable && s->valid==1U && duty && duty<COUNTS) {
+            uint16_t dd=voltage_error(duty,s->prev_duty);
+            uint16_t dv=voltage_error(mv,s->prev_mv);
+            if (dd>=16U && duty>s->prev_duty && dv<=ADAPT_NOISE_MV) {
+                if (s->flat<3U) ++s->flat;
+            } else {
+                s->flat=0;
+                if (dd>=8U && dv>ADAPT_NOISE_MV) {
+                    if ((duty>s->prev_duty)==(mv>s->prev_mv)) {
+                        uint16_t estimate=(dv+dd-1U)/dd;
+                        if (estimate>ADAPT_GAIN_MAX) estimate=ADAPT_GAIN_MAX;
+                        if (estimate<ADAPT_GAIN_MIN) estimate=ADAPT_GAIN_MIN;
+                        /* Increase immediately; reduce at most 1 per qualified pair. */
+                        if (estimate>s->gain) s->gain=(uint8_t)estimate;
+                        else if (s->gain>estimate) --s->gain;
+                    } else if (dv>ADAPT_REVERSE_MV && s->gain<32U) s->gain=32U;
+                }
             }
-        }
-    } else s->flat=0;
-    if (!upper) s->valid=0;
+        } else s->flat=0;
+        s->valid=0;
+    }
     /* Three fresh quiet low-response pairs allow recovery after a false
        high gain; still only far from target, with the existing 82 cap. */
     if (mv<target && error>=1600U && s->flat>=3U && s->gain>ADAPT_GAIN_DEFAULT)
