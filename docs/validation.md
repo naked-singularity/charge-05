@@ -140,3 +140,5 @@
 - [Physical regression simplified FB](measurements/2026-12-13-s72-fb-simplified-regression.md): all candidate functional bench tests PASS (partial physical qualification), 60425 unique frames, no operating fault/LIMIT/gap, 18/18 autotest, six load cycles, manual loaded/unloaded start/reset, 308s stable 13V HOLD. Comparison not controlled A/B; dedicated v5 long baseline absent, no independent flash readback or scope. No firmware changes after cb07a50.
 
 - 13.12: extended bench range [ADR-0046](decisions/0046-s72-upper-range-145.md). Host/AVR CI pending; new boundary ADC/HOLD/LIMIT tests, autotest12/13.5/14.5, frozen v5 comparison with historical limits. Physical test pending; no upload performed.
+
+- CI [49129074256](https://github.com/naked-singularity/charge-05/actions/runs/49129074256) PASS on b49e60e; [manual unloaded 14.5V trial](measurements/2026-12-13-s72-470r-145v-unloaded.md) achieved HOLD with no fault/LIMIT/gaps, 29.805s stable. No independent DMM reference or loaded upper-range qualification.

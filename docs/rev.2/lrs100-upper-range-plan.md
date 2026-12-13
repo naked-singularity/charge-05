@@ -47,3 +47,7 @@ No hardware or firmware changes yet; await physical observations. No new ADR unt
 ## User selection 13.12 — current trial
 
 [ADR-0046](../decisions/0046-s72-upper-range-145.md) supersedes the initial 1k step: direct Rlim470, R0=10k, current Rpar1030k stays. Common82 not visible/recalled by user; model without common82 used, not independent continuity confirmation. NTC disconnected with pullup retained. Future Rpar220k not installed; modeled ceiling15.103V, review before change. Firmware target14.5V and trip14.8V preserve previous 300mV margin, ADC/calibration/control unchanged. First test manually without load, closed PSU and DMM at terminals; verify PWM0 then12V/13V/13.5V, step100mV with HOLD and DMM check to14.5 only if stable, stop on LIMIT/fault/abnormal output; then optional auto. No forced PWM or deliberate fault, no battery/inverter. Physical result pending.
+
+## First 470Ω result
+
+[Manual unloaded trial](../measurements/2026-12-13-s72-470r-145v-unloaded.md) passed acquisition of 14.5V target: mean14.476V, PWM3084, 29.8s stable, zero fault/LIMIT/gaps. CI49129074256 PASS. Actual ceiling and terminal DMM comparison open. Rpar remains1030k; no new change.
