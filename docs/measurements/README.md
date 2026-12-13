@@ -44,3 +44,5 @@
 - [13.12 — Rlim470: полный автотест 14.5V без нагрузки](2026-12-13-s72-470r-145v-autotest.md)
 
 - [13.12 — первый двусторонний UART: потеря ARM/lease и экспорт ZIP](2026-12-13-s72-uart-first-control.md)
+
+- [13.12 — UART recovery и первый автотест на OPI](2026-12-13-s72-uart-recovery-host-autotest.md)

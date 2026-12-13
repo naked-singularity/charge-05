@@ -64,3 +64,5 @@ Final recovery candidate e542f10: [CI49137843513](https://github.com/naked-singu
 
 
 13.12 clarification: for routine SerialUPDI updates of current s72-uart on already installed PB1 PWM/PB2 open-drain TX/PB3 C945 RX wiring, both UART lines may remain connected if both devices are continuously powered and remote control is stopped (PWM=0 confirmed). Initial migration, unknown firmware, power cycling or OPI reboot still require signal disconnection. User reports prior uploads without disconnection; this clarification does not constitute a new hardware test.
+
+[Latest physical UART recovery trial](../measurements/2026-12-13-s72-uart-recovery-host-autotest.md): manual control and ZIP successful; host auto failed at12.9V due to repeated HOLD loss, not recorded UART errors. Repeat unloaded13.5V auto/manual12.9V dwell before further regulation changes, then disconnect check at12V. No new implementation.
