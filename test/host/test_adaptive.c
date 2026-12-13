@@ -86,14 +86,14 @@ int main(void)
             double eq=13375+(duty-2949)*(reach?0.5:0.3);
             double ceil=reach?13530:13449;
             if (eq>ceil) eq=ceil;
-            double early=eq+(v-eq)*exp(-(AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175/.10);
-            v=eq+(v-eq)*exp(-AUTO_TICKS*.01175/.10);
+            double early=eq+(v-eq)*exp(-((AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175)/.10);
+            v=eq+(v-eq)*exp(-(AUTO_TICKS*.01175)/.10);
             uint16_t mv=(uint16_t)lround(v);
             assert(!sample_fault(mv,0));
             duty=auto_next(&s,duty,13500,mv,(uint16_t)lround(early));
             if (reach ? s.settled>=SETTLE_TICKS : duty==COUNTS) break;
         }
-        printf("upper reach=%u ticks=%u time=%.3fs duty=%u V=%.2f settled=%u\\n",
+        printf("upper reach=%u ticks=%u time=%.3fs duty=%u V=%.2f settled=%u\n",
                reach,k,k*AUTO_TICKS*.01175,duty,v,s.settled);
         fflush(stdout);
         assert(k<400);
@@ -107,12 +107,12 @@ int main(void)
     unsigned k;
     for(k=1;k<=400;k++) {
         double eq=13458+(duty-3148)*.05;
-        double early=eq+(v-eq)*exp(-(AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175/.10);
-        v=eq+(v-eq)*exp(-AUTO_TICKS*.01175/.10);
+        double early=eq+(v-eq)*exp(-((AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175)/.10);
+        v=eq+(v-eq)*exp(-(AUTO_TICKS*.01175)/.10);
         duty=auto_next(&s,duty,13500,(uint16_t)lround(v),(uint16_t)lround(early));
         if(s.settled>=SETTLE_TICKS) break;
     }
-    printf("acquisition gap ticks=%u time=%.3fs duty=%u V=%.2f\\n",k,k*AUTO_TICKS*.01175,duty,v);
+    printf("acquisition gap ticks=%u time=%.3fs duty=%u V=%.2f\n",k,k*AUTO_TICKS*.01175,duty,v);
     assert(k<400 && v<=13525 && duty<COUNTS);
     puts("Adaptive synthetic model regression PASS");
 }
