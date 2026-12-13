@@ -111,7 +111,6 @@ int main(void)
     uint8_t phase=0, fault=FAULT_NONE, last_mode=255;
     Touch touch={1,0,0,0,0};
     uint8_t ticks=0, groups=0;
-    uint8_t ack=0;
     Control control={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
@@ -171,7 +170,6 @@ int main(void)
                 target=requested;
                 if (!target) { duty=0; pwm_set(0); }
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
-                ack=event==1 ? 16 : 0;
             }
             /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
             if (++ticks==CONTROL_GROUP_LOOPS) {
@@ -187,8 +185,6 @@ int main(void)
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
-        if (fault) ack=0;
-        else if (ack) { on=ack>8; if (!--ack) phase=0; }
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
         if (!fault && ++u_sense_tick>=5) {

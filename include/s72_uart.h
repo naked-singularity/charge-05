@@ -27,11 +27,12 @@ static uint8_t u_rx_state, u_command=255, u_lease;
 static inline void uart_rx_byte(uint8_t b)
 {
     if (b==0xa6U) { u_rx_state=0xa6U; return; }
-    if (u_rx_state==0xa6U && (b<=REMOTE_MAX || b==REMOTE_ARM || b==REMOTE_STOP)) {
+    if (u_rx_state==0xa6U && b<=REMOTE_STOP) {
         u_rx_state=b+1U; return;
     }
     if (u_rx_state && u_rx_state<=REMOTE_STOP+1U &&
-        (uint8_t)(b+u_rx_state)==0U && u_command!=REMOTE_STOP)
+        (uint8_t)(b+u_rx_state)==0U && u_command!=REMOTE_STOP &&
+        u_rx_state!=29U)
         u_command=u_rx_state-1U;
     u_rx_state=0;
 }
