@@ -1,7 +1,7 @@
 
 # Current next step — bidirectional UART bench
 
-Read [ADR-0047](../decisions/0047-s72-host-autotest.md) first. Software candidate CI49132740505 PASS, active single s72-uart build 3920 B. Old physical test logs use PB3 PWM. Move PWM to PB1/pin8, leave both UART signals disconnected during upload, C945 collector to PB3/pin6 only after verifying firmware. Update axon without overlay and start bridge. Test manual12V, remote SET/STOP, local button override and disconnect expiry at no load, then auto12V and optional upper range unloaded only. ZIP current session via Qt. No new hardware testing performed by agent. Earlier steps below are historical.
+Read [ADR-0047](../decisions/0047-s72-host-autotest.md) first. Final software CI49133201916 PASS, active single s72-uart build 3886 B. Old physical test logs use PB3 PWM. Move PWM to PB1/pin8, leave both UART signals disconnected during upload, C945 collector to PB3/pin6 only after verifying firmware. Update axon without overlay and start bridge. Test manual12V, remote SET/STOP, local button override and disconnect expiry at no load, then auto12V and optional upper range unloaded only. ZIP current session via Qt. No new hardware testing performed by agent. Earlier steps below are historical.
 
 # S72: состояние стенда и план продолжения
 
@@ -55,3 +55,5 @@ First 470Ω trial [measured](../measurements/2026-12-13-s72-470r-145v-unloaded.m
 
 
 13.12: CI [49132740505](https://github.com/naked-singularity/charge-05/actions/runs/49132740505) PASS on 5046b42. AVR manual/remote 3920/4096 B Flash (176 B free), static SRAM 73/256 B; calibration-locked 2448 B/73 B. Exact historical v5 control trace/model comparisons PASS; 32 Python tests including PTY end-to-end command ACK/STOP/disconnect, 4 Qt smoke tests, shell/docs links and C tests PASS. No hardware validation of new PWM/RX/timing/lease. Old manual 3876 B, old auto4046 B; new remote costs 44 B vs manual, saves126 B vs auto. Cosmetic click acknowledgment removed and LED phase runs continuously, state/fault patterns retained. No changes to regulator/ADC/voltage safety limits. Final software candidate accepted for supervised unloaded bench verification; no battery/inverter.
+
+**Final reconciled build**: a01eaa44, [CI49133201916](https://github.com/naked-singularity/charge-05/actions/runs/49133201916) PASS; 3886/4096 B Flash (210 B free), 74/256 B static SRAM, calibration lock2440B/74B. +10B vs old manual3876, −160B vs old auto4046. C/32 Python including PTY/4 Qt/links/shell and exact v5 trace+models passed. Both histories retained, no force. Firmware and OPI/GUI must be upgraded together; prior parallel protocol incompatible. Actual UART RX, stack/cadence and hardware lease still pending. Do not run load/battery tests before the physical gate.

@@ -26,3 +26,5 @@
 - 13.12: ADR-0047 approved by user: single s72-uart, PB1 (8) PWM WO1, PB3 (6) C945 inverted RX, PB2 (7) OD TX unchanged. Auto sequence on axon; bounded leased targets, local button/ADC fault priority. Keep existing thresholds/RC/ADC. Old separate profile historical. Do not attach RX until PWM wire moved and new build verified.
 
 - ADR-0047 software passed CI49132740505; use one s72-uart environment. Prior autotest instructions and pin maps are historical, not applicable to new active build. All physical RX and PWM tests pending.
+
+**Final reconciled build**: a01eaa44, [CI49133201916](https://github.com/naked-singularity/charge-05/actions/runs/49133201916) PASS; 3886/4096 B Flash (210 B free), 74/256 B static SRAM, calibration lock2440B/74B. +10B vs old manual3876, −160B vs old auto4046. C/32 Python including PTY/4 Qt/links/shell and exact v5 trace+models passed. Both histories retained, no force. Firmware and OPI/GUI must be upgraded together; prior parallel protocol incompatible. Actual UART RX, stack/cadence and hardware lease still pending. Do not run load/battery tests before the physical gate.

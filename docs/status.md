@@ -1,6 +1,6 @@
 # Current software — bidirectional UART trial (13.12.2026)
 
-**Active build:** `s72-uart` with PB1 pin8 PWM, PB2 pin7 open-drain TX, PB3 pin6 inverted RX via C945; `s72-autotest` removed from active profiles. [ADR-0047](decisions/0047-s72-host-autotest.md). Prior verified physical baseline is b49e60e on PB3 PWM, not this new hardware map. CI 49132740505 PASS; physical verification pending. Do not wire C945 until PWM moved and updated firmware verified. Voltage limits and regulator unchanged. OPI and monitor must be updated together.
+**Active build:** `s72-uart` with PB1 pin8 PWM, PB2 pin7 open-drain TX, PB3 pin6 inverted RX via C945; `s72-autotest` removed from active profiles. [ADR-0047](decisions/0047-s72-host-autotest.md). Prior verified physical baseline is b49e60e on PB3 PWM, not this new hardware map. CI 49133201916 PASS; physical verification pending. Do not wire C945 until PWM moved and updated firmware verified. Voltage limits and regulator unchanged. OPI and monitor must be updated together.
 
 # Статус Rev.2 — 2026-12-13
 
@@ -174,3 +174,5 @@
 13.12: CI [49132740505](https://github.com/naked-singularity/charge-05/actions/runs/49132740505) PASS on 5046b42. AVR manual/remote 3920/4096 B Flash (176 B free), static SRAM 73/256 B; calibration-locked 2448 B/73 B. Exact historical v5 control trace/model comparisons PASS; 32 Python tests including PTY end-to-end command ACK/STOP/disconnect, 4 Qt smoke tests, shell/docs links and C tests PASS. No hardware validation of new PWM/RX/timing/lease. Old manual 3876 B, old auto4046 B; new remote costs 44 B vs manual, saves126 B vs auto. Cosmetic click acknowledgment removed and LED phase runs continuously, state/fault patterns retained. No changes to regulator/ADC/voltage safety limits. Final software candidate accepted for supervised unloaded bench verification; no battery/inverter.
 
 Concurrent rev-2 advanced to bea9a3d with equivalent functionality but different UART commands (4088B). Reconcile histories in a normal merge, select explicit ARM variant and ZIP; version bit prevents mixed bridge/firmware commands. Preserve optional UART3 and actual existing UART0 setup. Final integration CI/physical test pending.
+
+**Final reconciled build**: a01eaa44, [CI49133201916](https://github.com/naked-singularity/charge-05/actions/runs/49133201916) PASS; 3886/4096 B Flash (210 B free), 74/256 B static SRAM, calibration lock2440B/74B. +10B vs old manual3876, −160B vs old auto4046. C/32 Python including PTY/4 Qt/links/shell and exact v5 trace+models passed. Both histories retained, no force. Firmware and OPI/GUI must be upgraded together; prior parallel protocol incompatible. Actual UART RX, stack/cadence and hardware lease still pending. Do not run load/battery tests before the physical gate.
