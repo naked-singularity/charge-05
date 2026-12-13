@@ -85,4 +85,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0044 | [Rev.2: приоритет тока, простоты и предотвращения нагрева](0044-rev2-current-first-thermal-priorities.md) | accepted priorities; implementation open |
 
+| ADR-0045 | [S72: shared evidence, retain v5 behavior](0045-s72-shared-evidence.md) | implemented, CI PASS, partial physical regression |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

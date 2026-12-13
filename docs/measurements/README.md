@@ -36,3 +36,5 @@
 - [13.12 — Adaptive v4: dynamic heating strip, 12V](2026-12-13-s72-adaptive-v4-heating-strip.md)
 
 - [13.12 — Adaptive v5: нагрев S72 и нагрузки 12/13V](2026-12-13-s72-adaptive-v5-thermal-load.md)
+
+- [13.12 — Упрощённый FB: стендовая регрессия, автотест, нагрузки и длительный HOLD](2026-12-13-s72-fb-simplified-regression.md)
