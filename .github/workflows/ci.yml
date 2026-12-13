@@ -28,6 +28,12 @@ jobs:
           /tmp/s72-adc-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DOUT_GAIN_Q14=16262UL -DOUT_OFFSET_MV=-20 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-cal-test
           /tmp/s72-adc-cal-test
+      - name: Automatic sequence host regression
+        run: |
+          for max in 12000 13500; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DS72_TEST_MAX_MV=${max}U test/host/test_autotest.c -o /tmp/s72-autotest
+            /tmp/s72-autotest
+          done
       - name: Adaptive FB synthetic model comparison
         run: |
           gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude test/host/test_adaptive.c -lm -o /tmp/s72-adaptive-test
@@ -45,8 +51,18 @@ jobs:
           git restore platformio.ini
       - name: AVR build (s72-uart)
         run: pio run -e s72-uart
+      - name: AVR build (s72-autotest)
+        run: pio run -e s72-autotest
+      - name: AVR build (s72-autotest upper range)
+        run: |
+          sed -i 's/-DS72_TEST_MAX_MV=12000U/-DS72_TEST_MAX_MV=13500U/' platformio.ini
+          pio run -e s72-autotest
+          git restore platformio.ini
+          pio run -e s72-autotest
       - uses: actions/upload-artifact@v4
         with:
           name: rev2-fb-bench-builds
-          path: .pio/build/s72-uart/firmware.hex
+          path: |
+            .pio/build/s72-uart/firmware.hex
+            .pio/build/s72-autotest/firmware.hex
           if-no-files-found: error

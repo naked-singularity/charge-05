@@ -2,6 +2,8 @@ import datetime
 import io
 import json
 import unittest
+import tempfile
+from pathlib import Path
 
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
@@ -164,6 +166,27 @@ class TUITest(unittest.TestCase):
         s.ingest(row(0, loop=3, ts="2026-12-12T08:55:49.625971+00:00"),1,None)
         self.assertEqual(s.hold.primary,1)
         self.assertIn("TO HOLD: 1.000s",s.hold.display())
+
+    def test_separate_test_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            s=State(path=Path(tmp)/"session.jsonl")
+            origin=datetime.datetime(2026,12,13,tzinfo=datetime.timezone.utc)
+            def send(seq,**kw):
+                s.ingest(row(seq,ts=(origin+datetime.timedelta(seconds=seq/10)).isoformat(),**kw),seq/10,None)
+            send(1,test_state="READY",target_mv=0,mode="IDLE")
+            send(2,test_state="RUNNING",target_mv=12000,mode="ADJUST",event=["TEST_START","TARGET"])
+            send(3,test_state="RUNNING",target_mv=12000,mode="HOLD")
+            send(4,test_state="DONE",target_mv=0,mode="IDLE",event=["TEST_END"])
+            send(5,test_state="RUNNING",target_mv=12000,mode="ADJUST",event=["TEST_START","TARGET"])
+            send(6,test_state="FAILED",target_mv=0,mode="IDLE",event=["TEST_END","TOUCH_LONG"])
+            send(7,test_state="RUNNING",target_mv=12000,mode="ADJUST",event=["TEST_START","TARGET"])
+            send(9,test_state="DONE",target_mv=0,mode="IDLE",seq_gap=1,event=["TEST_END"])
+            summaries=[json.loads(p.read_text()) for p in Path(tmp).glob("*.summary.json")]
+            self.assertCountEqual([x["status"] for x in summaries],["done","failed","telemetry gap/reset"])
+            for item in summaries:
+                self.assertTrue((Path(tmp)/item["raw"]).exists())
+                self.assertTrue((Path(tmp)/item["hold"]).exists())
+            self.assertEqual(next(x for x in summaries if x["status"]=="done")["frames"],3)
 
     def test_scroll_and_snapshots(self):
         s = State()

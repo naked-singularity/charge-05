@@ -53,6 +53,8 @@ def validate(line):
             raise ValueError(key)
     if row.get("adc_calibrated") is not None and type(row["adc_calibrated"]) is not bool:
         raise ValueError("adc_calibrated")
+    if row.get("test_state") not in (None, "READY", "RUNNING", "DONE", "FAILED"):
+        raise ValueError("test_state")
     if row["mode"] not in MODES or row["fault"] not in FAULTS:
         raise ValueError("mode/fault")
     if not isinstance(row["event"], list) or not all(isinstance(x, str) for x in row["event"]):
@@ -172,7 +174,7 @@ class HoldTiming:
         changed = old is not None and old["target_mv"] != row["target_mv"]
         # The first frame may be a genuine accepted button event. A plain
         # first ADJUST/HOLD sample is not evidence of when adjustment began.
-        explicit_start = old is None and "TARGET" in event and "TOUCH_SHORT" in event
+        explicit_start = old is None and "TARGET" in event and ("TOUCH_SHORT" in event or "TEST_START" in event)
         if changed or explicit_start:
             self.finish(stamp, "superseded")
             self.primary = self.rehold = None
@@ -204,8 +206,85 @@ class HoldTiming:
         return text
 
 
+class TestReports:
+    """Separate files for witnessed test runs; raw session is independent."""
+    def __init__(self, path, log):
+        self.path, self.log = path, log
+        self.raw = self.hold_file = self.timing = None
+        self.previous = None
+        self.run_path = None
+        self.start = None
+        self.count = 0
+
+    def finish(self, status, row=None):
+        if self.raw is None:
+            return
+        self.timing.interrupt(status)
+        self.raw.close()
+        self.hold_file.close()
+        summary = dict(status=status, start_ts=self.start, end_ts=row["ts"] if row else None,
+                       frames=self.count, raw=self.run_path.name,
+                       hold=self.run_path.stem+"-hold.jsonl")
+        try:
+            self.run_path.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2)+"\n")
+            self.log("TEST REPORT "+self.run_path.name+" | "+status, "event" if status=="done" else "warn")
+        except OSError as exc:
+            self.log("TEST report summary failed: "+str(exc), "warn")
+        self.raw = self.hold_file = self.timing = None
+        self.previous = None
+
+    def observe(self, row):
+        if self.path is None:
+            return
+        state = row.get("test_state")
+        old = self.previous
+        self.previous = row
+        if self.raw is not None:
+            gap = bool(row["seq_gap"]) or row["boot"]
+            if old is not None:
+                elapsed=(dt.datetime.fromisoformat(row["ts"])-dt.datetime.fromisoformat(old["ts"])).total_seconds()
+                gap |= ((row["seq"]-old["seq"]) & 65535)!=1 or not 0 < ((row["loop"]-old["loop"]) & 65535)<32768
+                gap |= elapsed<0 or elapsed>=STALE
+            if gap or state is None:
+                self.finish("telemetry gap/reset")
+                return
+        if "TEST_START" in row["event"] and state=="RUNNING" and not row["boot"] and not row["seq_gap"]:
+            self.finish("superseded")
+            self.previous = row
+            stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            self.run_path=self.path.with_name(self.path.stem+"-test-"+stamp+".jsonl")
+            try:
+                self.raw=self.run_path.open("xb",buffering=0)
+                self.hold_file=self.run_path.with_name(self.run_path.stem+"-hold.jsonl").open("xb",buffering=0)
+            except OSError as exc:
+                if self.raw is not None:
+                    self.raw.close()
+                self.raw=self.hold_file=None
+                self.log("TEST report open failed: "+str(exc),"warn")
+                return
+            self.start=row["ts"]
+            self.count=0
+            self.timing=HoldTiming(lambda *args: None,self.hold_file)
+            self.log("TEST REPORT "+self.run_path.name,"event")
+        if self.raw is not None:
+            try:
+                self.raw.write((json.dumps(row,separators=(",",":"))+"\n").encode("ascii"))
+                self.count+=1
+                self.timing.observe(row)
+                if row["fault"]!="NONE" or row["frozen"]:
+                    self.finish("fault",row)
+                elif state in ("DONE","FAILED"):
+                    self.finish("done" if state=="DONE" and "TEST_END" in row["event"]
+                                else "failed" if state=="FAILED" else "missing end event",row)
+            except OSError as exc:
+                self.log("TEST report write failed: "+str(exc),"warn")
+                self.raw.close()
+                self.hold_file.close()
+                self.raw=self.hold_file=self.timing=None
+
+
 class State:
-    def __init__(self, hold_log=None):
+    def __init__(self, hold_log=None, path=None):
         self.row = None
         self.last = None
         self.connected = False
@@ -220,6 +299,7 @@ class State:
         self.follow = True
         self.show_samples = False
         self.hold = HoldTiming(self.log, hold_log)
+        self.tests = TestReports(path,self.log)
 
     def log(self, message, level="info"):
         self.events.append((dt.datetime.now().strftime("%H:%M:%S"), level, clean(message)))
@@ -230,6 +310,7 @@ class State:
         self.connected = connected
         if not connected:
             self.hold.interrupt("disconnected")
+            self.tests.finish("disconnected")
             self.samples.clear()
         self.log(message, "info" if connected else "warn")
 
@@ -284,6 +365,7 @@ class State:
             self.resets += 1
             self.samples.clear()
         self.hold.observe(row)
+        self.tests.observe(row)
         self.samples.append((now, row))
         self.prune(now)
         status = (f"{row['mode']} OUT={voltage(row['out_mv'])} "
@@ -300,6 +382,7 @@ class State:
         if line is None:
             self.invalid += 1
             self.hold.interrupt("oversized record")
+            self.tests.finish("oversized record")
             self.log("Oversized JSONL record discarded", "warn")
             return
         if raw is not None:
@@ -309,6 +392,7 @@ class State:
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             self.invalid += 1
             self.hold.interrupt("invalid record")
+            self.tests.finish("invalid record")
             self.log("Invalid JSONL record (see raw log)", "warn")
             return
         self.accept(row, now)
@@ -353,7 +437,7 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         put(3, split, f"TARGET  {voltage(row['target_mv'])}", value_attr)
         put(4, 2, f"ERROR   {signed(row['error_mv'])}", value_attr)
         put(4, split, f"PWM     {row['pwm_pct']:.3f}% ({row['pwm_counts']}/4096)", value_attr)
-        put(5, 2, f"MODE    {row['mode']}", value_attr)
+        put(5, 2, f"MODE    {row['mode']}" + (" / TEST "+row["test_state"] if row.get("test_state") else ""), value_attr)
         put(5, split, f"FAULT   {row['fault']}", fault_color)
         put(6, 2, f"VGS     {voltage(row['gate_mv'])}", value_attr)
         put(6, split, f"ADJ     {voltage(row['adj_mv'])}", value_attr)
@@ -401,7 +485,7 @@ def run(screen, args, path, raw, hold_log=None):
                                         ("info", curses.COLOR_WHITE)), 1):
             curses.init_pair(i, fg, bg)
             colors[name] = curses.color_pair(i) | (curses.A_BOLD if name in ("error", "warn") else 0)
-    state = State(hold_log)
+    state = State(hold_log,path)
     state.show_samples = args.snapshots
     endpoint = f"{args.host}:{args.port}"
     sock = None
@@ -475,6 +559,7 @@ def run(screen, args, path, raw, hold_log=None):
                 state.last_summary = None
     finally:
         state.hold.interrupt("monitor exited")
+        state.tests.finish("monitor exited")
         if sock is not None:
             sock.close()
 

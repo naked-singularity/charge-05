@@ -15,6 +15,9 @@ static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_gate=UINT16_MAX,u_adj=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
 static uint8_t u_last_fault,u_last_mode=255,u_pending;
+#ifdef S72_AUTOTEST
+static uint8_t u_test_status;
+#endif
 static void uart_init(void)
 {
     USART0.CTRLB=0;
@@ -79,6 +82,9 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_vdd); uart_word(28,u_ref);
     u_frame[30]=ADC_CALIBRATED;
+#ifdef S72_AUTOTEST
+    u_frame[30]|=0x80U|(u_test_status<<1); /* persistent state; old CAL bit unchanged */
+#endif
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;

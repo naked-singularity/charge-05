@@ -7,3 +7,5 @@
 [Стенд](rev.2/fb-breadboard-bench.md), [UART](rev.2/fb-bench-uart.md), [TUI](rev.2/fb-bench-platformio-monitor.md). Это не основная firmware зарядки; только контролируемые испытания без АКБ/инвертора.
 
 [Adaptive FB v2](rev.2/adaptive-fb-v2.md): recovery after noisy reverse pair, bounded cumulative upper-region probe, same UART and fault thresholds. v1 retained as historical comparison. CI 49077183450 PASS; 3750/4096B Flash, 70/256B static SRAM. Physical v2 tests pending.
+
+13.12: добавлен отдельный `s72-autotest` по указанию пользователя; default `s72-uart` прежний Adaptive v2. [Автотест](rev.2/fb-autotest.md), общий ADC accumulator и оптимизация AVR prologues. CI pending.

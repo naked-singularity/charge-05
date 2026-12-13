@@ -11,7 +11,7 @@ SYNC_V2 = b"\xa5\x5b"
 SIZE_V2 = 32
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL")
 FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC")
-EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM")
+EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM", "TEST_START", "TEST_END")
 
 def crc8(data):
     crc = 0
@@ -67,6 +67,8 @@ def decode(payload):
     vdd, ref, calibrated = struct.unpack("<HHB", payload[24:]) if len(payload)==29 else (65535,65535,None)
     return dict(vdd_mv=valid(vdd), intref_sum=valid(ref),
                 adc_calibrated=None if calibrated is None else bool(calibrated & 1),
+                test_state=("READY", "RUNNING", "DONE", "FAILED")[(calibrated >> 1) & 3]
+                    if calibrated is not None and calibrated & 128 else None,
                 seq=seq, loop=tick, boot=bool(mode & 128),
                 mode=MODES[mode & 127] if (mode & 127) < len(MODES) else "UNKNOWN",
                 fault=FAULTS[fault] if fault < len(FAULTS) else "UNKNOWN",

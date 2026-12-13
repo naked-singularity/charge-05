@@ -16,3 +16,5 @@
 - Adaptive FB v1 в единственном s72-uart: bounded local gain/flat search, late-window settling, прежние ADC/fault/UART, без EEPROM/PID; Auto v4 frozen baseline.
 
 - Adaptive FB v2: recovery from noisy reverse evidence, bounded cumulative upper-region step, unchanged ADC/fault/UART/hardware. 450mA v1 load confirmed, minimal decoupling recommendations documented.
+
+- S72 autotest explicit additional env; ADC accumulator shared, AVR prologues optimization, automatic per-run TUI logs, documented actual supply caps.

@@ -9,6 +9,9 @@
 #include <avr/cpufunc.h>
 #include <util/delay.h>
 #include "s72_uart.h"
+#ifdef S72_AUTOTEST
+#include "s72_autotest.h"
+#endif
 static uint8_t u_fault, u_sense_tick, u_sense_select;
 
 #define PWM PIN3_bm
@@ -60,6 +63,17 @@ static uint16_t read_adc(void)
     ADC0.INTFLAGS = ADC_RESRDY_bm;
     return r;
 }
+/* Common conversion accumulator; each caller retains its mux/discard policy. */
+static __attribute__((noinline)) uint16_t adc_sum(uint8_t n)
+{
+    uint16_t sum=0;
+    while (n--) {
+        uint16_t a=read_adc();
+        if (a>1023U) return UINT16_MAX;
+        sum+=a;
+    }
+    return sum;
+}
 /* A failed restore conversion makes the next control sample invalid. */
 static uint8_t adc_restore_failed;
 /* Refresh before every control sample, including boot. No stale fallback. */
@@ -67,12 +81,7 @@ static uint8_t refresh_vdd(void)
 {
     u_ref=UINT16_MAX; u_vdd=UINT16_MAX;
     ADC0.MUXPOS=ADC_MUXPOS_INTREF_gc;
-    uint16_t sum=read_adc()>1023U ? UINT16_MAX : 0;
-    for (uint8_t i=0;i<16 && sum!=UINT16_MAX;i++) {
-        uint16_t a=read_adc();
-        if (a>1023U) sum=UINT16_MAX;
-        else sum+=a;
-    }
+    uint16_t sum=read_adc()>1023U ? UINT16_MAX : adc_sum(16);
     ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
     if (read_adc()>1023U) return 0;
     u_ref=sum;
@@ -81,15 +90,11 @@ static uint8_t refresh_vdd(void)
 }
 static uint16_t read_mv(void)
 {
-    uint16_t sum = 0;
     u_raw=UINT16_MAX;
     if (adc_restore_failed) return UINT16_MAX;
     if (!refresh_vdd()) return UINT16_MAX;
-    for (uint8_t i=0;i<16;i++) {
-        uint16_t sample=read_adc();
-        if (sample>1023U) return UINT16_MAX;
-        sum+=sample;
-    }
+    uint16_t sum=adc_sum(16);
+    if (sum==UINT16_MAX) return sum;
     uint16_t mv=compensated_out(sum,u_vdd);
     if (mv==UINT16_MAX) return mv;
     u_raw=sum; u_mv=mv;
@@ -100,12 +105,7 @@ static uint16_t read_mv(void)
 static uint16_t sense_mv(uint8_t mux)
 {
     ADC0.MUXPOS=mux;
-    uint16_t sum=read_adc()>1023U ? UINT16_MAX : 0;
-    for (uint8_t i=0;i<4 && sum!=UINT16_MAX;i++) {
-        uint16_t a=read_adc();
-        if (a>1023U) { sum=UINT16_MAX; break; }
-        sum+=a;
-    }
+    uint16_t sum=read_adc()>1023U ? UINT16_MAX : adc_sum(4);
     ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
     if (read_adc()>1023U) {
         adc_restore_failed=1;
@@ -122,7 +122,11 @@ int main(void)
     uint8_t phase=0, fault=FAULT_NONE, last_mode=255;
     Touch touch={1,0,0,0,0};
     uint8_t ticks=0;
+    #ifdef S72_AUTOTEST
+    TestRun test={0};
+    #else
     uint8_t ack=0;
+    #endif
     Control control={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
@@ -146,6 +150,9 @@ int main(void)
         if (!fault) fault=sample_fault(mv,0);
         if (fault) {
             if (!u_fault) {
+#ifdef S72_AUTOTEST
+                if (u_test_status==TEST_RUNNING) { u_test_status=TEST_FAILED; uart_event=128U; }
+#endif
                 u_fault=fault;
                 u_fault_duty=duty;
                 u_fault_target=target;
@@ -161,6 +168,19 @@ int main(void)
             uart_event=event;
             /* Calibration-only build: report button events, never raise PWM. */
             if (!ADC_CALIBRATED) event=0;
+#ifdef S72_AUTOTEST
+            if ((event==1 && u_test_status==TEST_READY) ||
+                (event==2 && u_test_status>=TEST_DONE)) {
+                test=(TestRun){1,0,0};
+                u_test_status=TEST_RUNNING; uart_event|=64U;
+                target=FIRST_MV; duty=0; pwm_set(0);
+                ticks=0; early_mv=UINT16_MAX; control_reset(&control);
+            } else if (event==2 && u_test_status==TEST_RUNNING) {
+                u_test_status=TEST_FAILED; uart_event|=128U;
+                target=0; duty=0; pwm_set(0);
+                ticks=0; early_mv=UINT16_MAX; control_reset(&control);
+            }
+#else
             if (event==2) {
                 duty=0; pwm_set(0);
                 target=0; ticks=0; control_reset(&control); early_mv=UINT16_MAX;
@@ -174,6 +194,7 @@ int main(void)
                     ack=16; // distinct short on/off acknowledgment
                 } // at maximum, ignore click without losing settled state
             }
+#endif
             /* 10uF: tau ~50ms (10k pull-down).
                ADC/fault checks stay in the fast loop. */
             ++ticks;
@@ -181,13 +202,34 @@ int main(void)
             if (ticks>=AUTO_TICKS) {
                 ticks=0; duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
                 early_mv=UINT16_MAX;
+#ifdef S72_AUTOTEST
+                if (u_test_status==TEST_RUNNING) {
+                    uint8_t result=test_tick(&test,control.settled);
+                    if (result!=TEST_RUNNING) {
+                        u_test_status=result; uart_event|=128U;
+                    }
+                    uint16_t next=result==TEST_RUNNING ? test_target(test.stage) : 0;
+                    if (next!=target) {
+                        target=next; control_reset(&control);
+                        if (!target) { duty=0; pwm_set(0); }
+                    }
+                }
+#endif
             }
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
+#ifdef S72_AUTOTEST
+        if (!fault) {
+            if (u_test_status==TEST_RUNNING) on=phase%20U<10U;
+            else if (u_test_status==TEST_DONE) on=1;
+            else if (u_test_status==TEST_FAILED) on=phase%100U<8U || (phase%100U>=16U && phase%100U<24U);
+        }
+#else
         if (fault) ack=0;
         else if (ack) { on=ack>8; if (!--ack) phase=0; }
+#endif
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
         if (!fault && ++u_sense_tick>=5) {
