@@ -170,7 +170,7 @@ int main(void)
                 /* Only the zero->active transition can preload. Recheck
                    unloaded current immediately; a failed ADC restore must
                    not permit an assist. */
-                start.ceiling=0; start.wait=0;
+                start.ceiling=0;
                 if (!target && !duty && start_ready(&start,requested,mv)) {
                     u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
                     if (!adc_restore_failed && start_unloaded(u_current)) {
@@ -188,12 +188,11 @@ int main(void)
                 duty=0; pwm_set(0);
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
             }
-            if (assist==3) { duty=start_step(&start,duty,mv); pwm_set(duty); }
             if (!assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
                 if (control_due(&control,groups,target,mv,early_mv)) {
-                    duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
+                    duty=auto_next_mapped(&control,duty,target,mv,early_mv,start.ceiling); pwm_set(duty);
                     groups=0;
                 }
                 early_mv=mv;
