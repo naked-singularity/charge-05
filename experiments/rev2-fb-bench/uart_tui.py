@@ -8,10 +8,11 @@ import json
 import math
 from pathlib import Path
 import socket
+import subprocess
+import sys
 import time
 
 WINDOW = 5.0
-GRAPH_WINDOW = 30.0
 STALE = 2.0
 MAX_LINE = 65536
 NUMERIC = ("out_mv", "target_mv", "error_mv", "pwm_counts", "pwm_pct",
@@ -49,11 +50,14 @@ def validate(line):
             raise ValueError(key)
         if key != "pwm_pct" and type(value) is not int:
             raise ValueError(key)
-    for key in ("vdd_mv", "intref_sum"):
+    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    if row.get("adc_calibrated") is not None and type(row["adc_calibrated"]) is not bool:
-        raise ValueError("adc_calibrated")
+    for key in ("adc_calibrated", "current_calibrated"):
+        if row.get(key) is not None and type(row[key]) is not bool:
+            raise ValueError(key)
+    if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
+        raise ValueError("current_adc_sum")
     if row.get("test_state") not in (None, "READY", "RUNNING", "DONE", "FAILED"):
         raise ValueError("test_state")
     if row["mode"] not in MODES or row["fault"] not in FAULTS:
@@ -291,8 +295,6 @@ class State:
         self.last = None
         self.connected = False
         self.samples = deque(maxlen=2000)
-        self.history = deque(maxlen=2000)
-        self.show_graphs = True
         self.events = deque(maxlen=1000)
         self.total = 0
         self.invalid = 0
@@ -316,7 +318,6 @@ class State:
             self.hold.interrupt("disconnected")
             self.tests.finish("disconnected")
             self.samples.clear()
-            self.history.clear()
         self.log(message, "info" if connected else "warn")
 
     def age(self, now):
@@ -338,7 +339,7 @@ class State:
         vals = []
         for _, row in self.samples:
             keys = ("out_mv", "interval_min_mv", "interval_max_mv") if key == "out_mv" else (key,)
-            vals.extend(row[k] for k in keys if row[k] is not None)
+            vals.extend(row[k] for k in keys if row.get(k) is not None)
         return (min(vals), max(vals)) if vals else (None, None)
 
     def rate(self):
@@ -351,7 +352,6 @@ class State:
         old = self.row
         if self.last is not None and now - self.last >= STALE:
             self.samples.clear()
-            self.history.clear()
             self.log("Telemetry resumed")
         self.row, self.last = row, now
         self.total += 1
@@ -370,21 +370,6 @@ class State:
         if old is not None and row["boot"] and not old["boot"]:
             self.resets += 1
             self.samples.clear()
-        # Graphs use source time, not TCP arrival time. Never join across
-        # a reset, missing frame, clock jump, fault or invalid record.
-        stamp = dt.datetime.fromisoformat(row["ts"]).timestamp()
-        if old is not None:
-            delta = stamp - dt.datetime.fromisoformat(old["ts"]).timestamp()
-            if (row["seq_gap"] or (row["seq"]-old["seq"]) & 65535 != 1
-                    or not 0 < ((row["loop"]-old["loop"]) & 65535) < 32768
-                    or not 0 <= delta < STALE):
-                self.history.clear()
-        if row["boot"] or row["frozen"] or row["fault"] != "NONE":
-            self.history.clear()
-        else:
-            self.history.append((stamp,row))
-            while self.history and self.history[0][0] < stamp-GRAPH_WINDOW:
-                self.history.popleft()
         self.hold.observe(row)
         self.tests.observe(row)
         self.samples.append((now, row))
@@ -402,7 +387,6 @@ class State:
     def ingest(self, line, now, raw):
         if line is None:
             self.invalid += 1
-            self.history.clear()
             self.hold.interrupt("oversized record")
             self.tests.finish("oversized record")
             self.log("Oversized JSONL record discarded", "warn")
@@ -413,7 +397,6 @@ class State:
             row = validate(line)
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             self.invalid += 1
-            self.history.clear()
             self.hold.interrupt("invalid record")
             self.tests.finish("invalid record")
             self.log("Invalid JSONL record (see raw log)", "warn")
@@ -473,29 +456,49 @@ def make_colors():
     return colors
 
 
-def graph_rows(h,w,enabled):
-    # Seven fixed rows plus up to five extra plotting rows; leave log space.
-    return min(12,h-23) if enabled and w>=90 and h>=30 else 0
+def current_text(row):
+    value = row.get("current_ma")
+    if value is None:
+        return "--"
+    return f"{value/1000:.3f} A" + ("" if row.get("current_calibrated") else " EST")
 
 
-def graph_grid(history,width,height,series,lo,hi):
-    """Rasterize actual sample points, no interpolation or zero fill.
-    Multiple samples may occupy one cell. Latest visible window ends at last
-    source timestamp; target=0 is omitted by its series getter."""
-    cells = [[0]*width for _ in range(height)]
-    if not history:
-        return cells
-    right = history[-1][0]
-    for stamp,row in history:
-        x = round((stamp-right+GRAPH_WINDOW)*(width-1)/GRAPH_WINDOW)
-        if not 0<=x<width:
-            continue
-        for bit,getter in series:
-            val = getter(row)
-            if val is not None:
-                y = round((hi-min(hi,max(lo,val)))*(height-1)/(hi-lo))
-                cells[y][x] |= bit
-    return cells
+class GraphWindow:
+    """One optional graphics process reading only the local session log.
+    The TUI never blocks on graphics or opens another UART connection."""
+    def __init__(self,path,log):
+        self.path,self.log=path,log
+        self.proc=None
+
+    def toggle(self):
+        if self.proc is not None and self.proc.poll() is None:
+            self.close()
+            return
+        if self.path is None:
+            self.log("Graphs require recording (not --no-log)","warn")
+            return
+        try:
+            with self.path.with_name("graphs.log").open("ab") as errors:
+                self.proc=subprocess.Popen([sys.executable,str(Path(__file__).with_name("uart_graphs.py")),
+                                            str(self.path)],stdin=subprocess.DEVNULL,
+                                           stdout=errors,stderr=errors)
+            self.log("Graphics window started; errors: graphs.log","info")
+        except OSError as exc:
+            self.log(f"Graphics launch failed: {exc}","warn")
+
+    def check(self):
+        if self.proc is not None:
+            code=self.proc.poll()
+            if code is not None:
+                if code:
+                    self.log("Graphics exited with error; see graphs.log / install Qt dependencies","warn")
+                self.proc=None
+
+    def close(self):
+        if self.proc is not None and self.proc.poll() is None:
+            self.proc.terminate()
+            # Avoid stalling the monitoring loop. Child exits independently.
+        self.proc=None
 
 
 def draw(screen, state, endpoint, path, now, colors, paused=False):
@@ -512,8 +515,8 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
     def rule(y,title):
         put(y,0,"-- "+title+" "+"-"*w,colors["dim"])
 
-    if h<22 or w<60:
-        put(0,0,"Charge-05 | resize terminal to >= 60 x 22",colors["warn"])
+    if h<23 or w<60:
+        put(0,0,"Charge-05 | resize terminal to >= 60 x 23",colors["warn"])
         put(1,0,"Q quit | data reception and logging continue")
         screen.refresh()
         return
@@ -545,65 +548,41 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         field(4,split,"PWM",f"{row['pwm_pct']:.3f}% ({row['pwm_counts']}/4096)")
         field(5,2,"MODE",row["mode"]+(" / TEST "+row["test_state"] if row.get("test_state") else ""),style["mode"])
         field(5,split,"FAULT",row["fault"],style["fault"])
-    put(6,2,state.hold.display(),colors["target"] if live else colors["dim"])
-    rule(7,"CONTROL VALUES")
     if row is not None:
-        field(8,2,"VGS",voltage(row["gate_mv"]))
-        field(8,split,"ADJ",voltage(row["adj_mv"]))
-        field(9,2,"ADC_SUM",number(row["adc_sum"]))
-        field(9,split,"INTREF_SUM",number(row.get("intref_sum")),pad=11)
+        current = row.get("current_ma")
+        power = row.get("power_mw")
+        current_attr=colors["warn"] if live and current is not None and not row.get("current_calibrated") else value_attr
+        field(6,2,"CURRENT",current_text(row),current_attr)
+        field(6,split,"POWER","--" if power is None else f"{power/1000:.2f} W"+("" if row.get("current_calibrated") else " EST"),current_attr)
+    put(7,2,state.hold.display(),colors["target"] if live else colors["dim"])
+    rule(8,"CONTROL VALUES")
+    if row is not None:
+        field(9,2,"VGS",voltage(row["gate_mv"]))
+        if row.get("current_calibrated") is not None:
+            field(9,split,"ACS_SUM",number(row.get("current_adc_sum")))
+        else:
+            field(9,split,"ADJ",voltage(row["adj_mv"]))
+        field(10,2,"ADC_SUM",number(row["adc_sum"]))
+        field(10,split,"INTREF_SUM",number(row.get("intref_sum")),pad=11)
         cal=row.get("adc_calibrated")
-        field(10,2,"VDD",voltage(row.get("vdd_mv"))+" CAL "+("--" if cal is None else "OK" if cal else "LOCK"),
+        field(11,2,"VDD",voltage(row.get("vdd_mv"))+" CAL "+("--" if cal is None else "OK" if cal else "LOCK"),
               colors["warn"] if live and cal is False else value_attr,pad=4)
-        field(10,split,"EFFECTIVE PWM",number(row["effective_pwm_counts"]),pad=14)
-        put(11,2,f"SEQ {row['seq']}  LOOP {row['loop']}",colors["dim"])
-        put(11,split,f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}",colors["error"] if live and row["frozen"] else colors["dim"])
-    rule(12,"ROLLING 5s (ADC samples, not scope)")
-    for i,(label,key) in enumerate((("OUT","out_mv"),("VGS","gate_mv"),("ADJ","adj_mv"))):
+        field(11,split,"EFFECTIVE PWM",number(row["effective_pwm_counts"]),pad=14)
+        put(12,2,f"SEQ {row['seq']}  LOOP {row['loop']}",colors["dim"])
+        put(12,split,f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}",colors["error"] if live and row["frozen"] else colors["dim"])
+    rule(13,"ROLLING 5s (ADC samples, not scope)")
+    channels=(("OUT","out_mv"),("VGS","gate_mv"),("I","current_ma")) if row and row.get("current_calibrated") is not None else (("OUT","out_mv"),("VGS","gate_mv"),("ADJ","adj_mv"))
+    for i,(label,key) in enumerate(channels):
         lo,hi=state.bounds(key)
         pp="--" if lo is None else str(hi-lo)
-        put(13+i,2,f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV",value_attr)
-    put(16,2,f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}",
-        colors["warn"] if state.gaps or state.invalid else colors["dim"])
-    extra=graph_rows(h,w,state.show_graphs)
-    if extra:
-        rule(17,"HISTORY 30s (received samples)")
-        plot_h=extra-3
-        history=state.history if live else []
-        vals=[v for _,r in history for v in (r["out_mv"],r["target_mv"] or None) if v is not None]
-        # A minimum 100mV vertical span avoids exaggerating tiny ADC noise.
-        if vals:
-            mid=(min(vals)+max(vals))/2
-            lo=min(min(vals)-20,mid-50)
-            hi=max(max(vals)+20,mid+50)
+        if key=="current_ma":
+            amps=lambda v:"--" if v is None else f"{v/1000:.3f} A"
+            put(14+i,2,f"{label:3s}   {amps(lo):>9s} .. {amps(hi):>9s}   PP={pp} mA (EST)",value_attr)
         else:
-            lo,hi=0,15000
-        def panel(x,span,title,series,low,high,fmt,legend):
-            width=span-10
-            put(18,x,title,colors["title"])
-            grid=graph_grid(history,width,plot_h,series,low,high)
-            for i,line in enumerate(grid):
-                y=19+i
-                scale=high-(high-low)*i/(plot_h-1)
-                put(y,x,fmt(scale).rjust(7)+" |",colors["dim"])
-                # Group adjacent identical styles; no per-cell ANSI writes.
-                j=0
-                while j<len(line):
-                    bit=line[j]
-                    k=j+1
-                    while k<len(line) and line[k]==bit:
-                        k+=1
-                    char,style=legend.get(bit,(" ","dim"))
-                    put(y,x+9+j,char*(k-j),colors[style])
-                    j=k
-            put(19+plot_h,x+9,"-30s"+(" "*(width-8))+" now",colors["dim"])
-        panel(1,split-2,"OUT o / TARGET + / BOTH *  (V)",
-              ((1,lambda r:r["out_mv"]),(2,lambda r:r["target_mv"] or None)),
-              lo,hi,lambda v:f"{v/1000:.3f}",{1:("o","ok"),2:("+","target"),3:("*","text")})
-        panel(split,w-split-1,"EFFECTIVE PWM  (%)",
-              ((1,lambda r:None if r["effective_pwm_counts"] is None else r["effective_pwm_counts"]*100/4096),),
-              0,100,lambda v:f"{v:.0f}",{1:("o","pwm")})
-    log_y=17+extra
+            put(14+i,2,f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV",value_attr)
+    put(17,2,f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}",
+        colors["warn"] if state.gaps or state.invalid else colors["dim"])
+    log_y=18
     rule(log_y,"EVENT LOG / "+("FOLLOW" if state.follow else "PAUSED")+
          (" + 1s snapshots" if state.show_samples else ""))
     capacity=max(1,h-log_y-3)
@@ -630,6 +609,9 @@ def run(screen, args, path, raw, hold_log=None):
     retry = 0.0
     paused = False
     state.log("Connecting via existing SSH tunnel")
+    graphs=GraphWindow(path,state.log)
+    if getattr(args,"graphs",False):
+        graphs.toggle()
     try:
         while True:
             now = time.monotonic()
@@ -664,6 +646,7 @@ def run(screen, args, path, raw, hold_log=None):
                         break
                     for line in lines.feed(chunk):
                         state.ingest(line, time.monotonic(), raw)
+            graphs.check()
             if not paused:
                 draw(screen, state, endpoint, path, time.monotonic(), colors)
             key = screen.getch()
@@ -683,20 +666,21 @@ def run(screen, args, path, raw, hold_log=None):
                     state.offset = 0
             elif key in (curses.KEY_UP, curses.KEY_PPAGE):
                 state.follow = False
-                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-20-graph_rows(*screen.getmaxyx(),state.show_graphs))
+                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-21)
                 state.offset = min(max(0, len(state.events)-1), state.offset+step)
             elif key in (curses.KEY_DOWN, curses.KEY_NPAGE):
-                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-20-graph_rows(*screen.getmaxyx(),state.show_graphs))
+                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-21)
                 state.offset = max(0, state.offset-step)
             elif key == curses.KEY_END:
                 state.follow = True
                 state.offset = 0
             elif key in (ord("g"), ord("G")):
-                state.show_graphs = not state.show_graphs
+                graphs.toggle()
             elif key in (ord("s"), ord("S")):
                 state.show_samples = not state.show_samples
                 state.last_summary = None
     finally:
+        graphs.close()
         state.hold.interrupt("monitor exited")
         state.tests.finish("monitor exited")
         if sock is not None:
@@ -729,6 +713,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--log", type=Path, help="custom JSONL basename and parent of a new session directory")
     parser.add_argument("--no-log", action="store_true", help="disable recording")
+    parser.add_argument("--graphs", action="store_true", help="open optional Qt graphics window at startup")
     parser.add_argument("--snapshots", action="store_true", help="show 1s snapshots in event log")
     args = parser.parse_args()
     if args.log and args.no_log:
