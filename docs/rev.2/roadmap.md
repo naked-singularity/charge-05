@@ -55,3 +55,5 @@
 13.12 после v5: [актуальный handoff/очередь](bench-handoff.md), [ADR-0044](../decisions/0044-rev2-current-first-thermal-priorities.md). Приоритет простоты, регулирования тока и предотвращения нагрева; искусственный нагрев проверен как возмущение. Вентилятор планируется, детали не утверждены; расширение диапазона отдельно при готовности пользователя. Старые записи выше — хронология, не текущий список незакрытых тестов.
 
 13.12: [Упрощение FB](fb-simplification.md) и [стендовая регрессия](../measurements/2026-12-13-s72-fb-simplified-regression.md) завершены в согласованном диагностическом объёме. [ADR-0045](../decisions/0045-s72-shared-evidence.md). Следующий этап — отдельное согласование верхнего диапазона либо current-first контракта; не менять уставки/пины автоматически.
+
+13.12: user chose upper-range research, external Rlim first. [First-stage plan](lrs100-upper-range-plan.md), not authorization for operation beyond verified envelope. No changes to code or hardware confirmed.

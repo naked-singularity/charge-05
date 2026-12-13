@@ -35,3 +35,7 @@ New chat in Charge-05 project: "Продолжаем Charge-05, rev-2. Проч�
 ## Simplification completed
 
 [Audit](fb-simplification.md), [physical regression](../measurements/2026-12-13-s72-fb-simplified-regression.md). CI49117956890 PASS, 3876/4046B Flash; exact v5 host trace/models and partial physical validation. rev-2 accepted for diagnostic bench; v5 preserved at 2c45bc7. 3.5KiB goal unmet, no further unsafe simplification. Next stage requires separate agreement on upper-range hardware or current regulation contract. No firmware/hardware changes beyond verified candidate.
+
+## Current next stage
+
+User selected upper-range research; [calculation and first-stage plan](lrs100-upper-range-plan.md) supersedes only the earlier sequencing. No changed nominal confirmed; current firmware/OVP intact. Four output caps are documented replaced with 35V, remaining ratings/thermal/ripple not fully qualified. Verify common82 and Rlim step before internal Rpar modification. NTC optional for short no-load characterization, required thermal instrumentation for later loaded qualification.
