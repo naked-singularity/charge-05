@@ -51,7 +51,7 @@ static uint8_t uart_crc(uint8_t crc,uint8_t b)
         crc=(uint8_t)((crc<<1)^((crc&0x80U)?7U:0U));
     return crc;
 }
-static __attribute__((noinline)) void uart_word(uint8_t at,uint16_t v)
+static void uart_word(uint8_t at,uint16_t v)
 {
     u_frame[at]=(uint8_t)v; u_frame[at+1]=(uint8_t)(v>>8);
 }

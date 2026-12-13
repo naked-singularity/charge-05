@@ -117,17 +117,16 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
 {
     if (groups>=CONTROL_SLOW) return 1;
     if (groups<CONTROL_FAST) return 0;
-    if (groups==CONTROL_NORMAL) {
-        if (s->settled || mv>=target) return 1;
-        return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) &&
-               voltage_error(mv,early)<=12U; /* require smaller late motion before shortening */
-    }
-    if (s->settled || mv>=target || (uint16_t)(target-mv)<=ENTER_MV ||
-        !s->valid || voltage_error(mv,early)>ADAPT_NOISE_MV ||
+    if (s->settled || mv>=target) return groups==CONTROL_NORMAL;
+    uint16_t motion=voltage_error(mv,early);
+    if (groups==CONTROL_NORMAL)
+        return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) && motion<=12U;
+    uint16_t error=target-mv;
+    if (error<=ENTER_MV || !s->valid || motion>ADAPT_NOISE_MV ||
         voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) return 0;
-    return (mv<ADAPT_DEAD_MV && (uint16_t)(target-mv)>=1600U && s->flat>=2U &&
+    return (mv<ADAPT_DEAD_MV && error>=1600U && s->flat>=2U &&
             s->gain<=ADAPT_GAIN_DEFAULT) ||
-           (mv>=ADAPT_UPPER_MV && (uint16_t)(target-mv)<=250U && s->boost);
+           (mv>=ADAPT_UPPER_MV && error<=250U && s->boost);
 }
 
 static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
@@ -285,7 +284,9 @@ static uint8_t led_on(uint8_t mode, uint8_t phase)
     uint8_t p=phase>=100U ? phase-100U : phase; /* phase is 0..199 */
     switch (mode) {
     case LED_IDLE: return phase<8; // 80ms every 2s in auto
-    case LED_REGULATING: return phase%20U<10; // 100ms on/off
+    case LED_REGULATING:
+        while (p>=20U) p-=20U;
+        return p<10U; // same 20-loop pattern
     case LED_STABLE: return 1;
     case LED_LIMIT: return phase<30 || (phase>=60 && phase<90);
     case LED_OVERVOLT: return p<8 || (p>=16 && p<24);

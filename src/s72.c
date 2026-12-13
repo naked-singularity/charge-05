@@ -205,11 +205,12 @@ int main(void)
                     if (u_test_status==TEST_RUNNING) {
                         uint8_t result=test_tick(&test,target,control.settled,groups);
                         if (result!=TEST_RUNNING) {
-                            u_test_status=result; uart_event|=128U;
-                        }
-                        uint16_t next=result==TEST_RUNNING ? test_target(test.stage) : 0;
-                        if (next!=target) {
-                            target=next; control_reset(&control);
+                            if (result==TEST_ADVANCE)
+                                target=test_next_target(test.stage,target);
+                            else {
+                                u_test_status=result; uart_event|=128U; target=0;
+                            }
+                            control_reset(&control);
                             if (!target) { duty=0; pwm_set(0); }
                         }
                     }
