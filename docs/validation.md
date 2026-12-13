@@ -113,4 +113,6 @@
 
 - Monitor CLI migration and new-session rotation: test coverage for old/new files, partial JSONL boundary, interrupted autotest, no-log; CI 49098966324 PASS (25 Python regression + 4 Qt smoke tests; all AVR builds). No MCU/bridge changes. Actual SSH setup on user's host and native Wayland not tested.
 
-- ACS712 decoder-only two-point calibration: independent physical reference checks at 0.45/0.23A errors +26/+11mA in offline recalculation. New host tests cover zero, signed current, representative values, legacy, rails/sentinel, fault and boot. CI 49106637862: host C and UART decoder/bridge/TUI tests PASS; remaining checks not yet complete at publication. Actual updated decoder on axon not yet verified.
+- ACS712 decoder-only two-point calibration: independent physical reference checks at 0.45/0.23A errors +26/+11mA in offline recalculation. New host tests cover zero, signed current, representative values, legacy, rails/sentinel, fault and boot. CI 49106637862 PASS (25 regression + 4 Qt tests, all AVR builds). Actual updated decoder on axon not yet verified.
+
+- Single-strip dynamic 12V run, user log: [measurements](measurements/2026-12-13-s72-adaptive-v4-heating-strip.md); actual calibrated decoder id present, zero plausible, no external reference on this run. Partial physical v4 qualification, not safety or full thermal validation.

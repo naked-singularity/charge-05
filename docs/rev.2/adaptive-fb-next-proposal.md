@@ -42,3 +42,5 @@ User corrected cold strip to 3.1A at12V DMM (37.2W); panel MAXHOME underreads ~3
 13.12: [first ACS712 logs](../measurements/2026-12-13-s72-acs712-first-loads.md), nominal I available; gain calibration remains open, use only diagnostic. Noise analysis suggests host display EMA0.5–1s retaining raw; no changes to controller.
 
 13.12: [ACS712 calibration](../measurements/2026-12-13-s72-acs712-calibration.md) independent checks within practical target; decoder-only deployment pending. After quick zero/one-load verification resume dynamic load and Adaptive FB qualification. No current feedback yet.
+
+13.12: [single strip dynamic load](../measurements/2026-12-13-s72-adaptive-v4-heating-strip.md) 12V, 3.296→2.721A, loaded278s, connect11.615V/REHOLD3.224s, remove12.300V/REHOLD2.521s, one small drift correction; no fault/gap. Existing removal already reacts in next sampled frame; focus bounded recovery, not blanket faster scheduler, and Flash simplification. No need narrow HOLD based on this run. Adequate baseline for v5 proposal, no approval or implementation yet; 13V longer HOLD optional, high current deferred until safe qualification.
