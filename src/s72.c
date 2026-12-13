@@ -108,7 +108,7 @@ int main(void)
     init();
     uint16_t duty=0;
     uint16_t target=0;
-    uint8_t phase=0, fault=FAULT_NONE, last_mode=255;
+    uint8_t phase=0, fault=FAULT_NONE;
     Touch touch={1,0,0,0,0};
     uint8_t ticks=0, groups=0;
     Control control={0};
@@ -183,7 +183,6 @@ int main(void)
             }
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
-        if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;

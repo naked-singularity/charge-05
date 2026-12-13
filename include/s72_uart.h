@@ -10,7 +10,8 @@
 static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
 #define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 32 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
-static uint16_t u_seq,u_tick,u_last_sent,u_last_target,u_last_duty;
+static uint16_t u_seq,u_tick,u_last_target,u_last_duty;
+static uint8_t u_last_sent;
 static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_ntc=UINT16_MAX,u_current=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
@@ -27,12 +28,11 @@ static uint8_t u_rx_state, u_command=255, u_lease;
 static inline void uart_rx_byte(uint8_t b)
 {
     if (b==0xa6U) { u_rx_state=0xa6U; return; }
-    if (u_rx_state==0xa6U && b<=REMOTE_STOP) {
-        u_rx_state=b+1U; return;
+    if (u_rx_state==0xa6U) {
+        u_rx_state=b<=REMOTE_STOP ? b+1U : 0U; return;
     }
-    if (u_rx_state && u_rx_state<=REMOTE_STOP+1U &&
-        (uint8_t)(b+u_rx_state)==0U && u_command!=REMOTE_STOP &&
-        u_rx_state!=29U)
+    if (u_rx_state && (uint8_t)(b+u_rx_state)==0U &&
+        u_command!=REMOTE_STOP && u_rx_state!=29U)
         u_command=u_rx_state-1U;
     u_rx_state=0;
 }
@@ -98,7 +98,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     if (duty!=u_last_duty) u_pending|=32U;
     u_last_mode=mode; u_last_target=target; u_last_fault=fault; u_last_duty=duty;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
-    if (!u_pending && (uint16_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
+    if (!u_pending && (uint8_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
     u_frame[0]=0xa5; u_frame[1]=0x5b;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
@@ -111,7 +111,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;
-    u_pending=0; u_last_sent=u_tick;
+    u_pending=0; u_last_sent=(uint8_t)u_tick;
     u_min=UINT16_MAX; u_max=0; u_pos=0;
 }
 
