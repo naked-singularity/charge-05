@@ -36,7 +36,11 @@ static double response(unsigned target, unsigned d0, unsigned delta,
 }
 int main(void)
 {
+    #ifdef S72_STOP_ONLY_UI
+    uint8_t release=3; assert(button_blocked(&release,0)); assert(led_healthy(LED_IDLE));
+    #else
     Touch t={0}; assert(!touch_update(&t,0,0)); assert(led_on(LED_IDLE,0));
+    #endif
     assert(auto_led_mode(0,0,12000,0,0)==LED_IDLE);
     const double taus[]={.05,.10,.20,.50};
     for(unsigned a=0;a<3;a++) for(unsigned j=0;j<4;j++)
