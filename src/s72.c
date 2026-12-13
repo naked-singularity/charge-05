@@ -76,16 +76,22 @@ static __attribute__((noinline)) uint16_t adc_sum(uint8_t n)
 }
 /* A failed restore conversion makes the next control sample invalid. */
 static uint8_t adc_restore_failed;
-/* Refresh before every control sample, including boot. No stale fallback. */
+/* Shared mux/discard/restore sequence; never reuse stale readings. */
+static __attribute__((noinline)) uint16_t adc_mux_sum(uint8_t mux,uint8_t n)
+{
+    ADC0.MUXPOS=mux;
+    uint16_t sum=read_adc()>1023U ? UINT16_MAX : adc_sum(n);
+    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
+    if (read_adc()>1023U) {
+        adc_restore_failed=1;
+        return UINT16_MAX;
+    }
+    return sum;
+}
 static uint8_t refresh_vdd(void)
 {
-    u_ref=UINT16_MAX; u_vdd=UINT16_MAX;
-    ADC0.MUXPOS=ADC_MUXPOS_INTREF_gc;
-    uint16_t sum=read_adc()>1023U ? UINT16_MAX : adc_sum(16);
-    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
-    if (read_adc()>1023U) return 0;
-    u_ref=sum;
-    u_vdd=intref_vdd(sum);
+    u_ref=adc_mux_sum(ADC_MUXPOS_INTREF_gc,16);
+    u_vdd=intref_vdd(u_ref);
     return u_vdd!=UINT16_MAX;
 }
 static uint16_t read_mv(void)
@@ -104,13 +110,7 @@ static uint16_t read_mv(void)
  * Discard first conversion after each mux change. */
 static uint16_t sense_mv(uint8_t mux)
 {
-    ADC0.MUXPOS=mux;
-    uint16_t sum=read_adc()>1023U ? UINT16_MAX : adc_sum(4);
-    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
-    if (read_adc()>1023U) {
-        adc_restore_failed=1;
-        return UINT16_MAX;
-    }
+    uint16_t sum=adc_mux_sum(mux,4);
     return sum==UINT16_MAX || u_vdd==UINT16_MAX ? UINT16_MAX :
         (uint16_t)(((uint32_t)sum*u_vdd+2046UL)/4092UL);
 }
@@ -121,7 +121,7 @@ int main(void)
     uint16_t target=0;
     uint8_t phase=0, fault=FAULT_NONE, last_mode=255;
     Touch touch={1,0,0,0,0};
-    uint8_t ticks=0;
+    uint8_t ticks=0, groups=0;
     #ifdef S72_AUTOTEST
     TestRun test={0};
     #else
@@ -174,59 +174,63 @@ int main(void)
                 test=(TestRun){1,0,0};
                 u_test_status=TEST_RUNNING; uart_event|=64U;
                 target=FIRST_MV; duty=0; pwm_set(0);
-                ticks=0; early_mv=UINT16_MAX; control_reset(&control);
+                ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
             } else if (event==2 && u_test_status==TEST_RUNNING) {
                 u_test_status=TEST_FAILED; uart_event|=128U;
                 target=0; duty=0; pwm_set(0);
-                ticks=0; early_mv=UINT16_MAX; control_reset(&control);
+                ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
             }
 #else
             if (event==2) {
                 duty=0; pwm_set(0);
-                target=0; ticks=0; control_reset(&control); early_mv=UINT16_MAX;
+                target=0; ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
                 ack=0;
             } else if (event==1) {
                 if (target < LAST_MV) {
                     if (!target) target=FIRST_MV;
                     else target+=100;
                     /* Discard observation pairs across target changes. */
-                    ticks=0; early_mv=UINT16_MAX; control_reset(&control);
+                    ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
                     ack=16; // distinct short on/off acknowledgment
                 } // at maximum, ignore click without losing settled state
             }
 #endif
-            /* 10uF: tau ~50ms (10k pull-down).
-               ADC/fault checks stay in the fast loop. */
-            ++ticks;
-            if (ticks==AUTO_TICKS-ADAPT_LATE_LOOPS) early_mv=mv;
-            if (ticks>=AUTO_TICKS) {
-                ticks=0; duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
-                early_mv=UINT16_MAX;
+            /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
+            if (++ticks==CONTROL_GROUP_LOOPS) {
+                ticks=0;
+                ++groups;
+                if (control_due(&control,groups,target,mv,early_mv)) {
+                    duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
 #ifdef S72_AUTOTEST
-                if (u_test_status==TEST_RUNNING) {
-                    uint8_t result=test_tick(&test,control.settled);
-                    if (result!=TEST_RUNNING) {
-                        u_test_status=result; uart_event|=128U;
+                    if (u_test_status==TEST_RUNNING) {
+                        uint8_t result=test_tick(&test,target,control.settled,groups);
+                        if (result!=TEST_RUNNING) {
+                            u_test_status=result; uart_event|=128U;
+                        }
+                        uint16_t next=result==TEST_RUNNING ? test_target(test.stage) : 0;
+                        if (next!=target) {
+                            target=next; control_reset(&control);
+                            if (!target) { duty=0; pwm_set(0); }
+                        }
                     }
-                    uint16_t next=result==TEST_RUNNING ? test_target(test.stage) : 0;
-                    if (next!=target) {
-                        target=next; control_reset(&control);
-                        if (!target) { duty=0; pwm_set(0); }
-                    }
-                }
 #endif
+                    groups=0;
+                }
+                early_mv=mv;
             }
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (mode!=last_mode) { phase=0; last_mode=mode; }
-        uint8_t on=led_on(mode,phase);
 #ifdef S72_AUTOTEST
+        uint8_t display=mode;
         if (!fault) {
-            if (u_test_status==TEST_RUNNING) on=phase%20U<10U;
-            else if (u_test_status==TEST_DONE) on=1;
-            else if (u_test_status==TEST_FAILED) on=phase%100U<8U || (phase%100U>=16U && phase%100U<24U);
+            if (u_test_status==TEST_RUNNING) display=LED_REGULATING;
+            else if (u_test_status==TEST_DONE) display=LED_STABLE;
+            else if (u_test_status==TEST_FAILED) display=LED_OVERVOLT;
         }
+        uint8_t on=led_on(display,phase);
 #else
+        uint8_t on=led_on(mode,phase);
         if (fault) ack=0;
         else if (ack) { on=ack>8; if (!--ack) phase=0; }
 #endif

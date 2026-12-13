@@ -40,8 +40,13 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #define ENTER_MV 25U /* acquisition window */
 #define EXIT_MV 45U /* hold hysteresis */
 #define SETTLE_TICKS 4U /* 45 fast loops from first to fourth qualified sample, v2: 40 */
-#define AUTO_TICKS 15U /* ~176ms, measured fast-loop cadence ~11.77ms */
-#define ADAPT_LATE_LOOPS 5U /* compare final two samples ~60ms apart */
+/* Cadence in groups of five fast loops; four groups is the hard maximum. */
+#define CONTROL_GROUP_LOOPS 5U
+#define CONTROL_FAST 2U
+#define CONTROL_NORMAL 3U
+#define CONTROL_SLOW 4U
+#define ADAPT_DEAD_MV 10000U
+#define ADAPT_STEEP_END_MV 11700U
 #define ADAPT_STABLE_MV 30U
 #define ADAPT_NOISE_MV 24U
 #define ADAPT_GAIN_MIN 12U
@@ -80,14 +85,19 @@ static inline uint16_t compensated_out(uint16_t sum, uint16_t vdd)
 {
     if (sum>=16368U || vdd<4500U || vdd>5500U) return UINT16_MAX;
     uint16_t base=measured_mv_at(sum,vdd);
-    int32_t corrected=(int32_t)(((uint32_t)base*OUT_GAIN_Q14+8192UL)/16384UL)+OUT_OFFSET_MV;
-    return corrected<0 ? 0 : (uint16_t)corrected;
+    /* Scaled ADC domain fits uint16_t, including the permitted offset. */
+    uint16_t scaled=(uint16_t)(((uint32_t)base*OUT_GAIN_Q14+8192UL)/16384UL);
+#if OUT_OFFSET_MV < 0
+    return scaled<(uint16_t)(-OUT_OFFSET_MV) ? 0 : scaled-(uint16_t)(-OUT_OFFSET_MV);
+#else
+    return scaled+(uint16_t)OUT_OFFSET_MV;
+#endif
 }
 static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_t mv)
 {
     return mv>target ? mv-target : target-mv;
 }
-/* Adaptive FB v3. RAM-only local response, not a plant identification or
+/* Adaptive FB v4. RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
 typedef struct {
     uint16_t prev_duty, prev_mv;
@@ -99,6 +109,27 @@ static __attribute__((noinline,unused)) void control_reset(Control *s)
     *s=(Control){0};
 }
 
+/* Check at 10/15/20 loops using adjacent five-loop samples.
+ * No HOLD acquisition at 10 loops. Early action requires earned
+ * evidence plus small current movement relative to its anchor. */
+static inline uint8_t control_due(const Control *s,uint8_t groups,
+    uint16_t target,uint16_t mv,uint16_t early)
+{
+    if (groups>=CONTROL_SLOW) return 1;
+    if (groups<CONTROL_FAST) return 0;
+    if (groups==CONTROL_NORMAL) {
+        if (s->settled || mv>=target || !target) return 1;
+        return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) &&
+               voltage_error(mv,early)<=ADAPT_STABLE_MV;
+    }
+    if (s->settled || mv>=target || target-mv<=ENTER_MV ||
+        !s->valid || voltage_error(mv,early)>ADAPT_NOISE_MV ||
+        voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) return 0;
+    return (mv<ADAPT_DEAD_MV && target-mv>=1600U && s->flat>=2U &&
+            s->gain<=ADAPT_GAIN_DEFAULT) ||
+           (mv>=ADAPT_UPPER_MV && target-mv<=250U && s->boost);
+}
+
 static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     uint16_t target, uint16_t mv, uint16_t early_mv)
 {
@@ -107,13 +138,17 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
         voltage_error(mv,early_mv)<=ADAPT_STABLE_MV;
     uint16_t error=voltage_error(target,mv);
     if (!s->gain) s->gain=ADAPT_GAIN_DEFAULT;
+    /* Acquired HOLD has no usable command pair. Clear evidence as in v3. */
+    if (s->settled>=SETTLE_TICKS && error<=EXIT_MV) {
+        s->flat=s->valid=s->boost=0;
+        return duty;
+    }
 
     /* Upper-region low response must be demonstrated cumulatively, not
        inferred from a high PWM or a small error. Separate evidence from
        single-step slope pairs (valid=1 vs accumulated window valid=2). */
     uint8_t upper=stable && mv>=ADAPT_UPPER_MV && mv<target &&
-        error>ENTER_MV && error<=250U && duty<COUNTS &&
-        (error>EXIT_MV || s->settled<SETTLE_TICKS);
+        error>ENTER_MV && error<=250U && duty<COUNTS;
     if (upper) {
         s->flat=0;
         if (s->valid==2U) {
@@ -161,7 +196,6 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
         s->gain=ADAPT_GAIN_DEFAULT;
 
     /* Retain the existing HOLD hysteresis; acquisition also requires quiet VOUT. */
-    if (s->settled>=SETTLE_TICKS && error<=EXIT_MV) return duty;
     if (error<=ENTER_MV) {
         if (!stable) s->settled=0;
         else if (s->settled<SETTLE_TICKS) ++s->settled;
@@ -173,7 +207,7 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     if (!stable && (early_mv==UINT16_MAX || mv<target || mv<=early_mv)) return duty;
 
     uint8_t gain=s->gain;
-    uint16_t cap=error<=100U ? 1U : error<=250U ? 2U :
+    uint8_t cap=error<=100U ? 1U : error<=250U ? 2U :
                  mv>target ? 16U : 48U;
     /* Fast search is earned by two quiet low-response positive steps,
        only far from target and without evidence of a steep local slope. */
@@ -195,7 +229,7 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     uint16_t next;
     if (mv>target) next=duty>step ? duty-step : 0;
     else next=duty>COUNTS-step ? COUNTS : duty+step;
-    if (stable && next!=duty && next!=COUNTS && next!=0) {
+    if (stable && next!=COUNTS && next!=0) {
         if (!upper || s->valid!=2U) {
             s->prev_duty=duty;
             s->prev_mv=mv;
@@ -248,7 +282,7 @@ static __attribute__((unused)) uint8_t auto_led_mode(uint8_t fault,
 }
 static uint8_t led_on(uint8_t mode, uint8_t phase)
 {
-    uint8_t p=phase%100U;
+    uint8_t p=phase>=100U ? phase-100U : phase; /* phase is 0..199 */
     switch (mode) {
     case LED_IDLE: return phase<8; // 80ms every 2s in auto
     case LED_REGULATING: return phase%20U<10; // 100ms on/off

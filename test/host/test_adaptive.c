@@ -31,27 +31,38 @@ static double plant(int d)
         if (d<=x[i]) return y[i-1]+(double)(y[i]-y[i-1])*(d-x[i-1])/(x[i]-x[i-1]);
     return 14000;
 }
-typedef struct { unsigned ticks; double peak; uint16_t duty; } Result;
-static Result simulate(int adaptive,double tau,int shift,int load,unsigned noise,
-                       uint16_t target)
+/* Five-loop sample model; modes 0=historical Auto v4, 1=fixed15 v3,
+ * 2=variable v4. Same plant/noise sequence by elapsed group. */
+typedef struct { unsigned groups, cadence[3]; double peak; uint16_t duty; } Result;
+static void model_step(Control *s,uint8_t *settled,uint16_t *d,uint16_t target,
+    double *v,double eq,double tau,unsigned noise,unsigned mode,Result *r)
+{
+    uint16_t early=UINT16_MAX,m=0;
+    unsigned g;
+    for(g=1;g<=CONTROL_SLOW;g++) {
+        *v=eq+(*v-eq)*exp(-.05875/tau);
+        if(*v>r->peak) r->peak=*v;
+        ++r->groups;
+        m=(uint16_t)lround(*v+(int)(r->groups%3==0?noise:0)-(int)(r->groups%3==1?noise:0));
+        assert(!sample_fault(m,0));
+        if (mode==2 ? control_due(s,g,target,m,early) : g==(mode==1?3U:4U)) break;
+        early=m;
+    }
+    assert(g>=2 && g<=4);
+    ++r->cadence[g-2];
+    *d=mode?auto_next(s,*d,target,m,early):baseline(settled,*d,target,m);
+    r->duty=*d;
+}
+static Result simulate(unsigned mode,double tau,int shift,int load,unsigned noise,uint16_t target)
 {
     Control s={0}; uint8_t settled=0; uint16_t d=0;
-    double v=plant(-shift)-load,peak=v;
-    const double period=adaptive ? AUTO_TICKS*.01175 : .235;
-    for (unsigned k=1;k<=500;k++) {
-        double eq=plant((int)d-shift)-load;
-        double early=eq+(v-eq)*exp(-(period-ADAPT_LATE_LOOPS*.01175)/tau);
-        /* Sample extrema within monotonic first-order interval, not scope data. */
-        v=eq+(v-eq)*exp(-period/tau);
-        if (v>peak) peak=v;
-        uint16_t m=(uint16_t)lround(v+(int)(k%3==0?noise:0)-(int)(k%3==1?noise:0));
-        uint16_t e=(uint16_t)lround(early+(int)(k%2?noise:0));
-        assert(!sample_fault(m,0));
-        if (adaptive) d=auto_next(&s,d,target,m,e);
-        else d=baseline(&settled,d,target,m);
-        if (adaptive ? s.settled>=SETTLE_TICKS : settled>=3U) return (Result){k,peak,d};
+    double v=plant(-shift)-load;
+    Result r={0,{0},v,0};
+    for(unsigned k=0;k<500;k++) {
+        model_step(&s,&settled,&d,target,&v,plant((int)d-shift)-load,tau,noise,mode,&r);
+        if(mode ? s.settled>=SETTLE_TICKS : settled>=3U) return r;
     }
-    return (Result){0,peak,d};
+    r.groups=0; return r;
 }
 int main(void)
 {
@@ -60,59 +71,40 @@ int main(void)
     for(unsigned i=0;i<4;i++) for(int shift=-200;shift<=200;shift+=200)
     for(unsigned noise=0;noise<=6;noise+=6) {
         int load=shift==200?60:0;
-        Result a=simulate(1,taus[i],shift,load,noise,12000);
+        Result a=simulate(2,taus[i],shift,load,noise,12000);
+        Result fixed=simulate(1,taus[i],shift,load,noise,12000);
         Result b=simulate(0,taus[i],shift,load,noise,12000);
-        printf("tau=%.2f shift=%d load=%d noise=%u adaptive=%.3fs peak=%.1fmV baseline=%.3fs peak=%.1fmV\n",
-               taus[i],shift,load,noise,a.ticks*AUTO_TICKS*.01175,a.peak,b.ticks*.235,b.peak);
+        printf("tau=%.2f shift=%d load=%d noise=%u variable=%.3fs peak=%.1fmV fixed15=%.3fs peak=%.1fmV baseline=%.3fs cadence=%u/%u/%u\n",
+            taus[i],shift,load,noise,a.groups*.05875,a.peak,fixed.groups*.05875,fixed.peak,b.groups*.05875,
+            a.cadence[0],a.cadence[1],a.cadence[2]);
         fflush(stdout);
-        assert(a.ticks && b.ticks && a.ticks*AUTO_TICKS<b.ticks*20U);
-        assert(a.peak<=12100);
+        assert(a.groups && fixed.groups && b.groups && a.groups<b.groups);
+        assert(a.peak<=12100 && fixed.peak<=12100);
+        assert(a.cadence[0] && a.cadence[1] && a.cadence[2]);
     }
-    /* Saturation and recovery: no learning from a clipped command. */
     Control s={0};
-    for(unsigned i=0;i<10;i++)
-        assert(auto_next(&s,COUNTS,12000,11000,11000)==COUNTS);
+    for(unsigned i=0;i<10;i++) assert(auto_next(&s,COUNTS,12000,11000,11000)==COUNTS);
     assert(!s.valid && !s.flat);
     assert(auto_next(&s,COUNTS,12000,12300,12300)<COUNTS);
-    /* Upper synthetic plant: starts from known 13.4V duty; saturates
-       at 13.449V, or reaches 13.5V with deliberately shallow slope.
-       Separate from earlier extrapolated first-order plant. */
-    for (unsigned reach=0;reach<2;reach++) {
-        control_reset(&s);
-        uint16_t duty=2949;
-        unsigned k;
-        double v=13375;
-        for (k=1;k<400;k++) {
-            double eq=13375+(duty-2949)*(reach?0.5:0.3);
-            double ceil=reach?13530:13449;
-            if (eq>ceil) eq=ceil;
-            double early=eq+(v-eq)*exp(-((AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175)/.10);
-            v=eq+(v-eq)*exp(-(AUTO_TICKS*.01175)/.10);
-            uint16_t mv=(uint16_t)lround(v);
-            assert(!sample_fault(mv,0));
-            duty=auto_next(&s,duty,13500,mv,(uint16_t)lround(early));
-            if (reach ? s.settled>=SETTLE_TICKS : duty==COUNTS) break;
+    for(unsigned mode=1;mode<=2;mode++) for(unsigned scenario=0;scenario<3;scenario++) {
+        control_reset(&s); uint8_t settled=0;
+        uint16_t duty=scenario==2?3148:2949, start=duty;
+        double v=scenario==2?13458:13375, initial=v;
+        double slope=scenario==0?.3:scenario==1?.5:.05;
+        double ceiling=scenario==0?13449:13530;
+        Result r={0,{0},v,duty}; unsigned k;
+        for(k=0;k<600;k++) {
+            double eq=initial+((int)duty-start)*slope;
+            if(eq>ceiling) eq=ceiling;
+            model_step(&s,&settled,&duty,13500,&v,eq,.10,0,mode,&r);
+            if(scenario==0?duty==COUNTS:s.settled>=SETTLE_TICKS) break;
         }
-        printf("upper reach=%u ticks=%u time=%.3fs duty=%u V=%.2f settled=%u\n",
-               reach,k,k*AUTO_TICKS*.01175,duty,v,s.settled);
+        printf("upper scenario=%u mode=%u time=%.3fs duty=%u V=%.2f settled=%u cadence=%u/%u/%u\n",
+            scenario,mode,r.groups*.05875,duty,v,s.settled,r.cadence[0],r.cadence[1],r.cadence[2]);
         fflush(stdout);
-        assert(k<400);
-        if (reach) assert(s.settled>=SETTLE_TICKS && v<=13525);
-        else assert(duty==COUNTS && s.settled<SETTLE_TICKS);
+        assert(k<600 && r.peak<=13525);
+        if(scenario==0) assert(duty==COUNTS && s.settled<SETTLE_TICKS);
+        else assert(s.settled>=SETTLE_TICKS && duty<COUNTS);
     }
-    /* Observed slow acquisition gap, synthetic shallow plant. */
-    control_reset(&s);
-    uint16_t duty=3148;
-    double v=13458;
-    unsigned k;
-    for(k=1;k<=400;k++) {
-        double eq=13458+(duty-3148)*.05;
-        double early=eq+(v-eq)*exp(-((AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175)/.10);
-        v=eq+(v-eq)*exp(-(AUTO_TICKS*.01175)/.10);
-        duty=auto_next(&s,duty,13500,(uint16_t)lround(v),(uint16_t)lround(early));
-        if(s.settled>=SETTLE_TICKS) break;
-    }
-    printf("acquisition gap ticks=%u time=%.3fs duty=%u V=%.2f\n",k,k*AUTO_TICKS*.01175,duty,v);
-    assert(k<400 && v<=13525 && duty<COUNTS);
-    puts("Adaptive synthetic model regression PASS");
+    puts("Adaptive variable-cadence synthetic regression PASS");
 }

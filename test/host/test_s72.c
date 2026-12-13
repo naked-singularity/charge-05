@@ -33,6 +33,28 @@ int main(void)
         }
     }
     Control s={0};
+    assert(!control_due(&s,1,12000,9900,UINT16_MAX));
+    assert(!control_due(&s,2,12000,9900,9900));
+    assert(control_due(&s,3,12000,9900,9900));
+    s.flat=2; s.gain=16; s.valid=1; s.prev_mv=9900;
+    assert(control_due(&s,2,12000,9900,9900));
+    assert(!control_due(&s,2,12000,9930,9900));
+    assert(!control_due(&s,2,12000,10100,10090));
+    assert(!control_due(&s,3,12000,10500,10500));
+    assert(control_due(&s,4,12000,10500,10400));
+    assert(!control_due(&s,3,12000,11800,11700));
+    assert(control_due(&s,3,12000,12100,12000));
+    control_reset(&s);
+    s.valid=2; s.boost=2; s.prev_mv=13458;
+    assert(control_due(&s,2,13500,13458,13458));
+    assert(!control_due(&s,2,13500,13480,13480));
+    s.settled=1;
+    assert(!control_due(&s,2,13500,13458,13458));
+    assert(control_due(&s,3,13500,13480,13480));
+    s.settled=SETTLE_TICKS;
+    assert(!control_due(&s,2,13500,13458,13458));
+    assert(control_due(&s,3,13500,13458,13458));
+    control_reset(&s);
     for (unsigned i=0;i<SETTLE_TICKS;i++) {
         assert(auto_next(&s,1500,12000,11980,11980)==1500);
         assert(s.settled==i+1);
