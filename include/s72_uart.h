@@ -3,14 +3,15 @@
 /* S72 bidirectional bench link. TX PB2, NO 5V push-pull; RX PB3 inverted C945.
  * ODME + DIR=0 per DS80000956 USART erratum; no internal pullup.
  * A 3.3V pullup at receiver is mandatory. RX internal pull-up; bounded polling.
- * 32-byte v2 frame: A5 5B, 29 payload bytes, CRC-8/ATM.
+ * 30-byte v3 frame: A5 5C, 27 payload bytes, CRC-8/ATM.
+ * Target/PWM transition labels and VDD reconstruction are host-side.
  */
 #define UART_BAUD 9600UL
-#define UART_SIZE 32
+#define UART_SIZE 30
 static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
 #define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 32 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
-static uint16_t u_seq,u_tick,u_last_target,u_last_duty;
+static uint16_t u_seq,u_tick;
 static uint8_t u_last_sent;
 static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_ntc=UINT16_MAX,u_current=UINT16_MAX;
@@ -106,21 +107,19 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     mode|=boot?0x80U:0;
     u_pending|=event;
     if (mode!=u_last_mode) u_pending|=4U;
-    if (target!=u_last_target) u_pending|=8U;
     if (fault!=u_last_fault) u_pending|=16U;
-    if (duty!=u_last_duty) u_pending|=32U;
-    u_last_mode=mode; u_last_target=target; u_last_fault=fault; u_last_duty=duty;
+    u_last_mode=mode; u_last_fault=fault;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
     if (!u_pending && (uint8_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
-    u_frame[0]=0xa5; u_frame[1]=0x5b;
+    u_frame[0]=0xa5; u_frame[1]=0x5c;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
     uart_word(12,u_raw); uart_word(14,u_ntc); uart_word(16,u_current);
     uart_word(18,u_min); uart_word(20,u_min==UINT16_MAX?UINT16_MAX:u_max);
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
-    uart_word(26,u_vdd); uart_word(28,u_ref);
-    u_frame[30]=ADC_CALIBRATED|58U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
+    uart_word(26,u_ref);
+    u_frame[28]=ADC_CALIBRATED|58U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
     u_rx_bad=0;
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
