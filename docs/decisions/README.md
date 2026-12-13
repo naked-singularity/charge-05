@@ -105,4 +105,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0055 | [Staged interpolated acquisition](0055-s72-interpolated-acquisition.md) | isolated candidate; physical qualification open |
 
+| ADR-0056 | [Inverse-interpolation regulator replaces v5](0056-s72-inverse-interpolation.md) | implemented on feature only; physical qualification open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
