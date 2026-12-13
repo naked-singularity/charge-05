@@ -63,11 +63,11 @@ static uint8_t sample_fault(uint16_t mv, uint8_t startup)
 }
 static inline uint16_t measured_mv_at(uint16_t sum, uint16_t vdd)
 {
-    /* 6.8k/2.2k: K=45/11=4+1/11. Preserve 16*1023 convention.
-       n <= 90024000; split K to keep intermediate products in uint32.
-       Flooring n/11 before final rounded division is exact here. */
+    /* Exact same rounded ratio, one division instead of two.
+       Valid ADC domain sum<=16368, vdd<=5500: numerator<=4051170024
+       (fits uint32_t). Exhaustive host regression preserves every code. */
     uint32_t n=(uint32_t)sum*vdd;
-    return (uint16_t)((n*4UL+n/11UL+8184UL)/16368UL);
+    return (uint16_t)((n*45UL+90024UL)/180048UL);
 }
 /* Sixteen 10-bit conversions, endpoint convention 1023. */
 static inline uint16_t intref_vdd(uint16_t sum)
@@ -83,7 +83,7 @@ static inline uint16_t compensated_out(uint16_t sum, uint16_t vdd)
     int32_t corrected=(int32_t)(((uint32_t)base*OUT_GAIN_Q14+8192UL)/16384UL)+OUT_OFFSET_MV;
     return corrected<0 ? 0 : (uint16_t)corrected;
 }
-static uint16_t voltage_error(uint16_t target, uint16_t mv)
+static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_t mv)
 {
     return mv>target ? mv-target : target-mv;
 }
@@ -94,7 +94,7 @@ typedef struct {
     uint8_t settled, gain, flat, valid, boost;
 } Control;
 
-static inline void control_reset(Control *s)
+static __attribute__((noinline,unused)) void control_reset(Control *s)
 {
     *s=(Control){0};
 }

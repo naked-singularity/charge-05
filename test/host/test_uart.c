@@ -45,6 +45,16 @@ int main(void) {
     u_mv=12100; uart_capture(12000,1235,1,0,0,0,0);
     assert(word(2)==1 && word(18)==11900 && word(20)==12100 && (u_frame[24]&2));
     drain();
+#ifdef S72_AUTOTEST
+    u_test_status=1;
+    uart_capture(12000,1235,1,0,64,0,0);
+    assert(u_frame[24]&64 && u_frame[30]==0x82);
+    drain();
+    u_test_status=2;
+    uart_capture(0,0,0,0,128,0,0);
+    assert(u_frame[24]&128 && u_frame[30]==0x84);
+    drain();
+#endif
     u_fault_target=12000; u_fault_duty=1235;
     u_mv=13800; uart_capture(0,0,4,1,0,0,0);
     assert(word(8)==12000 && word(10)==1235 && u_frame[23]==1);

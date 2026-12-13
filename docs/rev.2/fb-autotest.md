@@ -15,4 +15,4 @@
 
 ## Оптимизация
 
-Общий helper adc_sum для 16/4 преобразований, сохранены mux/discard/restore/timeout/fault/calibration; -mcall-prologues для AVR, оценивать фактическую Flash по CI. No float, no changes to control logic. Runtime stack/loop timing и physical validation открыты. CI ожидается.
+Общий helper adc_sum для 16/4 преобразований, сохранены mux/discard/restore/timeout/fault/calibration; точное вычисление ADC ratio через один uint32 divide (вместо двух), общие noinline voltage_error/control_reset/test_target; оценивать фактическую Flash по CI. Первый CI 49078361444: 3752B main, 4072B auto12, 4126B auto13.5; вариант -mcall-prologues отклонён, не уменьшил Flash и upper build не поместился. No float, no changes to control logic. Runtime stack/loop timing и physical validation открыты. CI ожидается.

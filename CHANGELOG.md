@@ -17,4 +17,4 @@
 
 - Adaptive FB v2: recovery from noisy reverse evidence, bounded cumulative upper-region step, unchanged ADC/fault/UART/hardware. 450mA v1 load confirmed, minimal decoupling recommendations documented.
 
-- S72 autotest explicit additional env; ADC accumulator shared, AVR prologues optimization, automatic per-run TUI logs, documented actual supply caps.
+- S72 autotest explicit additional env; ADC accumulator shared, exact ADC ratio and shared helpers, automatic per-run TUI logs, documented actual supply caps.

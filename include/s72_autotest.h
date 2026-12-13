@@ -16,7 +16,7 @@ enum { TEST_READY, TEST_RUNNING, TEST_DONE, TEST_FAILED };
 #define TEST_HOLD_TICKS 40U
 #define TEST_TIMEOUT_TICKS 260U
 typedef struct { uint8_t stage; uint16_t age; uint8_t held; } TestRun;
-static inline uint16_t test_target(uint8_t stage)
+static __attribute__((noinline)) uint16_t test_target(uint8_t stage)
 {
     if (stage==2U || stage==4U || stage>TEST_LAST_STAGE) return 0;
     return stage<=5U ? FIRST_MV : FIRST_MV+(uint16_t)(stage-5U)*100U;
