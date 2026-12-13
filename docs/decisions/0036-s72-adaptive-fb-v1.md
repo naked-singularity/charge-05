@@ -7,3 +7,5 @@
 Критерии: software regression/AVR build, сравнение с baseline, контролируемые 12V bench tests; температура, нагрузка, переходы и независимые защиты отдельно. Не допуск к АКБ.
 
 CI 49044999983 PASS на 72747d9; synthetic peak в медленной модели до +59.8mV, хуже Auto v4, аппаратное сравнение обязательно. [Подробности](../rev.2/adaptive-fb-v1.md). Статус остаётся implemented, не hardware-qualified.
+
+Частичное физическое подтверждение: [два прогона](../measurements/2026-12-13-s72-adaptive-v1-bench.md), 12V существенно быстрее baseline, один шумовой outlier, 13.5V loaded LIMIT. ADR остаётся implemented; upper-range qualification не пройдена, v2 proposals не утверждены.

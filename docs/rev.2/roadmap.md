@@ -23,3 +23,5 @@
 13.12 — перед adaptive FB: один s72-uart, Auto v4 baseline 3d364df; TUI с TO HOLD/REHOLD, без отдельных клиентов. Сначала CI и сопоставление с baseline, затем согласование нового алгоритма.
 
 13.12: Adaptive FB v1 реализован, [критерии software и стенда](adaptive-fb-v1.md), CI и физическая проверка открыты. Начать с 12V, не переносить на зарядную firmware.
+
+13.12: [первые физические прогоны Adaptive v1](../measurements/2026-12-13-s72-adaptive-v1-bench.md): частично подтверждены 12V/RESET, 13.5V loaded LIMIT. Следующий раунд — согласовать v2 (устойчивость к шуму, низкая крутизна и диагностика насыщения), отдельно проверить headroom R0/Rlim, DMM и нагрузку. Без изменений firmware/hardware/thresholds.

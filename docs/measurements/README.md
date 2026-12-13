@@ -18,3 +18,5 @@
 - [13.12 — повторный LED load-step, исправлен RET](2026-12-13-s72-led-load-step-corrected.md)
 
 - [13.12 — два перехода и сброса с LED нагрузкой](2026-12-13-s72-led-loaded-ramp.md)
+
+- [13.12 — Adaptive FB v1: два стендовых прогона, 12–13.5V](2026-12-13-s72-adaptive-v1-bench.md)
