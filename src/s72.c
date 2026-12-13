@@ -1,4 +1,4 @@
-#include "s72_interp.h"
+#include "s72_map.h"
 #ifndef F_CPU
 #define F_CPU 20000000UL
 #endif
@@ -111,8 +111,7 @@ int main(void)
     uint16_t target=0;
     uint8_t fault=FAULT_NONE, button_release=3;
     uint8_t ticks=0, groups=0;
-    InterpControl control={0};
-    StartAssist start={0};
+    MapControl control={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()>1023U) fault=FAULT_ADC; // discard first conversion
@@ -141,8 +140,7 @@ int main(void)
             }
             u_lease=0;
             duty=0;
-            target=0; interp_reset(&control);
-            start.quiet=start.wait=0;
+            target=0; map_reset(&control);
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
@@ -165,37 +163,30 @@ int main(void)
                 u_lease=REMOTE_LEASE;
                 requested=(uint16_t)cmd*100U;
             }
-            if (!target && !duty) start_idle(&start,mv,u_vdd,u_current);
+            if (!target && !duty) map_idle(&control,mv,u_vdd,u_current);
             if (requested!=target || (!requested && duty)) {
-                interp_reset(&control);
-                start.wait=0;
-                /* Only the zero->active transition can preload. Recheck
-                   unloaded current immediately; a failed ADC restore must
-                   not permit an assist. */
-                if (!target && !duty && start_ready(&start,requested,mv)) {
+                uint8_t seed=!target && !duty && map_ready(&control,requested,mv);
+                map_reset(&control);
+                if (seed) {
                     u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
                     if (!adc_restore_failed && start_unloaded(u_current)) {
-                        duty=start_begin(&start,u_vdd); pwm_set(duty);
-                        control.seed=1;
+                        duty=map_begin(&control,requested); pwm_set(duty);
                     }
                 }
                 target=requested;
-                start.quiet=0;
-                if (!target) { start.wait=0; duty=0; pwm_set(0); }
+                if (!target) { duty=0; pwm_set(0); }
                 ticks=groups=0; early_mv=UINT16_MAX;
             }
-            /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
-            uint8_t assist=start_wait(&start,target,mv,u_vdd,u_current);
+            uint8_t assist=target?map_wait(&control,target,mv,u_vdd,u_current):0;
             if (assist==2) {
                 duty=0; pwm_set(0);
-                ticks=groups=0; interp_reset(&control); early_mv=UINT16_MAX;
+                ticks=groups=0; map_reset(&control); early_mv=UINT16_MAX;
             }
-            if (control.seed && !start_operating_ok(u_vdd,u_current)) control.seed=0;
-            if (!assist && ++ticks==CONTROL_GROUP_LOOPS) {
+            if (target && !assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
-                if (interp_due(&control,groups,target,mv,early_mv)) {
-                    duty=interp_next(&control,duty,target,mv,early_mv); pwm_set(duty);
+                if (map_due(&control,groups,target,mv,early_mv)) {
+                    duty=map_next(&control,duty,target,mv,early_mv); pwm_set(duty);
                     groups=0;
                 }
                 early_mv=mv;
