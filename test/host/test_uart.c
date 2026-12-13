@@ -14,7 +14,7 @@
 #define USART_BUFOVF_bm 64
 #define USART_PERR_bm 2
 #define LAST_MV 14500U
-#define FIRST_MV 12000U
+#define FIRST_MV 10000U
 #define PIN5_bm 32
 #define PIN0_bm 1
 #define PORT_ISC_INPUT_DISABLE_gc 4
@@ -40,20 +40,22 @@ int main(void) {
     assert(USART0.CTRLB==(USART_ODME_bm|USART_TXEN_bm|USART_RXEN_bm));
     assert(PORTB.PIN3CTRL==(PORT_PULLUPEN_bm|PORT_INVEN_bm));
     for(unsigned i=0;i<256;i++) {
-        u_command=255; uart_rx_byte(0xa6); uart_rx_byte((uint8_t)i);
+        u_command=255; uart_rx_byte(REMOTE_SYNC); uart_rx_byte((uint8_t)i);
         uart_rx_byte((uint8_t)~i);
-        assert(u_command==(i<=REMOTE_MAX || i==REMOTE_ARM || i==REMOTE_STOP ? i : 255U));
+        assert(u_command==(!i || (i>=REMOTE_MIN && i<=REMOTE_MAX) || i==REMOTE_ARM || i==REMOTE_STOP ? i : 255U));
     }
-    u_command=255; uart_rx_byte(0xa6); uart_rx_byte(1); uart_rx_byte(0);
+    u_command=255; uart_rx_byte(0xa6); uart_rx_byte(27); uart_rx_byte(228);
+    assert(u_command==255); /* legacy ARM cannot arm v4 */
+    uart_rx_byte(REMOTE_SYNC); uart_rx_byte(100); uart_rx_byte(0);
     assert(u_command==255);
-    uart_rx_byte(0xa6); uart_rx_byte(REMOTE_STOP); uart_rx_byte((uint8_t)~REMOTE_STOP);
-    uart_rx_byte(0xa6); uart_rx_byte(1); uart_rx_byte(254);
+    uart_rx_byte(REMOTE_SYNC); uart_rx_byte(REMOTE_STOP); uart_rx_byte((uint8_t)~REMOTE_STOP);
+    uart_rx_byte(REMOTE_SYNC); uart_rx_byte(100); uart_rx_byte(155);
     assert(u_command==REMOTE_STOP); u_command=255;
-    uart_rx_byte(0xa6); uart_rx_byte(1);
+    uart_rx_byte(REMOTE_SYNC); uart_rx_byte(100);
     USART0.STATUS=0; uart_wait(); uart_wait();
-    uart_rx_byte(254); assert(u_command==255);
+    uart_rx_byte(155); assert(u_command==255);
     USART0.STATUS=USART_RXCIF_bm; USART0.RXDATAH=USART_BUFOVF_bm;
-    USART0.RXDATAL=0xa6; uart_rx_poll();
+    USART0.RXDATAL=REMOTE_SYNC; uart_rx_poll();
     assert(u_rx_bad==4U && u_rx_state==0 && u_command==255);
     USART0.STATUS=0; USART0.RXDATAH=0;
     uint8_t crc=0; const char *vector="123456789";
@@ -63,11 +65,11 @@ int main(void) {
     u_vdd=5075; u_ref=8063; u_current=2300; u_ntc=2046;
     uart_capture(12000,1234,1,0,1,0,0);
     USART0.STATUS=0; uart_wait(); assert(u_pos==0); // DRE not ready: never block
-    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5c);
+    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5d);
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));
     crc=0; for(unsigned i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[UART_SIZE-1]);
-    assert(word(26)==8063 && u_frame[28]==62U && word(14)==2046);
+    assert(word(26)==8063 && u_frame[28]==190U && word(14)==2046);
     assert(u_rx_bad==0);
     assert(word(16)==2300 && PORTB.PIN0CTRL==PORT_ISC_INPUT_DISABLE_gc);
     u_mv=11900; uart_capture(12000,1235,1,0,2,0,0);
