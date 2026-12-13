@@ -32,14 +32,11 @@ static void test_start_assist(void)
     assert(!start_ready(&s,10000,8933));
     for (uint8_t i=0;i<START_WAIT_LOOPS;++i)
         assert(start_wait(&s,10000,8933,5080,2048,2000)==1);
-    assert(start_wait(&s,10000,8933,5080,2048,2000)==3);
-    assert(start_step(&s,2000,8933)==2082);
-    assert(start_wait(&s,10000,8960,5080,2048,2082)==0);
-    assert(!s.ceiling && !s.wait);
+    assert(start_wait(&s,10000,8933,5080,2048,2000)==0);
     assert(start_begin(&s,5000,100)==2000);
     assert(start_wait(&s,0,8933,5080,2048,2000)==2);
     assert(!s.wait);
-    assert(start_begin(&s,5150,100)==1972);
+    assert(start_begin(&s,5150,100)==1965);
     assert(start_wait(&s,10000,9040,5080,2048,2000)==2);
     start_begin(&s,5080,100);
     assert(start_wait(&s,10000,8933,5080,2100,2000)==2);
@@ -86,19 +83,17 @@ static void test_map(void)
     assert(map_pwm_code(100)==2501 && map_pwm_code(145)==2735);
     assert(map_pwm_code(105)==2549 && map_pwm_code(110)==2585);
     assert(map_pwm_code(120)==2638 && map_pwm_code(130)==2678);
-    StartAssist s={.anchor=8933,.ceiling=2337};
-    assert(start_wait(&s,10000,8933,5080,2048,2300)==3);
-    assert(start_step(&s,2300,8933)==2337);
-    for (uint8_t n=0;n<20;++n)
-        assert(start_wait(&s,10000,8933,5080,2048,2337)==1);
-    assert(start_wait(&s,10000,8933,5080,2048,2337)==0);
-    assert(!s.ceiling);
-    s=(StartAssist){.anchor=8933,.ceiling=2337};
-    assert(start_wait(&s,10000,8960,5080,2048,2100)==0);
-    s=(StartAssist){.anchor=8933,.ceiling=2337};
-    assert(start_wait(&s,10000,8933,5080,2100,2100)==2);
-    assert(!s.ceiling);
-    assert(start_wait(&s,10000,8933,5080,2048,2100)==0);
+    Control s={.prev_duty=2000,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
+    Control baseline=s;
+    assert(auto_next(&baseline,2033,10000,8933,8933)==2066);
+    assert(auto_next_mapped(&s,2033,10000,8933,8933,2373)==2115);
+    s=(Control){.prev_duty=2280,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
+    assert(auto_next_mapped(&s,2313,10000,8933,8933,2373)==2346);
+    s=(Control){.prev_duty=2000,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
+    assert(auto_next_mapped(&s,2033,10000,8933,9000,2373)==2033);
+    s=(Control){0};
+    assert(auto_next_mapped(&s,2033,10000,TRIP_MV,TRIP_MV,2373)==0);
+    assert(auto_next_mapped(&s,2033,0,8933,8933,2373)==0);
 }
 
 /* Synthetic plant: current-board HOLD knots plus deliberately approximate
@@ -130,18 +125,13 @@ static MapResult map_model(uint16_t target,int shift,uint8_t lag,uint8_t noise,u
         if ((uint16_t)(q/256)>r.peak) r.peak=(uint16_t)(q/256);
         if (sample_fault(mv,0)) { r.faults=1; return r; }
         uint8_t wait=0;
-        for (uint8_t i=0;i<5U;++i) {
+        for (uint8_t i=0;i<5U && a.wait;++i)
             wait=start_wait(&a,target,mv,5080,2048,d);
-            if (wait!=1) break;
-        }
-        if (wait==3) {
-            if (mapped) d=start_step(&a,d,mv);
-            else { a.ceiling=0; wait=0; }
-        }
         if (wait==2) { d=0; a.ceiling=0; control_reset(&s); groups=0; early=UINT16_MAX; }
+        if (!a.wait && !wait) (void)start_wait(&a,target,mv,5080,2048,d);
         if (!wait) {
             if (control_due(&s,++groups,target,mv,early)) {
-                uint16_t next=auto_next(&s,d,target,mv,early);
+                uint16_t next=auto_next_mapped(&s,d,target,mv,early,mapped?a.ceiling:0);
                 assert(next<=COUNTS);
                 if (early==UINT16_MAX || voltage_error(mv,early)>ADAPT_STABLE_MV)
                     assert(next<=d);
