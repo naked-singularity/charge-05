@@ -78,3 +78,7 @@ Latest [12V autotests](../measurements/2026-12-13-s72-host-autotest-12v-transien
 Latest [clean 13.5V host auto](../measurements/2026-12-13-s72-host-autotest-135v-recovered.md): no voltage-regulation instability in new trial after user's contact check/reconnect, C945 emitter common GND bus. Await 14.5V no-load result; ACS spikes persist, investigate before CC/CV. No code changes.
 
 Latest [clean 14.5V host auto](../measurements/2026-12-13-s72-host-autotest-145v-recovered.md): successful second clean full sequence, no need to tune voltage regulator or RC for this result. Keep current configuration; verify lease disconnect at12V and current measurement/normal-range loads before CC/CV. No loaded upper range or battery.
+
+## FB closure plan
+
+User selects future battery ceiling14.2V and ~15V FB capability. [Completion plan](fb-completion-plan.md) supersedes earlier sequencing, not safety limits; choose/confirm Rpar then unloaded regression, failsafe, staged loads, thermal and closure. No modification confirmed; current configuration unchanged.

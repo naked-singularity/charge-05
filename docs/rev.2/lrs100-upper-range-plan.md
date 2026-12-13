@@ -51,3 +51,7 @@ No hardware or firmware changes yet; await physical observations. No new ADR unt
 ## First 470Ω result
 
 [Manual unloaded trial](../measurements/2026-12-13-s72-470r-145v-unloaded.md) passed acquisition of 14.5V target: mean14.476V, PWM3084, 29.8s stable, zero fault/LIMIT/gaps. CI49129074256 PASS. Actual ceiling and terminal DMM comparison open. Rpar remains1030k; no new change.
+
+## Final FB qualification planning
+
+User proposes Rpar220k for ~15V actuator headroom, future battery target maximum14.2V. Prefer270k for modeled14.955V (220k15.103V), final selection/installation pending. See [completion plan](fb-completion-plan.md). No change to OVP or firmware limits, no forced 15V target.
