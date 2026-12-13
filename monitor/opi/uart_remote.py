@@ -17,6 +17,141 @@ def packet(code):
     return bytes((0xa6, code, code ^ 255))
 
 
+# Diagnostic host guards, NOT independent hardware protection.
+LOAD_MAX_MV, LOAD_MAX_MA = 14200, 6000
+LOAD_ON_MA, LOAD_OFF_MA, DEBOUNCE = 500, 300, .6
+LOAD_WAIT, LOAD_SETTLE = 120., 65.
+
+
+def load_current_valid(row):
+    return (row.get("current_calibrated") is True
+            and type(row.get("current_ma")) is int
+            and type(row.get("current_adc_sum")) is int
+            and 0 < row["current_adc_sum"] < 4092)
+
+
+class LoadTest:
+    """One physical load configuration; three attach/detach cycles per voltage."""
+    def __init__(self, strips, ceiling, now):
+        self.strips = strips
+        self.voltages = [v for v in (12000,13000,13500,14200) if v <= ceiling]
+        if self.voltages[-1] != ceiling:
+            self.voltages.append(ceiling)
+        self.index = self.cycle = self.target = 0
+        self.enter("INIT_OFF",now)
+
+    def enter(self,phase,now):
+        self.phase,self.since=phase,now
+        self.detect=self.held=self.remaining=None
+        self.recovered=False
+
+    def duration(self):
+        if self.phase=="LOADED":
+            if self.strips==2 and self.index==len(self.voltages)-1 and self.cycle==2:
+                return 1200.
+            return 30. if self.cycle==0 else 15.
+        return 2.5 if self.phase=="FINAL_IDLE" else 15. if self.phase=="UNLOADED" else 2.
+
+    def stable(self,condition,now,duration):
+        if not condition:
+            self.held=None
+            self.remaining=duration
+            return False
+        if self.held is None:
+            self.held=now
+        self.remaining=max(0.,duration-(now-self.held))
+        return self.remaining<=0.
+
+    def detected(self,condition,now):
+        if not condition:
+            self.detect=None
+            return False
+        if self.detect is None:
+            self.detect=now
+        return now-self.detect>=DEBOUNCE
+
+    def prompt(self):
+        return {
+            "INIT_OFF":"Disconnect all load; waiting for passive output",
+            "BASELINE":"Keep load disconnected; acquiring HOLD",
+            "CONNECT":f"Connect {self.strips} heating strip(s)",
+            "LOADED":"Keep load connected; measuring HOLD",
+            "DISCONNECT":"Disconnect load",
+            "UNLOADED":"Keep load disconnected; measuring recovery",
+            "FINAL_IDLE":"Keep load disconnected; returning to passive output",
+        }[self.phase]
+
+    def observe(self,row,now):
+        """Return (new target or None, failure reason or None, completed)."""
+        if not load_current_valid(row) or row.get("out_mv") is None:
+            return None,"Invalid current/voltage measurement",False
+        i,v=row["current_ma"],row["out_mv"]
+        peak=row.get("interval_max_mv")
+        if i>LOAD_MAX_MA or i < -LOAD_ON_MA or v*i>100000000:
+            return None,"Estimated current/power outside test envelope",False
+        if v>=14700 or (peak is not None and peak>=14700):
+            return None,"Voltage excursion: stop load test",False
+        if row.get("remote_rx_error") or row.get("seq_gap") or row["mode"]=="LIMIT":
+            return None,"UART error or actuator LIMIT",False
+        off,on=abs(i)<=LOAD_OFF_MA,i>=LOAD_ON_MA
+        hold=(row["target_mv"]==self.target and row["mode"]=="HOLD"
+              and row.get("error_mv") is not None and abs(row["error_mv"])<=45)
+        idle=row["target_mv"]==0 and row["pwm_counts"]==0 and row["mode"]=="IDLE"
+        elapsed=now-self.since
+        if self.phase in ("INIT_OFF","CONNECT","DISCONNECT"):
+            if elapsed>=LOAD_WAIT:
+                return None,"Load connection/disconnection timeout",False
+            if self.phase=="INIT_OFF" and self.detected(off and idle,now):
+                self.target=self.voltages[0]
+                self.enter("BASELINE",now)
+                return self.target,None,False
+            if self.phase=="CONNECT" and self.detected(on,now):
+                self.enter("LOADED",now)
+            elif self.phase=="DISCONNECT" and self.detected(off,now):
+                self.enter("UNLOADED",now)
+        else:
+            expected=on if self.phase=="LOADED" else off
+            # Once connected, use the lower threshold to tolerate PTC heating.
+            if self.phase=="LOADED":
+                expected=i>LOAD_OFF_MA
+            if self.detected(not expected,now):
+                return None,"Unexpected load change",False
+            good=expected and (idle if self.phase=="FINAL_IDLE" else hold)
+            self.recovered |= good
+            duration=self.duration()
+            if (not self.recovered and elapsed>=LOAD_SETTLE) or elapsed>=LOAD_SETTLE+duration:
+                return None,"Load-stage HOLD timeout",False
+            if self.stable(good,now,duration):
+                if self.phase=="BASELINE":
+                    self.enter("CONNECT",now)
+                elif self.phase=="LOADED":
+                    self.enter("DISCONNECT",now)
+                elif self.phase=="FINAL_IDLE":
+                    return None,None,True
+                else:
+                    self.cycle+=1
+                    if self.cycle<3:
+                        self.enter("CONNECT",now)
+                    else:
+                        self.cycle=0
+                        self.index+=1
+                        if self.index==len(self.voltages):
+                            self.target=0
+                            self.enter("FINAL_IDLE",now)
+                        else:
+                            self.target=self.voltages[self.index]
+                            self.enter("BASELINE",now)
+                        return self.target,None,False
+        return None,None,False
+
+    def fields(self):
+        return dict(test_kind="load",load_strips=self.strips,load_stage=self.phase,
+                    load_voltage_mv=self.target,load_cycle=min(self.cycle+1,3),
+                    load_voltage_index=min(self.index+1,len(self.voltages)),
+                    load_voltage_count=len(self.voltages),load_prompt=self.prompt(),
+                    load_remaining_s=None if self.remaining is None else round(self.remaining,1))
+
+
 class Remote:
     def __init__(self, send):
         self.send = send
@@ -28,6 +163,9 @@ class Remote:
         self.acked = False
         self.tx_count = self.tx_errors = 0
         self.last_code = None
+        self.load = None
+        self.test_kind = None
+        self.load_fields = {}
 
     def fresh(self, now):
         r = self.last
@@ -47,6 +185,10 @@ class Remote:
             self.auto_state = "DONE" if done else "FAILED"
             self.events.append("TEST_END")
         self.note = reason
+        if self.load is not None:
+            self.load_fields=self.load.fields()
+            self.load_fields["load_prompt"]="Disconnect load safely; verify passive output"
+            self.load=None
         self.owner = self.stages = self.held = None
         self.desired = 0
         self.phase = "STOPPING" if transmit else "IDLE"
@@ -71,9 +213,15 @@ class Remote:
                 self.finish("Operator STOP", now)
             return
         parts = line.split(b" ")
-        if len(parts)!=2 or parts[0] not in (b"SET", b"AUTO") or len(parts[1])!=5 or not parts[1].isdigit():
+        is_load=len(parts)==3 and parts[0]==b"LOAD" and parts[2] in (b"1",b"2")
+        if not is_load and (len(parts)!=2 or parts[0] not in (b"SET",b"AUTO")):
             return
-        mv = int(parts[1])
+        if len(parts[1])!=5 or not parts[1].isdigit():
+            return
+        mv=int(parts[1])
+        if is_load and (mv>LOAD_MAX_MV or not self.last or not load_current_valid(self.last)):
+            self.note="Rejected: load ceiling/current measurement"
+            return
         try:
             if not mv:
                 raise ValueError()
@@ -84,7 +232,7 @@ class Remote:
         if not self.fresh(now):
             self.note = "Rejected: MCU not ready / stale / incompatible"
             return
-        if self.owner is owner and self.phase=="ACTIVE" and self.stages is None and parts[0]==b"SET":
+        if self.owner is owner and self.phase=="ACTIVE" and self.stages is None and self.load is None and parts[0]==b"SET":
             self.desired, self.last_client, self.last_tx = mv, now, float("-inf")
             self.since, self.acked = now, False
             self.note = f"Requested {mv} mV"
@@ -96,9 +244,12 @@ class Remote:
         self.held, self.index, self.acked = None, 0, False
         self.stages = ([FIRST,0,FIRST,0,FIRST] + list(range(FIRST+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
-        self.desired = FIRST if self.stages is not None else mv
-        self.auto_state = "RUNNING" if self.stages is not None else None
-        if self.stages is not None:
+        self.load=LoadTest(int(parts[2]),mv,now) if is_load else None
+        self.load_fields={}
+        self.test_kind="load" if is_load else "voltage" if self.stages is not None else None
+        self.desired=0 if is_load else FIRST if self.stages is not None else mv
+        self.auto_state="RUNNING" if self.stages is not None or is_load else None
+        if self.auto_state=="RUNNING":
             self.events.append("TEST_START")
         self.note = "Arming remote controller"
         self.tx(ARM, now)
@@ -150,6 +301,28 @@ class Remote:
                     self.acked=True
                 if not row.get("remote_armed"):
                     self.finish("MCU lease ended",now,transmit=False)
+                elif self.load is not None:
+                    # Guard even before target acknowledgment; never wait out
+                    # an invalid or excessive current while sending keepalives.
+                    if not load_current_valid(row) or row.get("out_mv") is None:
+                        self.finish("Invalid current/voltage measurement",now)
+                    elif (row["current_ma"]>LOAD_MAX_MA or row["current_ma"] < -LOAD_ON_MA
+                          or row["out_mv"]*row["current_ma"]>100000000
+                          or row["out_mv"]>=14700 or (row.get("interval_max_mv") or 0)>=14700
+                          or row.get("remote_rx_error") or row["mode"]=="LIMIT"):
+                        self.finish("Load test envelope/communication violation",now)
+                    elif self.acked:
+                        old_stage=self.load.phase
+                        target,reason,done=self.load.observe(row,now)
+                        if self.load.phase!=old_stage:
+                            self.events.append("LOAD_"+self.load.phase)
+                        if reason or done:
+                            self.finish(reason or "Load autotest complete",now,done=done)
+                        else:
+                            self.note=self.load.prompt()
+                            if target is not None:
+                                self.desired,self.since,self.acked=target,now,False
+                                self.tx(target_code(target),now)
                 elif self.stages is not None:
                     if row["mode"]=="LIMIT":
                         self.finish("Actuator LIMIT",now)
@@ -170,7 +343,14 @@ class Remote:
                                 self.note=f"Auto stage {self.index+1}/{len(self.stages)}: {self.desired} mV"
                                 self.tx(target_code(self.desired),now)
         if row.get("remote_capable"):
+            row["load_test_capable"]=True
             row["remote_host"],row["remote_note"]=self.phase,self.note
+            if self.test_kind is not None:
+                row["test_kind"]=self.test_kind
+            if self.load is not None:
+                row.update(self.load.fields())
+            elif self.load_fields:
+                row.update(self.load_fields)
             row["remote_tx_count"],row["remote_tx_errors"],row["remote_last_code"]=self.tx_count,self.tx_errors,self.last_code
             if self.auto_state is not None:
                 row["test_state"],row["test_source"]=self.auto_state,"opi"
