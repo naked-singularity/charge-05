@@ -288,8 +288,9 @@ class Dashboard(QtWidgets.QWidget):
         control.addWidget(self.setpoint)
         self.set_button=QtWidgets.QPushButton('Set voltage')
         self.auto_button=QtWidgets.QPushButton('Run autotest')
+        self.load_button=QtWidgets.QPushButton('Load autotest')
         self.stop_button=QtWidgets.QPushButton('STOP / PWM 0')
-        for button in (self.set_button,self.auto_button,self.stop_button):
+        for button in (self.set_button,self.auto_button,self.load_button,self.stop_button):
             button.setEnabled(False)
             control.addWidget(button)
         self.remote_status=QtWidgets.QLabel('Read only')
@@ -299,6 +300,12 @@ class Dashboard(QtWidgets.QWidget):
         self.remote_status.setMinimumWidth(160)
         control.addWidget(self.remote_status,1)
         outer.addLayout(control)
+        self.load_prompt=QtWidgets.QLabel()
+        self.load_prompt.setWordWrap(True)
+        self.load_prompt.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.load_prompt.setStyleSheet('color:#ffaf5f; font-weight:bold;')
+        self.load_prompt.hide()
+        outer.addWidget(self.load_prompt)
         footer=QtWidgets.QHBoxLayout()
         self.session=QtWidgets.QLabel()
         self.session.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -329,6 +336,31 @@ class Dashboard(QtWidgets.QWidget):
     def open_folder(self):
         if self.path is not None:
             QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.path.parent.resolve())))
+
+    def confirm_load(self):
+        dialog=QtWidgets.QDialog(self)
+        dialog.setWindowTitle("Load autotest")
+        layout=QtWidgets.QFormLayout(dialog)
+        strips=QtWidgets.QComboBox()
+        strips.addItems(["1 heating strip","2 heating strips in parallel"])
+        ceiling=QtWidgets.QComboBox()
+        ceiling.addItems(["12.0 V","13.0 V","13.5 V","14.2 V"])
+        ceiling.setCurrentIndex(3)
+        layout.addRow("Load",strips)
+        layout.addRow("Maximum voltage",ceiling)
+        warning=QtWidgets.QLabel("Supervised heating strips only. No battery, inverter or LED strip. Confirm ratings, external fuse/current limit <=6 A, <=100 W, cooling and safe DC switching. Above 13.8 V is experimental. Three cycles per voltage; two-strip test includes a 20-minute final thermal dwell. Watch DMM and temperature. STOP returns PWM to zero, not power off.")
+        warning.setWordWrap(True)
+        warning.setMaximumWidth(480)
+        layout.addRow(warning)
+        buttons=QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok|QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setAutoDefault(False)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).setDefault(True)
+        layout.addRow(buttons)
+        if dialog.exec()!=QtWidgets.QDialog.DialogCode.Accepted:
+            return None
+        return strips.currentIndex()+1,(12000,13000,13500,14200)[ceiling.currentIndex()]
 
     def confirm_voltage(self, kind, value):
         if kind=='SET' and self.skip_voltage_warning:
@@ -420,6 +452,14 @@ class Dashboard(QtWidgets.QWidget):
         can_set=capable and not running and (idle and not active or remote=='ACTIVE')
         self.set_button.setEnabled(can_set)
         self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
+        load_ready=bool(capable and r.get('load_test_capable') and r.get('current_calibrated') and r.get('current_ma') is not None and idle and not active and not running and self.path is not None)
+        self.load_button.setEnabled(load_ready)
+        self.load_button.setToolTip('Run supervised heating-strip cycles' if load_ready else 'Requires updated OPI bridge, current telemetry, recording and passive IDLE')
+        self.load_prompt.setVisible(bool(r and r.get('test_kind')=='load' and (running or r.get('load_prompt'))))
+        if r and r.get('test_kind')=='load':
+            remaining=r.get('load_remaining_s') if running else None
+            countdown='' if remaining is None else f' | {remaining:.1f} s remaining'
+            self.load_prompt.setText(f"Load test {r.get('load_strips')} strip(s) | voltage {r.get('load_voltage_index')}/{r.get('load_voltage_count')} | cycle {r.get('load_cycle')}/3 | {voltage(r.get('load_voltage_mv'))} | {r.get('load_prompt','')}{countdown}")
         self.stop_button.setEnabled(capable)
         self.archive.setEnabled(self.path is not None and self.archive_job is None and not running and s.tests.raw is None)
         reason=('Waiting for fresh compatible telemetry' if not capable else
@@ -484,15 +524,23 @@ def run_gui(args,path,raw,hold_log=None):
     receiver=Receiver(args,state,raw)
     def send(kind):
         value=round(window.setpoint.value()*1000)
-        if kind!='STOP' and not window.confirm_voltage(kind,value):
-            return
-        text=kind if kind=='STOP' else f'{kind} {value}'
+        if kind=='LOAD':
+            config=window.confirm_load()
+            if config is None:
+                return
+            strips,value=config
+            text=f'LOAD {value} {strips}'
+        else:
+            if kind!='STOP' and not window.confirm_voltage(kind,value):
+                return
+            text=kind if kind=='STOP' else f'{kind} {value}'
         if not receiver.command(text):
             QtWidgets.QMessageBox.warning(window,'Command not sent','UART bridge is disconnected')
         else:
             receiver.state.log('Requested: '+text,'event')
     window.set_button.clicked.connect(lambda:send('SET'))
     window.auto_button.clicked.connect(lambda:send('AUTO'))
+    window.load_button.clicked.connect(lambda:send('LOAD'))
     window.stop_button.clicked.connect(lambda:send('STOP'))
     def rotate():
         if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):

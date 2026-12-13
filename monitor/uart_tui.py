@@ -51,7 +51,7 @@ def validate(line):
     for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error", "load_test_capable"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
@@ -218,6 +218,8 @@ class TestReports:
         self.run_path = None
         self.start = None
         self.count = 0
+        self.kind = None
+        self.strips = None
 
     def finish(self, status, row=None):
         if self.raw is None:
@@ -227,7 +229,9 @@ class TestReports:
         self.hold_file.close()
         summary = dict(status=status, start_ts=self.start, end_ts=row["ts"] if row else None,
                        frames=self.count, raw=self.run_path.name,
-                       hold=self.run_path.stem+"-hold.jsonl")
+                       hold=self.run_path.stem+"-hold.jsonl",
+                       test_kind=self.kind,load_strips=self.strips,
+                       reason=row.get("remote_note") if row else None)
         try:
             self.run_path.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2)+"\n")
             self.log("TEST REPORT "+self.run_path.name+" | "+status, "event" if status=="done" else "warn")
@@ -255,7 +259,10 @@ class TestReports:
             self.finish("superseded")
             self.previous = row
             stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            self.run_path=self.path.with_name(self.path.stem+"-"+stamp+"-auto.jsonl")
+            self.kind=row.get("test_kind","voltage")
+            self.strips=row.get("load_strips") if self.kind=="load" else None
+            suffix="-load.jsonl" if self.kind=="load" else "-auto.jsonl"
+            self.run_path=self.path.with_name(self.path.stem+"-"+stamp+suffix)
             try:
                 self.raw=self.run_path.open("xb",buffering=0)
                 self.hold_file=self.run_path.with_name(self.run_path.stem+"-hold.jsonl").open("xb",buffering=0)

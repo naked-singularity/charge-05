@@ -154,7 +154,13 @@ class GUI(unittest.TestCase):
                 self.assertTrue(w.stop_button.isEnabled())
                 update(3,"IDLE",False,0,0)
                 self.assertTrue(w.set_button.isEnabled())
-                update(4,"ACTIVE",True,12000,2600,"RUNNING")
+                self.assertFalse(w.load_button.isEnabled())
+                s.ingest(row(4,remote_capable=True,remote_armed=False,adc_calibrated=True,
+                             remote_host="IDLE",target_mv=0,pwm_counts=0,load_test_capable=True,
+                             current_calibrated=True,current_ma=0,current_adc_sum=2048),time.monotonic(),None)
+                w.render()
+                self.assertTrue(w.load_button.isEnabled())
+                update(5,"ACTIVE",True,12000,2600,"RUNNING")
                 self.assertFalse(w.archive.isEnabled())
                 def answer(dialog):
                     dialog.checkBox().setChecked(True)
