@@ -16,7 +16,7 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 
 ## Навигация
 
-- [Статус](docs/status.md) · [Roadmap](docs/roadmap.md) · [ADR](docs/decisions/README.md) · [Проверки](docs/validation.md)
+- [Статус](docs/status.md) · [Продолжение стенда](docs/rev.2/bench-handoff.md) · [Roadmap](docs/roadmap.md) · [ADR](docs/decisions/README.md) · [Проверки](docs/validation.md)
 - [Архитектура](docs/architecture.md) · [Аппаратная часть](docs/hardware.md) · [Калибровка](docs/calibration.md)
 - [Прошивка](docs/firmware.md) · [Загрузка](docs/flashing.md) · [Телеметрия](docs/telemetry.md)
 - [Измерения](docs/measurements/README.md) · [Проектирование Rev.2](docs/rev.2/README.md) · [Аудит](docs/audit-2026-12-12.md)

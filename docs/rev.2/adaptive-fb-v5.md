@@ -17,3 +17,7 @@ Manual s72-uart at12V, known stable rated load ~2A; no batteries/inverter. New s
 ## Physical results 13.12
 
 [Three user logs](../measurements/2026-12-13-s72-adaptive-v5-thermal-load.md): 12V thermal max54.6°C EST, strong PWM drift (−86 counts), frequent HOLD recovery but no fault. 13V load recovery faster with larger sampled extrema; not matched current/temperature. Keep v5 and diagnostic NTC; no temperature correction or new protection. Final integrated CI49110637505 PASS. Warm zero not recorded in thermal run, independent temperature/current/voltage reference absent. Long13V/high-current/fast peaks remain open.
+
+## После обсуждения результатов
+
+User confirms artificial S72 heating is an abnormal disturbance, intends controlled fan for whole device, current regulation is ultimate goal, simplification approved only preserving practical operation. Retain v5 as bench reference; no thermal feedforward or repeat heating without need. [Next tasks](bench-handoff.md), [ADR-0044](../decisions/0044-rev2-current-first-thermal-priorities.md).

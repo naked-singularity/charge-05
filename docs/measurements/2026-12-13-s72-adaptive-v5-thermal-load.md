@@ -47,3 +47,7 @@ Extrema over three frames before ADJUST through first following HOLD, consistent
 ## Conclusions
 
 v5 partial physical qualification, temperature telemetry functional, regulation at 12V under thermal disturbance and 12/13V load steps demonstrated. No FAULT/LIMIT; no guarantee of safe fast peaks. Improved 13V load recovery but larger observed excursions, no evidence to justify temperature compensation, tighter hysteresis or global faster cadence. Recommend retain v5, next minimal test 13V stable rated load 5–10min at natural temperature, then review controller/Flash before charging algorithm, high current tests separate after safe setup. Further design changes require agreement. CI 49110637505 PASS (final integrated host beta correction). No firmware changes in this measurement commit.
+
+## Уточнение пользователя после тестов
+
+S72 heating is abnormal, managed whole-device fan intended; do not treat measured 54.6°C EST as normal operation or approved limit. User agrees simplification without significant performance loss and prioritizes current regulation. No additional measurements or changed coefficients. [Plan](../rev.2/bench-handoff.md).

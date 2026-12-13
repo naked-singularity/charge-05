@@ -83,4 +83,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0043 | [S72: Adaptive FB v5 и NTC](0043-s72-adaptive-v5-ntc.md) | implemented, integrated CI PASS, partial physical thermal/load qualification |
 
+| ADR-0044 | [Rev.2: приоритет тока, простоты и предотвращения нагрева](0044-rev2-current-first-thermal-priorities.md) | accepted priorities; implementation open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

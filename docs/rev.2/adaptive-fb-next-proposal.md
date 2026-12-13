@@ -50,3 +50,5 @@ User corrected cold strip to 3.1A at12V DMM (37.2W); panel MAXHOME underreads ~3
 13.12: approved v5 and NTC implemented; see [v5](adaptive-fb-v5.md). Prior trial state superseded by successful 82b30dd firmware CI. User identifies 10k TTC05, use nominal TTC05103 B4050; raw remains available. Temperature test uses v5 with regulator enabled, not forced PWM.
 
 13.12: [v5 physical tests](../measurements/2026-12-13-s72-adaptive-v5-thermal-load.md) show 13V faster recovery, larger sampled excursions; at 12V thermal drift compensated but HOLD interruption frequency rises with active heating. Retain v5, no automatic thermal compensation, no tighter hysteresis; next natural long HOLD at13V rated load then Flash/controller review. User prefers ACS712 estimates for subsequent load reporting, old DMM historical values preserved.
+
+13.12: пользователь согласовал упрощение при сохранении работоспособности, подтвердил нагрев как нештатный режим и приоритет тока. Последующий план заменён [handoff](bench-handoff.md), [ADR-0044](../decisions/0044-rev2-current-first-thermal-priorities.md). Никаких изменений алгоритма/порогов/аппаратуры в этой записи.
