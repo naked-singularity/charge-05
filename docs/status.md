@@ -1,4 +1,14 @@
-# Статус Rev.2 — 2026-12-12
+# Статус Rev.2 — 2026-12-13
+
+## Актуальная рабочая конфигурация
+
+- Один s72-uart, Auto v4, firmware baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
+- Стенд: R0=10k, Rlim=2.2k, gate RC 10k/10k/10uF, PA3 active-low кнопка, PA1 6.8k/2.2k/100nF, INTREF=2498, gain Q14=16262, offset=-20mV, CAL=1. UART v2, 9600; ADC, PWM, пороги 8/13.8V и 12–13.5V, Auto v4 без изменения.
+- Мониторинг: UART bridge → SSH → uart_tui.py --snapshots, TO HOLD/REHOLD и sidecar JSONL. Действующая настройка UART0/OPI не требует переустановки.
+- CI 49044037575 PASS, основной HEX 3048 B Flash/70 B static SRAM, размеры прежние; [проверки](validation.md). Аппаратная квалификация после рефакторинга не проводилась.
+- Следующий этап — согласование и разработка adaptive FB с сопоставлением относительно прежних измерений (~34–42s, лёгкая нагрузка ~450mA), не изменение зарядного алгоритма. Температура, полная нагрузка, верхний диапазон и независимые защиты остаются открыты. Стенд без АКБ и инвертора.
+
+## Хронология (исторические записи, не текущие инструкции)
 
 - Активная ветка rev-2, Rev.1.1 прекращена без merge (ADR-0030). История до миграции: [снимок](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde).
 - Целевой БП LRS-100-12, ATtiny404, high-side ACS712, два канала напряжения, 100 W, CC/CV+Float; конкретные уставки основного устройства открыты. Действующие ADR-0014–0030.
@@ -68,3 +78,5 @@
 - 2026-12-13: TUI вычисляет TO HOLD по timestamps OPI (принятая уставка → первый HOLD), REHOLD отдельно; незавершённые интервалы при fault/reset/потере данных не выдаются за измерение. Локальный sidecar *-hold.jsonl; raw JSONL, UART, MCU неизменны. CI ожидается.
 
 - 2026-12-13: по указанию пользователя оставлен единственный s72-uart, удалены устаревшие ветви firmware и отдельные клиенты мониторинга. UART bridge/decoder, SSH и TUI сохранены. Auto v4 stage limits 1889/2160/2430, ADC 2498/16262/-20, CAL=1, пороги, тайминг, PWM и wire v2 не менялись. Baseline 3d364df40264fa5589d3c9212e32cd8813056321; история до очистки c0af0b8a8f60d388541efcd4274d300f3202e3d8. CI для таймера 49043484782 PASS; CI refactor ожидается. Новый adaptive FB не реализован. Измерения/схемы/ADR сохранены.
+
+- CI [49044037575](https://github.com/naked-singularity/charge-05/actions/runs/49044037575) на 94d3a51 — полностью PASS; также CI 49043867505 на 3d364df PASS. Host C: Auto v4/ADC при 4500/5000/5500mV, UART v2 encoder, INTREF nominal/calibrated tests; 15 Python tests, Bash syntax, Markdown links. AVR: CAL LOCK 2414/4096 B Flash, 70/256 B static SRAM; основной s72-uart 3048/4096 B Flash, 70/256 B static SRAM (запас 1048 B Flash, 186 B SRAM до стека). [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/49044037575/artifacts/16645399350). Обе пары размеров совпадают с дорефакторинговым CI 49043484782. Статическое сопоставление активных ветвей src/s72.c и s72_uart.h после разрешения прежних BENCH guards (и эквивалентных констант), тел sample_fault/measured_mv_at/intref_vdd/compensated_out/voltage_error/auto_next/touch_update/auto_led_mode/led_on и расчёта stage limits 1889/2160/2430: совпадение. Побайтное сравнение HEX не проводилось, runtime stack/timing и работа физического стенда после рефакторинга не проверены. UART bridge/decoder неизменны.

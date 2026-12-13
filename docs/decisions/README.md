@@ -53,7 +53,7 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 | ADR-0027 | [Rev.2: параллельная наладка FB](0027-rev2-parallel-fb-validation.md) | accepted: порядок разработки; электрический baseline заменён ADR-0028 |
 | ADR-0028 | [Rev.2: прямой S72 + RC 10k/10k/10uF](0028-rev2-direct-s72-fb-baseline.md) | accepted 2026-12-11; околофинальный стенд, пользователь подтвердил стабильность; квалификация открыта |
 
-| ADR-0029 | [S72: стендовый Open Drain UART](0029-s72-bench-open-drain-uart.md) | accepted; implementation in separate profile, hardware unverified |
+| ADR-0029 | [S72: стендовый Open Drain UART](0029-s72-bench-open-drain-uart.md) | accepted; UART в единственном s72-uart (ADR-0035), физическая квалификация открыта |
 
 | ADR-0030 | [Активная Rev.2, PlatformIO, отказ от OLED](0030-rev2-platformio-lifecycle.md) | accepted 2026-12-12; заменяет правило перехода ADR-0011 |
 
@@ -65,6 +65,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0034 | [S72: двухточечная калибровка ADC](0034-s72-two-point-calibration.md) | implemented, independent static check passed; controlled FB tests pending |
 
-| ADR-0035 | [S72: единый baseline и TUI](0035-s72-single-baseline-tui.md) | accepted; остальные profiles/клиенты удалены, CI и физическая проверка отдельно |
+| ADR-0035 | [S72: единый baseline и TUI](0035-s72-single-baseline-tui.md) | accepted/implemented; CI PASS, физическая проверка отдельно |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
