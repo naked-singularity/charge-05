@@ -6,6 +6,8 @@ import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
+from PySide6 import QtWidgets
 
 import pyqtgraph as pg
 from uart_gui import Dashboard, LiveState, Receiver
@@ -119,6 +121,53 @@ class GUI(unittest.TestCase):
                 self.assertEqual(list(new_path.parent.glob("*.summary.json")),[])
             finally:
                 recv.close()
+                w.close()
+
+    def test_live_controls_export_and_confirmation_session(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/"session"
+            folder.mkdir()
+            path=folder/"run.jsonl"
+            path.write_text("{}\n")
+            args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+            s=LiveState(path=path)
+            s.link(True,"connected")
+            w=Dashboard(args,s,path)
+            try:
+                def update(seq,phase,armed,target,pwm,test=None):
+                    s.ingest(row(seq,remote_capable=True,remote_armed=armed,adc_calibrated=True,
+                                 remote_host=phase,target_mv=target,pwm_counts=pwm,
+                                 test_state=test),time.monotonic(),None)
+                    w.render()
+                update(1,"ACTIVE",True,13000,2800)
+                self.assertTrue(w.set_button.isEnabled())
+                self.assertTrue(w.archive.isEnabled())
+                with patch.object(QtWidgets.QMessageBox,"information"):
+                    w.save_archive()
+                    w.archive_job.result(timeout=5)
+                    w.check_archive()
+                self.assertEqual(len(list(root.glob("*.zip"))),1)
+                update(2,"IDLE",False,12000,2600)
+                self.assertFalse(w.set_button.isEnabled())
+                self.assertIn("STOP",w.set_button.toolTip())
+                self.assertTrue(w.stop_button.isEnabled())
+                update(3,"IDLE",False,0,0)
+                self.assertTrue(w.set_button.isEnabled())
+                update(4,"ACTIVE",True,12000,2600,"RUNNING")
+                self.assertFalse(w.archive.isEnabled())
+                def answer(dialog):
+                    dialog.checkBox().setChecked(True)
+                    return QtWidgets.QMessageBox.StandardButton.Yes
+                with patch.object(QtWidgets.QMessageBox,"exec",answer):
+                    self.assertTrue(w.confirm_voltage("SET",12000))
+                self.assertTrue(w.skip_voltage_warning)
+                with patch.object(QtWidgets.QMessageBox,"exec",side_effect=AssertionError("unexpected dialog")):
+                    self.assertTrue(w.confirm_voltage("SET",13000))
+                w.replace_session(LiveState(),None)
+                self.assertFalse(w.skip_voltage_warning)
+            finally:
+                w.archive_pool.shutdown()
                 w.close()
 
     def test_reset_without_recording(self):

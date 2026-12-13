@@ -51,7 +51,7 @@ def validate(line):
     for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
@@ -372,6 +372,8 @@ class State:
         self.tests.observe(row)
         self.samples.append((now, row))
         self.prune(now)
+        if row.get("remote_rx_error"):
+            labels.append("UART RX ERROR")
         status = (f"{row['mode']} OUT={voltage(row['out_mv'])} "
                   f"SET={voltage(row['target_mv'])} PWM={row['pwm_pct']:.2f}% "
                   f"FAULT={row['fault']}")

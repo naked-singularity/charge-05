@@ -3,7 +3,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 from uart_remote import Remote, packet, ARM, STOP, target_code
-from report_zip import export_session
+from report_zip import export_session, snapshot_session
 
 
 def row(target=0, armed=False, mode="IDLE", **kw):
@@ -122,10 +122,13 @@ class RemoteTest(unittest.TestCase):
             (folder/"run-auto.summary.json").write_text("{}\n")
             (folder/"secret.txt").write_text("ignored")
             (folder/"alias.jsonl").symlink_to(root/"missing")
-            out=export_session(log,root/"report.zip")
+            files=snapshot_session(log)
+            log.write_text("{}\n{}\n")
+            out=export_session(log,root/"report.zip",files)
             with zipfile.ZipFile(out) as archive:
                 self.assertEqual(set(archive.namelist()),{"run.jsonl","run-hold.jsonl","run-auto.summary.json"})
                 self.assertEqual(archive.testzip(),None)
+                self.assertEqual(archive.read('run.jsonl'),b'{}\n')
             with self.assertRaises(FileExistsError):
                 export_session(log,out)
             with self.assertRaises(ValueError):

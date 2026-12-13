@@ -1,5 +1,6 @@
 """Unified Qt monitor. One TCP connection; shared reports, control and parser."""
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PySide6 import QtCore, QtGui, QtWidgets, QtNetwork
@@ -8,7 +9,7 @@ import pyqtgraph as pg
 
 from uart_tui import State, Lines, voltage, signed, number, current_text, temperature_text, value_styles, session_path
 from uart_graphs import History, create_plots, render_plots
-from report_zip import export_session
+from report_zip import export_session, snapshot_session
 
 COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
               warn="#ffaf5f", error="#d78787", event="#87afd7", info="#bcbcbc",
@@ -166,6 +167,9 @@ class Dashboard(QtWidgets.QWidget):
         self.args,self.state,self.path=args,state,path
         self.last_plot=None
         self.last_event=0
+        self.skip_voltage_warning=False
+        self.archive_job=None
+        self.archive_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='report-zip')
         self.setWindowTitle("Charge-05 · S72 monitor")
         self.resize(1320,740)
         self.setMinimumSize(940,560)
@@ -175,6 +179,9 @@ class Dashboard(QtWidgets.QWidget):
             QGroupBox::title { subcontrol-origin:margin; left:8px; padding:0 4px; color:#bfc5cf; }
             QPlainTextEdit { background:#101216; border:1px solid #343941; font-family:monospace; }
             QPushButton,QComboBox { background:#242932; border:1px solid #414852; border-radius:4px; padding:4px 8px; }
+            QPushButton:disabled { color:#686d76; background:#1a1d22; border-color:#2b3037; }
+            QPushButton:hover:enabled { background:#333b48; border-color:#718096; }
+            QPushButton:pressed:enabled { background:#414b5a; }
             QSplitter::handle { background:#30343b; }
             QCheckBox { spacing:4px; }
         """)
@@ -287,6 +294,9 @@ class Dashboard(QtWidgets.QWidget):
             control.addWidget(button)
         self.remote_status=QtWidgets.QLabel('Read only')
         self.remote_status.setWordWrap(True)
+        self.remote_status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.remote_status.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
+        self.remote_status.setMinimumWidth(160)
         control.addWidget(self.remote_status,1)
         outer.addLayout(control)
         footer=QtWidgets.QHBoxLayout()
@@ -320,23 +330,56 @@ class Dashboard(QtWidgets.QWidget):
         if self.path is not None:
             QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.path.parent.resolve())))
 
+    def confirm_voltage(self, kind, value):
+        if kind=='SET' and self.skip_voltage_warning:
+            return True
+        dialog=QtWidgets.QMessageBox(self)
+        dialog.setWindowTitle('Confirm bench command')
+        dialog.setIcon(QtWidgets.QMessageBox.Icon.Warning)
+        dialog.setText(f'{kind} {value/1000:.1f} V?')
+        dialog.setInformativeText('Supervised bench only, no battery/inverter. Confirm load rating; above 13.5 V unloaded only. STOP is not a power disconnect.')
+        dialog.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No)
+        dialog.setDefaultButton(QtWidgets.QMessageBox.StandardButton.No)
+        check=None
+        if kind=='SET':
+            check=QtWidgets.QCheckBox('Do not ask again in this session',dialog)
+            dialog.setCheckBox(check)
+        accepted=dialog.exec()==QtWidgets.QMessageBox.StandardButton.Yes
+        if accepted and check is not None and check.isChecked():
+            self.skip_voltage_warning=True
+        return accepted
+
     def save_archive(self):
-        if self.path is None or self.state.tests.raw is not None or (self.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
-            return
-        stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
-        default=self.path.parent.parent/(self.path.parent.name+'-'+stamp+'.zip')
-        dest,_=QtWidgets.QFileDialog.getSaveFileName(self,'Export session report',str(default),'ZIP (*.zip)')
-        if not dest or self.state.tests.raw is not None or (self.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
+        if self.path is None or self.archive_job is not None or self.state.tests.raw is not None or (self.state.row or {}).get('test_state')=='RUNNING':
             return
         try:
-            saved=export_session(self.path,Path(dest).with_suffix('.zip'))
-            self.state.log('ZIP: '+str(saved),'event')
-            QtWidgets.QMessageBox.information(self,'Report ready',str(saved))
+            files=snapshot_session(self.path)
+            stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
+            dest=self.path.parent.parent/(self.path.parent.name+'-'+stamp+'.zip')
+            self.archive_job=self.archive_pool.submit(export_session,self.path,dest,files)
+            self.archive.setEnabled(False)
+            self.archive.setText('Exporting...')
         except (OSError,ValueError) as exc:
             QtWidgets.QMessageBox.critical(self,'Cannot export ZIP',str(exc))
 
+    def check_archive(self):
+        job=self.archive_job
+        if job is None or not job.done():
+            return
+        self.archive_job=None
+        self.archive.setText('Export ZIP')
+        try:
+            saved=job.result()
+        except Exception as exc:
+            self.state.log('ZIP failed: '+str(exc),'warn')
+            QtWidgets.QMessageBox.critical(self,'Cannot export ZIP',str(exc))
+        else:
+            self.state.log('ZIP: '+str(saved),'event')
+            QtWidgets.QMessageBox.information(self,'Report ready',str(saved))
+
     def replace_session(self,state,path):
         self.state,self.path=state,path
+        self.skip_voltage_warning=False
         self.last_event=0
         self.last_plot=None
         self.pause.setChecked(False)
@@ -358,6 +401,7 @@ class Dashboard(QtWidgets.QWidget):
         self.last_plot=None
 
     def render(self):
+        self.check_archive()
         s=self.state
         now=time.monotonic()
         s.prune(now)
@@ -373,11 +417,21 @@ class Dashboard(QtWidgets.QWidget):
         active=remote in ('ARMING','ACTIVE','STOPPING')
         running=(r or {}).get('test_state')=='RUNNING'
         idle=bool(r and not r['target_mv'] and not r['pwm_counts'] and not r.get('remote_armed'))
-        self.set_button.setEnabled(capable and not running and (idle and not active or remote=='ACTIVE'))
+        can_set=capable and not running and (idle and not active or remote=='ACTIVE')
+        self.set_button.setEnabled(can_set)
         self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
         self.stop_button.setEnabled(capable)
-        self.archive.setEnabled(self.path is not None and not active and not running and s.tests.raw is None)
-        self.remote_status.setText((r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready'))
+        self.archive.setEnabled(self.path is not None and self.archive_job is None and not running and s.tests.raw is None)
+        reason=('Waiting for fresh compatible telemetry' if not capable else
+                'Autotest running: STOP first' if running else
+                'Waiting for ARM/STOP confirmation' if remote in ('ARMING','STOPPING') else
+                'Local target active: STOP first' if not can_set else '')
+        self.set_button.setToolTip(reason or 'Request selected voltage')
+        self.auto_button.setToolTip(reason or ('STOP first to start from IDLE' if not idle else 'Run a recorded autotest'))
+        self.archive.setToolTip('Finish or STOP the autotest first' if running or s.tests.raw is not None else 'Create ZIP snapshot without stopping recording')
+        note=(r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready')
+        self.remote_status.setText(note+(' | '+reason if reason else ''))
+        self.remote_status.setToolTip(self.remote_status.text())
         if paused:
             return
         def show(key,text,color="text"):
@@ -430,10 +484,8 @@ def run_gui(args,path,raw,hold_log=None):
     receiver=Receiver(args,state,raw)
     def send(kind):
         value=round(window.setpoint.value()*1000)
-        if kind!='STOP':
-            question=f'{kind} {value/1000:.1f} V? Supervised bench only, no battery/inverter. Confirm load rating; above 13.5 V unloaded only.'
-            if QtWidgets.QMessageBox.question(window,'Confirm bench command',question)!=QtWidgets.QMessageBox.StandardButton.Yes:
-                return
+        if kind!='STOP' and not window.confirm_voltage(kind,value):
+            return
         text=kind if kind=='STOP' else f'{kind} {value}'
         if not receiver.command(text):
             QtWidgets.QMessageBox.warning(window,'Command not sent','UART bridge is disconnected')
@@ -482,3 +534,4 @@ def run_gui(args,path,raw,hold_log=None):
         timer.stop()
         display.stop()
         receiver.close()
+        window.archive_pool.shutdown(wait=False)
