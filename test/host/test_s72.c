@@ -1,4 +1,5 @@
 #include "s72_map.h"
+#include "s72_limits.h"
 #include <assert.h>
 #include <stdio.h>
 #ifndef TEST_VDD_MV
@@ -306,8 +307,95 @@ static void test_map_stress(void)
     assert(model_acquire(&m,12000,-86,4,6,1,0));
 }
 
+/* Host-only current/power selector. Nominal project ceilings and
+ * deliberately illustrative release bands, not approved working margins. */
+static const LimitConfig limit_cfg={2048,821,837,42,8626250UL,8793750UL};
+static void test_limit_math(void)
+{
+    for(uint16_t mv=8000;mv<=14800;mv+=100) {
+        for(uint16_t raw=1;raw<4092;++raw) {
+            int32_t i=(int32_t)raw-2048;
+            uint8_t region=limit_region(&limit_cfg,raw,mv);
+            if(i<0) assert(region==(i< -42?LIMIT_REVERSE:LIMIT_CV));
+            else if(4*i>3350) assert(region==LIMIT_CC);
+            else if((uint32_t)(4*i)*mv>35175000UL) assert(region==LIMIT_CP);
+            else if(i>=821 || (uint32_t)i*mv>=8626250UL) assert(region==LIMIT_BAND);
+            else assert(region==LIMIT_CV);
+            if(region!=LIMIT_CV) assert(limit_pwm(region,2500,2548)<=2500);
+        }
+    }
+    assert(limit_region(&limit_cfg,0,12000)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,4092,12000)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,UINT16_MAX,12000)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,2048,UINT16_MAX)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,2048,0)==LIMIT_INVALID);
+    assert(limit_pwm(LIMIT_CC,3,4096)==0);
+    assert(limit_pwm(LIMIT_CP,2500,2480)==2480);
+    assert(limit_pwm(LIMIT_BAND,2500,2501)==2500);
+    assert(limit_pwm(LIMIT_CV,2500,2501)==2501);
+    assert(limit_pwm(LIMIT_INVALID,2500,2501)==0);
+    assert(limit_pwm(LIMIT_REVERSE,2500,2501)==0);
+}
+/* Resistive load plant only. No battery model or electrical qualification.
+ * Start from 10V; compare reachable limited operation and CV recovery.
+ * Models samples at existing five-loop grouping; external safety omitted
+ * intentionally to characterize the controller, not a hard limit. */
+static void test_limit_model(void)
+{
+    const uint16_t resistance_mohm[]={950,1500,700};
+    for(uint8_t k=0;k<3;++k) {
+        MapControl s={0};
+        uint16_t d=2501, early=9981, mv=9981;
+        int32_t q=9981L*256;
+        uint8_t groups=0, cc=0,cp=0,band=0;
+        uint32_t peak=0;
+        for(unsigned n=0;n<900;++n) {
+            q+=((int32_t)plant(d)*256-q)/4;
+            mv=(uint16_t)(q/256);
+            uint16_t raw=2048U+(uint16_t)(((uint32_t)mv*335U+2UL*resistance_mohm[k])/(4UL*resistance_mohm[k]));
+            uint8_t region=limit_region(&limit_cfg,raw,mv);
+            uint32_t p=(uint32_t)(raw-2048U)*mv;
+            if(p>peak) peak=p;
+            if(map_due(&s,++groups,14200,mv,early)) {
+                uint16_t cv=map_next(&s,d,14200,mv,early);
+                d=limit_pwm(region,d,cv);
+                if(region!=LIMIT_CV) s.settled=0;
+                groups=0;
+            }
+            if(n>850) { cc|=region==LIMIT_CC; cp|=region==LIMIT_CP; band|=region==LIMIT_BAND; }
+            assert(!sample_fault(mv,0));
+            early=mv;
+        }
+        printf("LIMIT model R=%u mOhm final=%u mV PWM=%u CC=%u CP=%u band=%u peak_raw_power=%lu\n",
+            resistance_mohm[k],mv,d,cc,cp,band,(unsigned long)peak);
+        if(k<2) {
+            assert(d>0 && band && !cc && !cp);
+            assert(mv<14200);
+        } else {
+            /* Insufficient actuator: cannot actually turn off the load. */
+            assert(d==0 && (cc||cp));
+        }
+        /* Remove load in the synthetic model; same duty state resumes CV. */
+        groups=0;
+        for(unsigned n=0;n<1100;++n) {
+            q+=((int32_t)plant(d)*256-q)/4;
+            mv=(uint16_t)(q/256);
+            assert(!sample_fault(mv,0));
+            if(map_due(&s,++groups,14200,mv,early)) {
+                d=limit_pwm(limit_region(&limit_cfg,2048,mv),d,map_next(&s,d,14200,mv,early));
+                groups=0;
+            }
+            early=mv;
+            if(s.settled>=SETTLE_TICKS && voltage_error(mv,14200)<=EXIT_MV) break;
+        }
+        assert(s.settled>=SETTLE_TICKS && voltage_error(mv,14200)<=EXIT_MV);
+    }
+}
+
 int main(void)
 {
+    test_limit_math();
+    test_limit_model();
     test_start_assist();
     test_map_feedback();
     test_map_stress();
