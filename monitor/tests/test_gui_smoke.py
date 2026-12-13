@@ -18,6 +18,48 @@ class GUI(unittest.TestCase):
     def setUpClass(cls):
         cls.app=pg.mkQApp("test")
 
+    def test_v4_client_heartbeat(self):
+        with socket.socket() as server:
+            server.bind(("127.0.0.1",0))
+            server.listen()
+            server.setblocking(False)
+            args=SimpleNamespace(host="127.0.0.1",port=server.getsockname()[1])
+            s=LiveState()
+            recv=Receiver(args,s,None)
+            conn=None
+            try:
+                deadline=time.monotonic()+3
+                while time.monotonic()<deadline and not s.connected:
+                    recv.tick()
+                    self.app.processEvents()
+                    time.sleep(.01)
+                self.assertTrue(s.connected)
+                conn,_=server.accept()
+                conn.setblocking(False)
+                received=b""
+                start=time.monotonic()
+                seq=0
+                while time.monotonic()-start<1.7:
+                    seq+=1
+                    conn.sendall(row(seq,wire_version=4,remote_capable=True,
+                                     remote_armed=True,adc_calibrated=True,
+                                     remote_host="ACTIVE",target_mv=10000,
+                                     mode="ADJUST",pwm_counts=100))
+                    self.app.processEvents()
+                    recv.tick()
+                    self.app.processEvents()
+                    try:
+                        received+=conn.recv(4096)
+                    except BlockingIOError:
+                        pass
+                    time.sleep(.05)
+                self.assertGreaterEqual(received.count(b"PING\n"),4)
+                self.assertGreater(s.total,10)
+            finally:
+                if conn:
+                    conn.close()
+                recv.close()
+
     def test_single_connection_recording_pause_and_reports(self):
         with tempfile.TemporaryDirectory() as tmp, socket.socket() as server:
             server.bind(("127.0.0.1",0))
