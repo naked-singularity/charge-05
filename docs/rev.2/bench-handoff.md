@@ -98,3 +98,5 @@ Load autotest software: [CI49148948257](https://github.com/naked-singularity/cha
 [One-strip guided test passed](../measurements/2026-12-13-s72-220k-one-strip-load.md). Next two strips parallel and integrated thermal dwell; current guard6A unchanged. User already running second test. One strip peak4.155A estimated; no guarantee two stay within6A. No reflash.
 
 Latest [ADR-0049](../decisions/0049-rev2-105w-10a-envelope.md): two-strip attempt hit old6A guard; updated host envelope10A/105W, no AVR changes. Repeat two-strip test within independently limited load/current/power; do not raise guard again merely to pass. Stop on excessive heating/instability, no battery/inverter. [Report](../measurements/2026-12-13-s72-two-strip-6a-stop.md).
+
+Software checks for372b080: [CI49158178719](https://github.com/naked-singularity/charge-05/actions/runs/49158178719) PASS. Physical two-strip retest pending. Update local GUI and axon bridge together; no AVR upload.
