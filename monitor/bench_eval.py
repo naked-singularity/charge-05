@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict
 from datetime import datetime
 import json
+import math
 from pathlib import Path
 from statistics import mean, median
 import zipfile
@@ -61,7 +62,7 @@ def hold_summary(samples):
 
 def calibration_point(samples, spec):
     start,end,amps = spec
-    if end <= start or amps < 0:
+    if not all(math.isfinite(x) for x in spec) or start < 0 or end <= start or amps < 0:
         raise ValueError("Reference window must have end > start, nonnegative DMM current")
     rr = [r for t,r in samples if start <= t <= end]
     if len(rr) < 30 or any(not healthy(r) or r.get("seq_gap") or r.get("remote_rx_error")
@@ -78,6 +79,8 @@ def calibration_point(samples, spec):
                 temp_c=median(temp) if temp else None)
 
 def calibrate(samples, fit, checks):
+    if any(max(a[0],b[0]) <= min(a[1],b[1]) for a in fit for b in checks):
+        raise ValueError("Fit and independent check windows must not overlap")
     pts = [calibration_point(samples,s) for s in fit]
     zero = [p["raw_mean"] for p in pts if p["reference_a"] == 0]
     loaded = [p for p in pts if p["reference_a"] > 0]
@@ -91,7 +94,7 @@ def calibrate(samples, fit, checks):
     for p in pts+validation:
         p["error_ma"] = round(1000*((p["raw_mean"]-z)/gain-p["reference_a"]),2)
     return dict(zero_sum=z,counts_per_amp=gain,fit=pts,independent_checks=validation,
-                validated_range_a=[0,max(p["reference_a"] for p in pts)],
+                fit_range_a=[0,max(p["reference_a"] for p in pts)],
                 note="Candidate calibration only. Independent checks and thermal/high-current qualification required.")
 
 def main():
