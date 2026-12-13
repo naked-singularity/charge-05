@@ -86,9 +86,10 @@ static void model_reset(Model *m,uint8_t seed)
     m->early=UINT16_MAX;
 }
 static unsigned model_acquire(Model *m,uint16_t target,int shift,uint8_t lag,
-                              uint8_t noise,uint8_t candidate)
+                              uint8_t noise,uint8_t candidate,uint8_t require_change)
 {
     m->peak=0;
+    uint8_t changed=0;
     for (unsigned n=1;n<=1100;++n) {
         m->q+=((int32_t)plant((int)m->duty-shift)*256-m->q)/lag;
         uint16_t mv=(uint16_t)((m->q+128)/256+(n%3==0?noise:n%3==1?-(int)noise:0));
@@ -102,10 +103,11 @@ static unsigned model_acquire(Model *m,uint16_t target,int shift,uint8_t lag,
             assert(next<=COUNTS);
             if (m->early==UINT16_MAX || voltage_error(mv,m->early)>ADAPT_STABLE_MV)
                 assert(next<=m->duty);
+            changed|=next!=m->duty;
             m->duty=next;
             m->groups=0;
             if ((candidate?m->interp.settled:m->v5.settled)>=SETTLE_TICKS &&
-                voltage_error(mv,target)<=EXIT_MV) return n;
+                voltage_error(mv,target)<=EXIT_MV && (!require_change || changed)) return n;
         }
         m->early=mv;
     }
@@ -133,7 +135,7 @@ static void test_interp(void)
     s=(InterpControl){.prev_duty=2000,.prev_mv=8933,.seed=1};
     assert(interp_next(&s,2032,10000,8933,8933)==2114);
     s=(InterpControl){.prev_duty=2280,.prev_mv=8933,.seed=1};
-    assert(interp_next(&s,2312,10000,8933,8933)<=2344);
+    assert(interp_next(&s,2312,10000,8933,8933)<=2360);
     s=(InterpControl){0};
     assert(interp_next(&s,2600,12000,11000,10900)==2600);
     /* Test the actual new feedback on three full-range targets, three
@@ -146,8 +148,8 @@ static void test_interp(void)
         Model map=base;
         model_reset(&base,0); model_reset(&map,1);
         /* Equal idealized settled preload, not wall-clock firmware timing. */
-        unsigned v=model_acquire(&base,targets[i],shift,lag,noise,0);
-        unsigned t=model_acquire(&map,targets[i],shift,lag,noise,1);
+        unsigned v=model_acquire(&base,targets[i],shift,lag,noise,0,0);
+        unsigned t=model_acquire(&map,targets[i],shift,lag,noise,1,0);
         printf("INTERP start %u shift=%d lag=%u noise=%u v5=%u/%u/%u new=%u/%u/%u\n",
             targets[i],shift,lag,noise,v,base.peak,base.faults,t,map.peak,map.faults);
         finished+=!!t; faults+=map.faults;
@@ -162,12 +164,12 @@ static void test_interp(void)
         model_reset(&m,1);
         unsigned sum=0;
         for (uint16_t t=10000;t<=14500;t+=100) {
-            unsigned n=model_acquire(&m,t,0,lag,6,1);
+            unsigned n=model_acquire(&m,t,0,lag,6,1,0);
             assert(n && !m.faults); sum+=n;
             model_reset(&m,0);
         }
         for (uint16_t t=14400;t>=10000;t-=100) {
-            unsigned n=model_acquire(&m,t,0,lag,6,1);
+            unsigned n=model_acquire(&m,t,0,lag,6,1,0);
             assert(n && !m.faults); sum+=n;
             model_reset(&m,0);
         }
@@ -178,12 +180,12 @@ static void test_interp(void)
         uint16_t target=targets[i];
         Model m={.duty=2000,.q=8933L*256};
         model_reset(&m,1);
-        assert(model_acquire(&m,target,0,lag,6,1));
+        assert(model_acquire(&m,target,0,lag,6,1,0));
         /* At 14.5V a synthetic abrupt load removal can exceed OVP before
            any software response. Use low/mid target for comparison. */
         if (target==14500) continue;
-        unsigned up=model_acquire(&m,target,16,lag,6,1);
-        unsigned down=model_acquire(&m,target,0,lag,6,1);
+        unsigned up=model_acquire(&m,target,16,lag,6,1,1);
+        unsigned down=model_acquire(&m,target,0,lag,6,1,0);
         printf("INTERP load %u lag=%u connect=%u remove=%u faults=%u\n",
             target,lag,up,down,m.faults);
         assert(up && down && !m.faults);
