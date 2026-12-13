@@ -76,3 +76,5 @@ Latest reverse UART loss: [report](../measurements/2026-12-13-s72-rx-loss-ground
 Latest [12V autotests](../measurements/2026-12-13-s72-host-autotest-12v-transients.md): reverse UART operational again in two runs; DONE at12.1V does not qualify stability. Prioritize matched local/remote12V dwell and independent secondary voltage measurement, record actual ground wiring, no further hardware/algorithm changes until isolated.
 
 Latest [clean 13.5V host auto](../measurements/2026-12-13-s72-host-autotest-135v-recovered.md): no voltage-regulation instability in new trial after user's contact check/reconnect, C945 emitter common GND bus. Await 14.5V no-load result; ACS spikes persist, investigate before CC/CV. No code changes.
+
+Latest [clean 14.5V host auto](../measurements/2026-12-13-s72-host-autotest-145v-recovered.md): successful second clean full sequence, no need to tune voltage regulator or RC for this result. Keep current configuration; verify lease disconnect at12V and current measurement/normal-range loads before CC/CV. No loaded upper range or battery.

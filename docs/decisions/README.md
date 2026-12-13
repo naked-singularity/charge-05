@@ -89,6 +89,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0046 | [S72: experimental target 14.5V](0046-s72-upper-range-145.md) | implemented; CI PASS, partial unloaded physical verification |
 
-| ADR-0047 | [S72: bidirectional UART and host autotest](0047-s72-host-autotest.md) | accepted; CI PASS, partial physical validation (SET/STOP/ZIP; clean 13.5V host autotest; intermittent wiring history, ACS spikes and further qualification open) |
+| ADR-0047 | [S72: bidirectional UART and host autotest](0047-s72-host-autotest.md) | accepted; CI PASS, partial physical validation (SET/STOP/ZIP; clean 13.5V and 14.5V host autotests; intermittent wiring history, ACS spikes and further qualification open) |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

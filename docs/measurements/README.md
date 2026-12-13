@@ -49,8 +49,10 @@
 
 - [13.12 — второй автотест OPI, до переноса земли C945](2026-12-13-s72-host-autotest-second-failure.md)
 
-- [13.12 — ручной режим и потеря RX UART]( 2026-12-13-s72-rx-loss-ground-trial.md)
+- [13.12 — ручной режим и потеря RX UART](2026-12-13-s72-rx-loss-ground-trial.md)
 
 - [13.12 — два автотеста 12V, переходные отклонения](2026-12-13-s72-host-autotest-12v-transients.md)
 
 - [13.12 — успешный автотест OPI до 13.5V после проверки контактов](2026-12-13-s72-host-autotest-135v-recovered.md)
+
+- [13.12 — успешный автотест OPI до 14.5V после восстановления UART](2026-12-13-s72-host-autotest-145v-recovered.md)

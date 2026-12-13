@@ -19,3 +19,5 @@ Concurrent commits bea9a3d and candidate 2c5485d independently implemented the s
 Implementation corrections following [first UART feedback](../measurements/2026-12-13-s72-uart-first-control.md): preserve explicit ARM and bounded lease. RX polled during ADC, flag bit2 reports hardware errors, host TX counters and confirmed STOP status; Qt fixes ZIP and SET confirmation preference. No new design decision, no safety contract change. Physical retest pending.
 
 [Partial physical recovery validation](../measurements/2026-12-13-s72-uart-recovery-host-autotest.md): no recorded transport errors or unexpected lease expiry in5429 frames, SET/STOP/rearm and ZIP successful. Host autotest correctly failed on stage timeout and returned PWM0. Full sequence, disconnect and loaded qualification still open.
+
+[Clean full 14.5V host autotest](../measurements/2026-12-13-s72-host-autotest-145v-recovered.md): second consecutive complete clean unloaded sequence following contact check, all active stages stable; STOP confirmed. ACS spikes and disconnect/loaded qualification remain open. No protocol or safety change.
