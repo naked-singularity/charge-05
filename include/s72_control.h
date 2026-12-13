@@ -138,16 +138,19 @@ typedef struct { uint16_t anchor, ceiling; uint8_t quiet, wait; } StartAssist;
 #define MAP_STORAGE
 #define MAP_READ(p) (*(p))
 #endif
-static const uint8_t map_x[] MAP_STORAGE={0,5,10,20,30,45};
-static const uint8_t map_y[] MAP_STORAGE={0,48,84,137,177,234};
-static __attribute__((noinline)) uint16_t map_pwm_code(uint8_t code)
+/* Pre-evaluated piecewise linear interpolant: all legal targets are
+ * spaced 100mV, so runtime multiply/divide is unnecessary. The test
+ * independently reconstructs every entry from the six original knots. */
+static const uint8_t map_offsets[46] MAP_STORAGE={
+    0,9,19,28,38,48,55,62,69,76,84,89,
+    94,99,105,110,115,121,126,131,137,141,145,149,
+    153,157,161,165,169,173,177,180,184,188,192,196,
+    199,203,207,211,215,218,222,226,230,234
+};
+static inline uint16_t map_pwm_code(uint8_t code)
 {
     uint8_t x=code<=100U?0U:code>=145U?45U:code-100U;
-    uint8_t i=1;
-    while(x>MAP_READ(map_x+i)) ++i;
-    uint8_t x0=MAP_READ(map_x+i-1), y0=MAP_READ(map_y+i-1);
-    return 2501U+y0+(uint16_t)(x-x0)*(MAP_READ(map_y+i)-y0)/
-                              (MAP_READ(map_x+i)-x0);
+    return 2501U+MAP_READ(map_offsets+x);
 }
 /* 128-count margin at measured5080mV plus 36 counts for worst admitted
  * 5150mV. (p-164)*5150 <= (p-128)*5080 for every measured p<=2735.
@@ -198,11 +201,14 @@ static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint8_t code)
 /* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
  * All independent ADC/fault/STOP/lease checks run before this helper. */
 static inline uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
-                                 uint16_t vdd,uint16_t raw)
+                                 uint16_t vdd,uint16_t raw,uint16_t duty)
 {
+    if (!s->wait && !s->ceiling) return 0;
+    uint8_t ok=start_operating_ok(vdd,raw);
+    if (!ok || duty>=s->ceiling || mv>=ADAPT_DEAD_MV) s->ceiling=0;
     if (!s->wait) return 0;
     if (!target || target<mv || (uint16_t)(target-mv)<250U ||
-        voltage_error(mv,s->anchor)>100U || !start_operating_ok(vdd,raw)) {
+        voltage_error(mv,s->anchor)>100U || !ok) {
         s->ceiling=0; s->wait=0; return 2;
     }
     --s->wait;
