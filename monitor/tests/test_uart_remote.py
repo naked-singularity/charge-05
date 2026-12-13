@@ -135,9 +135,10 @@ class RemoteTest(unittest.TestCase):
             def sample(i=0,target=0,armed=False,mode="IDLE"):
                 return row(target,armed,mode,current_calibrated=True,current_adc_sum=2048+int(i/12),current_ma=i)
             r.observe(sample(),0)
-            r.command(self.a,f"LOAD 12000 {strips}".encode(),0)
+            r.command(self.a,f"LOAD 14200 {strips}".encode(),0)
             now=.2
             seen=[]
+            targets=set()
             for _ in range(10000):
                 r.command(self.a,b"PING",now)
                 if r.phase=="ARMING":
@@ -146,6 +147,8 @@ class RemoteTest(unittest.TestCase):
                     break
                 else:
                     stage=r.load.phase
+                    if r.desired:
+                        targets.add(r.desired)
                     if not seen or seen[-1]!=stage:
                         seen.append(stage)
                     i=2400*strips if stage in ("CONNECT","LOADED") else 0
@@ -154,8 +157,9 @@ class RemoteTest(unittest.TestCase):
                 r.poll(now)
                 now+=.2
             self.assertEqual(r.auto_state,"DONE")
-            self.assertEqual(seen.count("CONNECT"),3)
-            self.assertEqual(seen.count("DISCONNECT"),3)
+            self.assertEqual(seen.count("CONNECT"),12)
+            self.assertEqual(targets,{12000,13000,13500,14200})
+            self.assertEqual(seen.count("DISCONNECT"),12)
             self.assertEqual(sent[-1],packet(STOP))
             self.assertEqual(result["test_kind"],"load")
             self.assertIn("TEST_END",result["event"])
