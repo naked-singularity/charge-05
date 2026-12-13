@@ -11,27 +11,32 @@ static void test_start_assist(void)
 {
     StartAssist s={0};
     for (uint8_t i=0;i<99U;++i) start_idle(&s,8933,5080,2048);
-    assert(!start_ready(&s,10000,8933,5080,2048));
+    assert(!start_ready(&s,10000,8933));
     start_idle(&s,8933,5080,2048);
-    assert(start_ready(&s,10000,8933,5080,2048));
-    assert(!start_ready(&s,0,8933,5080,2048));
-    assert(!start_ready(&s,9500,8933,5080,2048));
-    assert(!start_ready(&s,10000,8960,5080,2048));
-    assert(!start_ready(&s,10000,8933,5151,2048));
-    assert(!start_ready(&s,10000,8933,4999,2048));
-    assert(!start_ready(&s,10000,8933,5080,UINT16_MAX));
-    assert(!start_ready(&s,10000,8933,5080,2100));
-    assert(!start_ready(&s,10000,UINT16_MAX,5080,2048));
+    assert(start_ready(&s,10000,8933));
+    assert(!start_ready(&s,0,8933));
+    assert(!start_ready(&s,9500,8933));
     StartAssist good=s;
-    assert(start_begin(&s,5080)==1500);
-    assert(!start_ready(&s,10000,8933,5080,2048));
+    /* Exactly the production ordering: qualify current idle sample,
+       then evaluate target. Invalid readings must invalidate history. */
+    const uint16_t invalid[][3]={{8960,5080,2048},{8933,5151,2048},
+        {8933,4999,2048},{8933,5080,UINT16_MAX},{8933,5080,2100},
+        {UINT16_MAX,5080,2048}};
+    for (uint8_t i=0;i<sizeof(invalid)/sizeof(invalid[0]);++i) {
+        s=good;
+        start_idle(&s,invalid[i][0],invalid[i][1],invalid[i][2]);
+        assert(!start_ready(&s,10000,invalid[i][0]));
+    }
+    s=good;
+    assert(start_begin(&s,5080)==2000);
+    assert(!start_ready(&s,10000,8933));
     for (uint8_t i=0;i<START_WAIT_LOOPS;++i)
         assert(start_wait(&s,10000,8933,5080,2048)==1);
     assert(start_wait(&s,10000,8933,5080,2048)==0);
-    assert(start_begin(&s,5000)==1500);
+    assert(start_begin(&s,5000)==2000);
     assert(start_wait(&s,0,8933,5080,2048)==2);
     assert(!s.wait);
-    assert(start_begin(&s,5150)==1479);
+    assert(start_begin(&s,5150)==1972);
     assert(start_wait(&s,10000,9040,5080,2048)==2);
     start_begin(&s,5080);
     assert(start_wait(&s,10000,8933,5080,2100)==2);
@@ -50,7 +55,7 @@ static void test_start_assist(void)
     assert(!s.quiet);
     for (uint16_t v=5000;v<=5150;++v) {
         uint16_t duty=start_begin(&s,v);
-        assert(duty<=1500 && (uint32_t)duty*v<=1500UL*5080UL);
+        assert(duty<=2000 && (uint32_t)duty*v<=2000UL*5080UL);
     }
 }
 
@@ -112,16 +117,16 @@ int main(void)
     assert(control_due(&s,3,13500,13458,13458));
     control_reset(&s);
     for (unsigned i=0;i<SETTLE_TICKS;i++) {
-        assert(auto_next(&s,1500,12000,11980,11980)==1500);
+        assert(auto_next(&s,1500,12000,11980,11980)==2000);
         assert(s.settled==i+1);
     }
     assert(s.settled==SETTLE_TICKS);
-    assert(auto_next(&s,1500,12000,11960,11960)==1500);
+    assert(auto_next(&s,1500,12000,11960,11960)==2000);
     assert(auto_next(&s,1500,12000,11954,11954)==1501 && !s.settled);
     assert(auto_next(&s,1500,0,12000,12000)==0);
     assert(!s.valid && !s.gain && !s.evidence);
-    assert(auto_next(&s,1500,12000,11000,10900)==1500); // rising
-    assert(auto_next(&s,1500,12000,12100,12190)==1500); // falling
+    assert(auto_next(&s,1500,12000,11000,10900)==2000); // rising
+    assert(auto_next(&s,1500,12000,12100,12190)==2000); // falling
     assert(auto_next(&s,1500,12000,12300,12200)==1496); // rising overshoot
     assert(auto_next(&s,1500,12000,TRIP_MV,TRIP_MV)==0);
     assert(auto_next(&s,1500,12000,UINT16_MAX,12000)==0);
@@ -182,7 +187,7 @@ int main(void)
     old=d; d=auto_next(&s,d,13500,13415,13415);
     assert(d-old==1 && !s.evidence); // disturbance invalidates cumulative evidence
     control_reset(&s);
-    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==1500);
+    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==2000);
     assert(!s.settled);
     assert(button_pressed(0)==1);
     assert(button_pressed(8)==0);
