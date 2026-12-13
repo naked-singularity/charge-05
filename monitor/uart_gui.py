@@ -294,10 +294,10 @@ class Dashboard(QtWidgets.QWidget):
         control=QtWidgets.QHBoxLayout()
         self.setpoint=QtWidgets.QDoubleSpinBox()
         self.setpoint.setDecimals(1)
-        self.setpoint.setRange(12.0,14.5)
+        self.setpoint.setRange(10.0,14.5)
         self.setpoint.setSingleStep(0.1)
         self.setpoint.setSuffix(' V')
-        self.setpoint.setValue(12.0)
+        self.setpoint.setValue(10.0)
         control.addWidget(self.setpoint)
         self.set_button=QtWidgets.QPushButton('Set voltage')
         self.auto_button=QtWidgets.QPushButton('Run autotest')
@@ -463,9 +463,12 @@ class Dashboard(QtWidgets.QWidget):
         set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | UART"),"warn" if paused or not live else "ok")
         self.status.setToolTip(self.status.text())
         r=s.row
-        minimum=10.0 if live and r and r.get('wire_version')==4 else 12.0
-        if self.setpoint.minimum()!=minimum:
-            self.setpoint.setMinimum(minimum)
+        # Do not clamp the initial value while awaiting a live frame.
+        # Only older firmware requires the historical 12 V lower bound.
+        if live and r:
+            minimum=10.0 if r.get('wire_version')==4 else 12.0
+            if self.setpoint.minimum()!=minimum:
+                self.setpoint.setMinimum(minimum)
         capable=bool(live and r and r.get('remote_capable') and r.get('adc_calibrated') and not r['boot'] and r['fault']=='NONE')
         remote=(r or {}).get('remote_host','IDLE')
         active=remote in ('ARMING','ACTIVE','STOPPING')
