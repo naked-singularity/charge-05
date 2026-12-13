@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 from uart_tui import (Lines, State, MAX_LINE, validate, draw, run, value_styles,
-                      make_colors, PALETTE, graph_rows, graph_grid)
+                      make_colors, PALETTE, graph_rows, graph_grid, session_path)
 
 
 def row(seq=1, **changes):
@@ -170,9 +170,46 @@ class TUITest(unittest.TestCase):
         self.assertEqual(s.hold.primary,1)
         self.assertIn("TO HOLD: 1.000s",s.hold.display())
 
+    def test_session_directories(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"charge05-data"
+            first=session_path(root=root,stamp="20261213-110000-000000")
+            second=session_path(root=root,stamp="20261213-110000-000000")
+            self.assertNotEqual(first.parent,second.parent)
+            self.assertEqual(first.parent.parent,root)
+            self.assertEqual(first.name,first.parent.name+".jsonl")
+            self.assertTrue(first.parent.is_dir() and second.parent.is_dir())
+            first.write_text("original")
+            custom=session_path(root/"experiment.jsonl",stamp="20261213-110000-000000")
+            self.assertEqual(custom.name,"experiment.jsonl")
+            self.assertEqual(custom.parent.parent,root)
+            self.assertNotIn(custom.parent,(first.parent,second.parent))
+            self.assertEqual(first.read_text(),"original")
+
+    def test_main_session_files_and_no_log(self):
+        from uart_tui import main
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            custom=root/"experiment.jsonl"
+            with patch("sys.argv",["uart_tui.py","--log",str(custom)]), \
+                 patch("uart_tui.curses.wrapper") as wrapper:
+                main()
+                path=wrapper.call_args.args[2]
+                self.assertTrue(path.exists())
+                self.assertTrue(path.with_name("experiment-hold.jsonl").exists())
+                self.assertEqual(path.parent.parent,root)
+                self.assertFalse(custom.exists())
+            before=set(root.iterdir())
+            with patch("sys.argv",["uart_tui.py","--no-log"]), \
+                 patch("uart_tui.curses.wrapper") as wrapper:
+                main()
+                self.assertIsNone(wrapper.call_args.args[2])
+            self.assertEqual(set(root.iterdir()),before)
+
     def test_separate_test_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
-            s=State(path=Path(tmp)/"session.jsonl")
+            path=session_path(root=Path(tmp),stamp="20261213-110000-000000")
+            s=State(path=path)
             origin=datetime.datetime(2026,12,13,tzinfo=datetime.timezone.utc)
             def send(seq,**kw):
                 s.ingest(row(seq,ts=(origin+datetime.timedelta(seconds=seq/10)).isoformat(),**kw),seq/10,None)
@@ -184,16 +221,16 @@ class TUITest(unittest.TestCase):
             send(6,test_state="FAILED",target_mv=0,mode="IDLE",event=["TEST_END","TOUCH_LONG"])
             send(7,test_state="RUNNING",target_mv=12000,mode="ADJUST",event=["TEST_START","TARGET"])
             send(9,test_state="DONE",target_mv=0,mode="IDLE",seq_gap=1,event=["TEST_END"])
-            summaries=[json.loads(p.read_text()) for p in Path(tmp).glob("*.summary.json")]
+            summaries=[json.loads(p.read_text()) for p in path.parent.glob("*.summary.json")]
             self.assertCountEqual([x["status"] for x in summaries],["done","failed","telemetry gap/reset"])
             for item in summaries:
                 self.assertTrue(item["raw"].endswith("-auto.jsonl"))
                 self.assertTrue(item["hold"].endswith("-auto-hold.jsonl"))
-                self.assertTrue((Path(tmp)/item["raw"]).exists())
-                self.assertTrue((Path(tmp)/item["hold"]).exists())
+                self.assertTrue((path.parent/item["raw"]).exists())
+                self.assertTrue((path.parent/item["hold"]).exists())
             self.assertEqual(next(x for x in summaries if x["status"]=="done")["frames"],3)
-            self.assertEqual(len(list(Path(tmp).glob("*-auto.summary.json"))),3)
-            self.assertEqual(len(list(Path(tmp).glob("*-auto.jsonl"))),3)
+            self.assertEqual(len(list(path.parent.glob("*-auto.summary.json"))),3)
+            self.assertEqual(len(list(path.parent.glob("*-auto.jsonl"))),3)
 
     def test_value_styles(self):
         cases = [

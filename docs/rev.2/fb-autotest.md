@@ -32,3 +32,5 @@ CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/490
 [ADR-0041](../decisions/0041-s72-adaptive-fb-v4.md): elapsed five-loop groups, idle42 groups, HOLD156 groups from first HOLD, timeout1041 groups. Default13.5, same reports and buttons. Prior fixed-tick counts historical. CI 49082210338 PASS, both ceilings 4060B; physical v4 pending. No bridge update.
 
 13.12: формат имён новых отчётов `*-auto.*`; присылать raw `*-auto.jsonl` + `*-auto.summary.json` на каждый тест, sidecar `*-auto-hold.jsonl` опционален. [TUI](fb-bench-platformio-monitor.md). Старые `*-test-*` не переименовываются.
+
+Все отчёты одного запуска клиента теперь внутри отдельной папки `charge05-data/s72-<timestamp>/`; несколько TEST_START создают отдельные файлы в той же папке. Прежние имена `*-auto.*` сохранены. Старые файлы не перемещаются.

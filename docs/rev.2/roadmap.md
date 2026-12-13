@@ -41,3 +41,5 @@
 13.12: [v4 two physical autotests](../measurements/2026-12-13-s72-adaptive-v4-autotest.md) completed. TUI improvements host-only. Further high-load/thermal/transient tests open; retain existing firmware.
 
 13.12: [Предложение следующего этапа Adaptive FB](adaptive-fb-next-proposal.md): приоритет load-step/recovery, температурный дрейф и размер кода, затем отдельное согласование оптимизации. Без изменений firmware/ADR.
+
+13.12: [v4 load steps and power cycle](../measurements/2026-12-13-s72-adaptive-v4-load-steps.md) performed; prioritize faster bounded load-removal/recovery proposal, one variable heating load at12V, long HOLD and scope/thermal tests. High-load parallel strips deferred. TUI per-session directory.

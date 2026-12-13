@@ -26,3 +26,5 @@
 - Adaptive v4: evidence-based 10/15/20 cadence, elapsed autotest timing, shared ADC/LED and compact transitions, CI PASS. Default13.5. Auto 4060B, no net Flash reduction vs v3.
 
 - Host TUI: separate CURRENT/CONTROL values, muted xterm-256 semantic palette, adaptive 30s OUT/TARGET and effective PWM plots, G toggle, clearer -auto report suffix. Record v4 physical runs; no MCU/OPI code change.
+
+- TUI: exclusive per-launch report directories, custom --log basename inside session, no folder with --no-log. Record v4 load steps and shutdown; no MCU changes.

@@ -26,3 +26,7 @@ E. Future agreed autotest extension: descending targets and nonadjacent target s
 F. Only after FB tests: integrate ACS712 and V_BAT/NTC, calibrate, qualify CC/power limits on controlled DC load before battery. Validate inability of direct FB to physically cut current; independent protection and safe minimum remain blockers.
 
 Manual test: send full session raw s72-*.jsonl (not *-hold), note load, target, times, DMM/temperature and flashed commit; optional HOLD sidecar. Automatic: *-auto.jsonl plus *-auto.summary.json per run, notes of conditions. Do not infer currents from PWM; no need to repeat identical auto until conditions change. 
+
+## Update after user tests
+
+[Load steps 12V/2.25A and 13V/2.8A, power cycle](../measurements/2026-12-13-s72-adaptive-v4-load-steps.md). 450mA not repeated, graduated static load unavailable. Six transitions each direction recovered; 13V median up/down 8.684/4.224s, sampled peak13.377V. Priority: asymmetric downward reaction and bounded recovery from undervoltage (not change protection). One self-regulating heating strip at12V after rating check useful, two parallel deferred. See protocol for limits and remaining work. No firmware changes.

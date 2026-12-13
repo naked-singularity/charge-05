@@ -612,7 +612,7 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
     for y,(stamp,level,message) in enumerate(items[max(0,end-capacity):end],log_y+1):
         put(y,1,f"{stamp} {message}",colors.get(level,0))
     report=state.tests.run_path
-    put(h-2,1,("AUTO: "+report.name if report else "RAW: "+(str(path) if path else "disabled")),colors["dim"])
+    put(h-2,1,("SESSION: "+path.parent.name+" | "+("AUTO: "+report.name if report else "RAW: "+path.name) if path else "RAW: disabled"),colors["dim"])
     put(h-1,1,"P pause | Q quit | G graphs | Space follow | Arrows/Pg scroll | End live | S snapshots",colors["title"])
     screen.refresh()
 
@@ -703,26 +703,43 @@ def run(screen, args, path, raw, hold_log=None):
             sock.close()
 
 
+def session_path(custom=None, *, root=None, stamp=None):
+    """Allocate one exclusive directory per invocation, even with --log.
+    Custom path selects parent and basename, not a shared append target."""
+    if stamp is None:
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    name = "s72-" + stamp
+    parent = custom.parent if custom is not None else (
+        root if root is not None else Path(__file__).resolve().parents[2] / "charge05-data")
+    parent.mkdir(parents=True, exist_ok=True)
+    index = 0
+    while True:
+        folder = parent / (name if index == 0 else f"{name}-{index}")
+        try:
+            folder.mkdir()
+        except FileExistsError:
+            index += 1
+            continue
+        return folder / (custom.name if custom is not None else folder.name + ".jsonl")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--log", type=Path, help="JSONL output (append)")
+    parser.add_argument("--log", type=Path, help="custom JSONL basename and parent of a new session directory")
     parser.add_argument("--no-log", action="store_true", help="disable recording")
     parser.add_argument("--snapshots", action="store_true", help="show 1s snapshots in event log")
     args = parser.parse_args()
     if args.log and args.no_log:
         parser.error("--log and --no-log are mutually exclusive")
-    path = None if args.no_log else args.log or (
-        Path(__file__).resolve().parents[2] / "charge05-data" /
-        ("s72-" + dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".jsonl"))
+    path = None if args.no_log else session_path(args.log)
     if path is not None:
-        path.parent.mkdir(parents=True, exist_ok=True)
         # Line-sized writes are flushed to the OS on each record.
         hold_path = path.with_name(path.stem + "-hold.jsonl")
-        with path.open("ab", buffering=0) as raw, hold_path.open("ab", buffering=0) as hold_log:
+        with path.open("xb", buffering=0) as raw, hold_path.open("xb", buffering=0) as hold_log:
             curses.wrapper(run, args, path, raw, hold_log)
-        print(f"Raw JSONL: {path}\nHOLD timing: {hold_path}")
+        print(f"Session directory: {path.parent}\nRaw JSONL: {path}\nHOLD timing: {hold_path}")
     else:
         curses.wrapper(run, args, None, None)
 

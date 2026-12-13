@@ -107,3 +107,5 @@
 - 13.12: TUI обновлён по запросу: `*-auto.jsonl` / summary / HOLD, CURRENT/CONTROL, xterm-256, 30s graphs, G toggle. Host-only changes; CI 49086043436 PASS (21 Python tests, all existing firmware checks and builds). [TUI](rev.2/fb-bench-platformio-monitor.md).
 
 - 13.12: [план дальнейшей квалификации Adaptive FB](rev.2/adaptive-fb-next-proposal.md) (proposal): manual load steps at 12/13V, progressive loads, prolonged HOLD, startup, then consider asymmetric downward response, compact controller and conservative feed-forward. No new implementation or physical tests.
+
+- 13.12: [load steps and shutdown](measurements/2026-12-13-s72-adaptive-v4-load-steps.md): 12V/2.25A min11.760/max12.225V REHOLD median2.933/2.288s; 13V/2.8A min12.670/max13.377V REHOLD8.684/4.224s. No operational fault/LIMIT; intentional shutdown LOW twice, boot recovered after first. Further v5 proposal, no code change to MCU. TUI session folder per invocation, CI pending.

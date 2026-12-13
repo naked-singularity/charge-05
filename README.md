@@ -31,7 +31,7 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 
     python3 experiments/rev2-fb-bench/uart_tui.py --snapshots
 
-UART bridge/SSH обязательны; PlatformIO используется только для сборки и UPDI. TUI сохраняет raw JSONL и отдельный *-hold.jsonl. [Инструкция](docs/rev.2/fb-bench-platformio-monitor.md).
+UART bridge/SSH обязательны; PlatformIO используется только для сборки и UPDI. TUI создаёт отдельную папку `charge05-data/s72-<timestamp>/` для каждого запуска и сохраняет raw JSONL, HOLD и все автотесты внутри. [Инструкция](docs/rev.2/fb-bench-platformio-monitor.md).
 
 Отдельный явно запрошенный профиль `s72-autotest`: автоматические испытания, кнопка, LED и отчёты TUI. [Инструкция](docs/rev.2/fb-autotest.md). По умолчанию до 13.5V; для нагрузки на 12V изменить S72_TEST_MAX_MV=12000U в platformio.ini перед сборкой.
 
