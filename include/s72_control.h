@@ -173,7 +173,7 @@ static __attribute__((noinline)) uint8_t start_operating_ok(uint16_t vdd,uint16_
 {
     return start_supply_ok(vdd) && start_unloaded(raw);
 }
-static __attribute__((noinline)) void start_idle(StartAssist *s,uint16_t mv,uint16_t vdd,uint16_t raw)
+static __attribute__((noinline,unused)) void start_idle(StartAssist *s,uint16_t mv,uint16_t vdd,uint16_t raw)
 {
     if (mv<8800U || mv>9050U || !start_operating_ok(vdd,raw)) {
         s->quiet=0; return;
@@ -200,7 +200,7 @@ static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint8_t code)
 }
 /* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
  * All independent ADC/fault/STOP/lease checks run before this helper. */
-static __attribute__((noinline)) uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
+static __attribute__((noinline,unused)) uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
                                  uint16_t vdd,uint16_t raw,uint16_t duty)
 {
     if (!s->wait && !s->ceiling) return 0;
