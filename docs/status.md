@@ -1,3 +1,7 @@
+# Current software — bidirectional UART trial (13.12.2026)
+
+**Active build:** `s72-uart` with PB1 pin8 PWM, PB2 pin7 open-drain TX, PB3 pin6 inverted RX via C945; `s72-autotest` removed from active profiles. [ADR-0047](decisions/0047-s72-host-autotest.md). Prior verified physical baseline is b49e60e on PB3 PWM, not this new hardware map. CI 49132740505 PASS; physical verification pending. Do not wire C945 until PWM moved and updated firmware verified. Voltage limits and regulator unchanged. OPI and monitor must be updated together.
+
 # Статус Rev.2 — 2026-12-13
 
 ## Актуальная рабочая конфигурация
@@ -165,3 +169,6 @@
 - 13.12: [Rlim470 first 14.5V unloaded trial](measurements/2026-12-13-s72-470r-145v-unloaded.md): CI49129074256 PASS; 1568 frames, 0 fault/LIMIT/gaps, 14.5V HOLD29.805s at mean14.476V, constant PWM3084. Partial physical validation only; DMM reference/full-on ceiling/loaded upper-range open. Rpar1030k retained, no firmware changes.
 
 - 13.12: [last on-MCU 14.5V auto](measurements/2026-12-13-s72-470r-145v-autotest.md): DONE, 28/28 HOLD, 5989 frames, no FAULT/LIMIT/gaps, mean14.47675V final HOLD. User approved migration to bidirectional UART/C945 and OPI autotest/ZIP [ADR-0047](decisions/0047-s72-host-autotest.md). Feature branch candidate, CI/physical RX pending; do not use as verified baseline until build passes.
+
+
+13.12: CI [49132740505](https://github.com/naked-singularity/charge-05/actions/runs/49132740505) PASS on 5046b42. AVR manual/remote 3920/4096 B Flash (176 B free), static SRAM 73/256 B; calibration-locked 2448 B/73 B. Exact historical v5 control trace/model comparisons PASS; 32 Python tests including PTY end-to-end command ACK/STOP/disconnect, 4 Qt smoke tests, shell/docs links and C tests PASS. No hardware validation of new PWM/RX/timing/lease. Old manual 3876 B, old auto4046 B; new remote costs 44 B vs manual, saves126 B vs auto. Cosmetic click acknowledgment removed and LED phase runs continuously, state/fault patterns retained. No changes to regulator/ADC/voltage safety limits. Final software candidate accepted for supervised unloaded bench verification; no battery/inverter.

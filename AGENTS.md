@@ -24,3 +24,5 @@
 - 13.12: ADR-0046 supersedes the 13.5V default for current supervised no-load upper-range trial: target14.5V, trip14.8V, Rlim470 selected, existing Rpar1030k retained. NTC disconnected with pullup retained. No loaded upper-range operation or future Rpar220k installation assumed; no bypass of PSU OVP.
 
 - 13.12: ADR-0047 approved by user: single s72-uart, PB1 (8) PWM WO1, PB3 (6) C945 inverted RX, PB2 (7) OD TX unchanged. Auto sequence on axon; bounded leased targets, local button/ADC fault priority. Keep existing thresholds/RC/ADC. Old separate profile historical. Do not attach RX until PWM wire moved and new build verified.
+
+- ADR-0047 software passed CI49132740505; use one s72-uart environment. Prior autotest instructions and pin maps are historical, not applicable to new active build. All physical RX and PWM tests pending.
