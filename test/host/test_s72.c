@@ -28,21 +28,21 @@ static void test_start_assist(void)
         assert(!start_ready(&s,10000,invalid[i][0]));
     }
     s=good;
-    assert(start_begin(&s,5080,10000)==2000);
+    assert(start_begin(&s,5080,100)==2000);
     assert(!start_ready(&s,10000,8933));
     for (uint8_t i=0;i<START_WAIT_LOOPS;++i)
         assert(start_wait(&s,10000,8933,5080,2048)==1);
     assert(start_wait(&s,10000,8933,5080,2048)==0);
-    assert(start_begin(&s,5000,10000)==2000);
+    assert(start_begin(&s,5000,100)==2000);
     assert(start_wait(&s,0,8933,5080,2048)==2);
     assert(!s.wait);
-    assert(start_begin(&s,5150,10000)==1972);
+    assert(start_begin(&s,5150,100)==1972);
     assert(start_wait(&s,10000,9040,5080,2048)==2);
-    start_begin(&s,5080,10000);
+    start_begin(&s,5080,100);
     assert(start_wait(&s,10000,8933,5080,2100)==2);
-    start_begin(&s,5080,10000);
+    start_begin(&s,5080,100);
     assert(start_wait(&s,10000,8933,5151,2048)==2);
-    start_begin(&s,5080,10000);
+    start_begin(&s,5080,100);
     assert(start_wait(&s,9000,8933,5080,2048)==2);
     s=good;
     start_idle(&s,8960,5080,2048);
@@ -54,7 +54,7 @@ static void test_start_assist(void)
     start_idle(&s,9100,5080,2048);
     assert(!s.quiet);
     for (uint16_t v=5000;v<=5150;++v) {
-        uint16_t duty=start_begin(&s,v,10000);
+        uint16_t duty=start_begin(&s,v,100);
         assert(duty<=2000 && (uint32_t)duty*v<=2000UL*5080UL);
     }
 }
@@ -69,16 +69,16 @@ static void test_map(void)
     uint16_t prev=0;
     for (uint8_t i=0;i<46;++i) {
         uint16_t target=10000U+(uint16_t)i*100U;
-        uint16_t p=map_pwm(target);
+        uint8_t code=(uint8_t)(target/100U);
+        uint16_t p=map_pwm_code(code);
         assert(p>=prev && voltage_error(p,measured[i])<=5U);
-        assert(map_ceiling(target,5080)==p-MAP_MARGIN);
-        assert(map_ceiling(target,5000)==p-MAP_MARGIN);
-        assert(map_ceiling(target,5150)<=p-MAP_MARGIN);
+        assert(map_ceiling(code)==p-MAP_MARGIN);
+        assert((uint32_t)map_ceiling(code)*5150UL<=(uint32_t)(p-128U)*5080UL);
         prev=p;
     }
-    assert(map_pwm(0)==2501 && map_pwm(65535)==2735);
-    assert(map_pwm(10500)==2549 && map_pwm(11000)==2585);
-    assert(map_pwm(12000)==2638 && map_pwm(13000)==2678);
+    assert(map_pwm_code(0)==2501 && map_pwm_code(255)==2735);
+    assert(map_pwm_code(105)==2549 && map_pwm_code(110)==2585);
+    assert(map_pwm_code(120)==2638 && map_pwm_code(130)==2678);
     Control s={.prev_duty=2000,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
     Control baseline=s;
     assert(auto_next(&baseline,2033,10000,8933,8933)==2066);
@@ -110,7 +110,7 @@ static MapResult map_model(uint16_t target,int shift,uint8_t lag,uint8_t noise,u
 {
     Control s={0};
     StartAssist a={.anchor=8933,.quiet=START_QUIET_LOOPS};
-    uint16_t d=start_begin(&a,5080,target);
+    uint16_t d=start_begin(&a,5080,(uint8_t)(target/100U));
     uint16_t early=UINT16_MAX;
     uint8_t groups=0;
     int32_t q=8933L*256;
