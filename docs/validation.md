@@ -128,3 +128,5 @@
 - [Stage 1 repeat CI49116384943](https://github.com/naked-singularity/charge-05/actions/runs/49116384943) PASS incl both AVR audit artifacts and all host comparisons. Stage 2 intentionally changes gain response; matched model gates replace exact comparison for this candidate. CI pending.
 
 - CI49116953626 all tests PASS; stage2 Flash3948/4096, SRAM70/71; rejected versus stage1, exact stage1 restored. Trial sweep pending.
+
+- CI49117139432 PASS for stage1; isolated candidate results in simplification note, three probe variants compile-failed (signedness), no physical tests. Expanded matched sequence tests pending. Stage1 disassembly reviewed, estimated normal call chain 46/50 B stack, not measured.
