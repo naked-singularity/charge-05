@@ -163,3 +163,5 @@
 - 13.12: [ADR-0046](decisions/0046-s72-upper-range-145.md): user selects Rlim470, NTC disconnected, Rpar1030k retained, 82Ω not seen/recalled. Trial target14.5V, trip14.8V, auto14.5V; software CI and physical tests pending. Future Rpar220k not installed. Prior physical qualification applies only to prior range.
 
 - 13.12: [Rlim470 first 14.5V unloaded trial](measurements/2026-12-13-s72-470r-145v-unloaded.md): CI49129074256 PASS; 1568 frames, 0 fault/LIMIT/gaps, 14.5V HOLD29.805s at mean14.476V, constant PWM3084. Partial physical validation only; DMM reference/full-on ceiling/loaded upper-range open. Rpar1030k retained, no firmware changes.
+
+- 13.12: [last on-MCU 14.5V auto](measurements/2026-12-13-s72-470r-145v-autotest.md): DONE, 28/28 HOLD, 5989 frames, no FAULT/LIMIT/gaps, mean14.47675V final HOLD. User approved migration to bidirectional UART/C945 and OPI autotest/ZIP [ADR-0047](decisions/0047-s72-host-autotest.md). Feature branch candidate, CI/physical RX pending; do not use as verified baseline until build passes.

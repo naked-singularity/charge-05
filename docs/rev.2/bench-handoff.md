@@ -43,3 +43,7 @@ User selected upper-range research; [calculation and first-stage plan](lrs100-up
 Current trial supersedes earlier bench ceilings: [ADR-0046](../decisions/0046-s72-upper-range-145.md), Rlim470, Rpar1030k retained, common82 not observed/recalled, NTC disconnected/pull-up retained. Default auto14.5V only supervised unloaded; no-load manual DMM steps first. Do not infer actual 14.5V capability or use battery. CI pending.
 
 First 470Ω trial [measured](../measurements/2026-12-13-s72-470r-145v-unloaded.md): CI PASS, unloaded14.5V HOLD achieved mean14.476V at PWM3084, 29.8s stable. Full-on ceiling/absolute DMM accuracy not measured. Current stage optional supervised unloaded auto with DMM; Rpar unchanged until separate review. No battery/inverter.
+
+## Next branch candidate: bidirectional UART
+
+[ADR-0047](../decisions/0047-s72-host-autotest.md): PB1/pin8 PWM, PB3/pin6 inverted RX via C945, OPI remote host and GUI ZIP. Candidate branch until CI verifies resource limits. [Old autonomous auto14.5V completed](../measurements/2026-12-13-s72-470r-145v-autotest.md). First verify electrical levels, new PWM passive/start, manual12V, remote12V SET/STOP and local takeover, actual lease timeout by disconnect, then supervised unloaded auto staircase. Keep 14.8V trip, Rpar and all ADC/control unchanged. Never force PWM or use battery.

@@ -142,3 +142,5 @@
 - 13.12: extended bench range [ADR-0046](decisions/0046-s72-upper-range-145.md). Host/AVR CI pending; new boundary ADC/HOLD/LIMIT tests, autotest12/13.5/14.5, frozen v5 comparison with historical limits. Physical test pending; no upload performed.
 
 - CI [49129074256](https://github.com/naked-singularity/charge-05/actions/runs/49129074256) PASS on b49e60e; [manual unloaded 14.5V trial](measurements/2026-12-13-s72-470r-145v-unloaded.md) achieved HOLD with no fault/LIMIT/gaps, 29.805s stable. No independent DMM reference or loaded upper-range qualification.
+
+- 13.12: [ADR-0047](decisions/0047-s72-host-autotest.md) candidate. Test CRC/parser, command ownership/lease conditions, host sequence and ZIP; AVR size/cadence/physical checks pending. [Prior 14.5V full auto](measurements/2026-12-13-s72-470r-145v-autotest.md) passed on old firmware.

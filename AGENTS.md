@@ -22,3 +22,5 @@
 - 13.12: user prioritizes current-first CC/CV+Float, simplicity without significant loss of function, preventing heating with planned managed fan. Treat S72 heating as abnormal disturbance; no automatic temperature compensation, new thresholds, fan circuit or upper-range resistor changes without agreement. Resume via docs/rev.2/bench-handoff.md. Preserve physically tested v5 baseline and evidence; keep ACS as new diagnostic current source with calibration limits.
 
 - 13.12: ADR-0046 supersedes the 13.5V default for current supervised no-load upper-range trial: target14.5V, trip14.8V, Rlim470 selected, existing Rpar1030k retained. NTC disconnected with pullup retained. No loaded upper-range operation or future Rpar220k installation assumed; no bypass of PSU OVP.
+
+- 13.12: ADR-0047 approved by user: single s72-uart, PB1 (8) PWM WO1, PB3 (6) C945 inverted RX, PB2 (7) OD TX unchanged. Auto sequence on axon; bounded leased targets, local button/ADC fault priority. Keep existing thresholds/RC/ADC. Old separate profile historical. Do not attach RX until PWM wire moved and new build verified.

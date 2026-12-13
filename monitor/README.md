@@ -5,3 +5,7 @@
 `New session` завершает текущие отчёты, создаёт новый каталог, очищает графики/счётчики/журнал/HOLD и продолжает получать данные по тому же TCP. При активном автотесте запрашивает подтверждение: прежний отчёт получает status=session reset, MCU не сбрасывается. Старые файлы не удаляются. `--no-log` сбрасывает только память. Частичная строка TCP относится к сессии, в которой получена полностью.
 
 `charge05-data/` и `.venv/` локальны, не коммитятся. Прежние логи в корневой charge05-data/ и старый venv не переносятся/не удаляются. OPI файлы в opi/, shell scripts в scripts/, Python tests в tests/. 
+
+## Control and ZIP
+
+Update axon with `./monitor/run install-opi axon` (no overlay), then `ssh -t axon 'sudo systemctl start charge05-fb-monitor.service'`. Verify actual UART0 TX pin before connection; see [ADR-0047](../docs/decisions/0047-s72-host-autotest.md). Qt Set voltage and Run autotest require a live capable/calibrated MCU, IDLE before first ARM. STOP returns PWM0 (PSU remains energized); disconnect/timeout disarms. Auto default12V, confirm rated load; upper range no load only. `Export ZIP` saves the current session raw/HOLD/summary to a ZIP outside the recording folder, no unrelated files or symlinks, inactive test only. Terminal remains read-only. New session disabled while remote active. Existing legacy logs remain readable.

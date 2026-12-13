@@ -10,7 +10,7 @@
 
     pio run
 
-Основной профиль `s72-uart`: упрощённый Adaptive FB v5, частично проверенный на стенде ([сравнение и испытания](docs/rev.2/fb-simplification.md); [v5 baseline](docs/rev.2/adaptive-fb-v5.md)), active-low кнопка PA3–RET, ADC 6.8k/2.2k/100nF с INTREF, Open Drain UART v2. Остальные варианты удалены из активного дерева, сохранены в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Кнопка и ADC](docs/rev.2/fb-button-adc-stage.md).
+Единственный профиль `s72-uart` ([двусторонний UART](docs/decisions/0047-s72-host-autotest.md)): упрощённый Adaptive FB v5, частично проверенный на стенде ([сравнение и испытания](docs/rev.2/fb-simplification.md); [v5 baseline](docs/rev.2/adaptive-fb-v5.md)), active-low кнопка PA3–RET, ADC 6.8k/2.2k/100nF с INTREF, Open Drain UART v2. Остальные варианты удалены из активного дерева, сохранены в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Кнопка и ADC](docs/rev.2/fb-button-adc-stage.md).
 
 SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate RC. Не менять fuse. Перед Upload отсоединить прямой UART Orange Pi. [Подключение и мониторинг](docs/rev.2/fb-bench-uart.md), [UART TUI](docs/rev.2/fb-bench-platformio-monitor.md).
 
@@ -33,7 +33,7 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 
 UART bridge/SSH обязательны; PlatformIO используется только для сборки и UPDI. TUI создаёт отдельную папку `monitor/charge05-data/s72-<timestamp>/` для каждого запуска и сохраняет raw JSONL, HOLD и все автотесты внутри. [Инструкция](docs/rev.2/fb-bench-platformio-monitor.md).
 
-Отдельный явно запрошенный профиль `s72-autotest`: автоматические испытания, кнопка, LED и отчёты TUI. [Инструкция](docs/rev.2/fb-autotest.md). По умолчанию до 14.5V (только контролируемый эксперимент без нагрузки; [ADR-0046](docs/decisions/0046-s72-upper-range-145.md)); для нагрузки на 12V изменить S72_TEST_MAX_MV=12000U в platformio.ini перед сборкой.
+Автотесты выполняются на axon из Qt-монитора: Set voltage, Run autotest, STOP / PWM 0, Export ZIP. Обновить OPI bridge и проверить RX после прошивки. По умолчанию 12.0V; верхний диапазон только без нагрузки. [ADR-0047](docs/decisions/0047-s72-host-autotest.md).
 
 Единое Qt-окно: значения, графики 2×2, управление отображением и журнал. `--terminal` — текстовый запасной режим без графиков, `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
 

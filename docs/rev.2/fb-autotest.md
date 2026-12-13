@@ -44,3 +44,7 @@ New session during RUNNING requires confirmation; old report finalized as sessio
 ## Current ceiling — ADR-0046
 
 Default `S72_TEST_MAX_MV=14500U`, 28 nonzero stages, supervised no-load trial only after manual verification. Prior 13.5V defaults above historical. Software trip14.8V; reduce ceiling to12/13.5V for appropriate rated load, no loaded upper-range qualification. [ADR-0046](../decisions/0046-s72-upper-range-145.md).
+
+## Superseding migration
+
+[ADR-0047](../decisions/0047-s72-host-autotest.md): host sequence on axon, no second AVR profile in candidate. This document records the historical on-MCU profile. Last successful full auto14.5V [report](../measurements/2026-12-13-s72-470r-145v-autotest.md). GUI report format compatible, host TEST_START/END annotated test_source=opi.

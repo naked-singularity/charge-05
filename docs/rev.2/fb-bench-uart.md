@@ -58,3 +58,7 @@ PA4/AIN4 (SOIC pin2) через последовательный 1k → FB_GATE 
 ## ACS712 extension (current firmware)
 
 [ADR-0042](../decisions/0042-s72-acs712-diagnostic.md): byte30 bit3 identifies word16 raw current ADC sum4 instead of ADJ mV. PB0/AIN11 pin9 replaces PA5 diagnostics (initial PA7/pin5 superseded), GATE retained. 32B/CRC/baud unchanged. **Update decoder on OPI before new firmware**; previous no-update statements are historical. See [setup](acs712-bench-monitor.md).
+
+## New bidirectional trial (supersedes old pin map only after verified build)
+
+[ADR-0047](../decisions/0047-s72-host-autotest.md): default TCA WO1 PB1 (8) PWM, PB2 (7) OD TX unchanged, PB3 (6) inverted RX via C945. UART0 on axon remains configured; no UART3 overlay. Disconnect both signals for programming or OPI reboot. See ADR for exact wiring and test sequence. Do not connect C945 collector while old PWM firmware/pin wire remains at PB3.
