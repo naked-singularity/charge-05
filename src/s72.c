@@ -154,35 +154,24 @@ int main(void)
             uint8_t cmd=u_command;
             u_command=255;
             if (!ADC_CALIBRATED) { event=0; cmd=255; }
-            /* Local button wins. Remote commands need a fresh explicit ARM
-               from idle; stale SET/keepalive cannot re-arm after expiry. */
+            /* Local button wins. Only an explicit ARM from idle permits
+               a remote lease. Repeated targets do not reset HOLD. */
+            uint16_t requested=target;
             if (u_lease && (event || !--u_lease)) { u_lease=0; event=2; cmd=255; }
             if (cmd==REMOTE_STOP) { u_lease=0; event=2; }
             else if (!event && cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
             else if (!event && u_lease && cmd<=REMOTE_MAX) {
                 u_lease=REMOTE_LEASE;
-                uint16_t requested=cmd ? FIRST_MV+(uint16_t)(cmd-1U)*100U : 0;
-                if (requested!=target) {
-                    if (!requested) {
-                        duty=0; pwm_set(0);
-                    }
-                    target=requested; ticks=groups=0;
-                    early_mv=UINT16_MAX; control_reset(&control);
-                    ack=0;
-                }
+                requested=cmd ? FIRST_MV+(uint16_t)(cmd-1U)*100U : 0;
             }
-            if (event==2) {
-                duty=0; pwm_set(0);
-                target=0; ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
-                ack=0;
-            } else if (event==1) {
-                if (target < LAST_MV) {
-                    if (!target) target=FIRST_MV;
-                    else target+=100;
-                    /* Discard observation pairs across target changes. */
-                    ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
-                    ack=16; // distinct short on/off acknowledgment
-                } // at maximum, ignore click without losing settled state
+            if (event==2) requested=0;
+            else if (event==1 && target<LAST_MV)
+                requested=target ? target+100U : FIRST_MV;
+            if (requested!=target || event==2) {
+                target=requested;
+                if (!target) { duty=0; pwm_set(0); }
+                ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
+                ack=event==1 ? 16 : 0;
             }
             /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
             if (++ticks==CONTROL_GROUP_LOOPS) {
