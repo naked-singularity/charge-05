@@ -134,3 +134,5 @@
 - CI49117415951 PASS stage1; trial failures reported (not silently accepted), see simplification note. Frozen v5 78/96 synthetic full staircases; no model faults. Fixed/discrete gains and scheduler rejected; preserve gain and cadence. Exact-state trials pending.
 
 - CI49117688343 PASS, isolated variants recorded in simplification note. Selected shared evidence + common dv (trial3876/4046 B), final exact trace/model comparison and AVR builds pending; frozen original v5 unit tests preserved. No physical qualification.
+
+- [Final CI49117956890](https://github.com/naked-singularity/charge-05/actions/runs/49117956890) cb07a50 PASS all host/UBSan/100k trace exact/347 matched cases (24 ramp+3 upper+144 load+80 repeated local+96 sequence), original v5 unit tests, Python/Qt/links and four AVR profiles. All matched files byte-identical; 78/96 full sequence both, zero model faults. Locked2440/main3876/auto4046/4046 B Flash; static SRAM70/70/71/71. Disassembly reviewed: stack estimate46/50 B normal call chain, not measured. Artifacts and physical gate in [simplification note](rev.2/fb-simplification.md). No hardware verification/upload; documentation-only follow-up.

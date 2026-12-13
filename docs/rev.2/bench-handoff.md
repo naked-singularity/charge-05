@@ -37,3 +37,5 @@ New chat in Charge-05 project: "Продолжаем Charge-05, rev-2. Проч�
 ## Feature candidate after resource audit
 
 See [FB simplification](fb-simplification.md) for rejected alternatives, selected shared evidence/common dv and physical regression. `rev-2` remains v5 until candidate physical checks; feature branch only, no automatic upload. 3.5KiB target not achieved without behavioral regressions; retain adaptive slope and variable cadence. Next action after final CI is user-operated bench regression, then assess integration and current-first contract separately.
+
+Final software gate: CI49117956890 PASS on cb07a50, 3876/4046 B Flash, exact normalized v5 trace and model outputs. [Physical regression steps](fb-simplification.md#physical-regression-gate-user-participation) are next; keep rev-2 at v5 until evaluated. No hardware/algorithm contract or monitoring changes.

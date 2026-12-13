@@ -46,3 +46,15 @@ Do not merge into rev-2 or connect battery/inverter before physical comparison; 
 4. Monitor current, voltage, PWM, NTC, FAULT/LIMIT, seq gaps, time to HOLD/REHOLD and sampled extrema. Stop on abnormal voltage, heating, persistent oscillation or fault. Do not deliberately inject OVP/short or power faults. No scope peak or production safety claims. Compare v5 evidence and same-condition long HOLD, not v4 timings as if v5 data. Report raw and -hold JSONL plus autotest summary; if failed return to v5.
 
 Before each upload disconnect direct Orange Pi UART PB2 (SOIC14 pin7); keep PA0 UPDI (pin10); no fuse writes; safe bench/no battery or inverter. Reconnect UART after upload and use existing ./monitor/run; firmware protocol and decoder unchanged. No automated hardware action by assistant.
+
+## Final software gate — PASS
+
+[CI49117956890](https://github.com/naked-singularity/charge-05/actions/runs/49117956890), firmware [cb07a50](https://github.com/naked-singularity/charge-05/commit/cb07a501c5e239d1a823ca9ec0b5b1bcd58fdb3b). All host, original frozen v5 unit tests, UBSan, ADC/UART/autotest, Python/Qt, links and four AVR builds PASS. Normalized state/command trace 100,000 steps and all matched model output files byte-identical (24 ramps + 3 upper cases, 144 load cases, 80 repeated local, 96 sequence/drift). Max model delay 0, 78/96 complete staircases both, zero model faults. The 18 incomplete steep synthetic cases remain a limitation of both versions, not a new regression. Header and frozen original unit tests Git blob SHAs equal v5 source. No claim of exhaustive equivalence across all possible hardware states.
+
+| Profile | Flash v5 | Final Flash | Free Flash | Static SRAM |
+|---|---:|---:|---:|---:|
+| s72-uart |3918|3876|220|70|
+| s72-autotest (13.5/12V) |4076|4046|50|71|
+| calibration-locked |2434|2440|1656|70|
+
+Static resource artifact [16678121135](https://github.com/naked-singularity/charge-05/actions/runs/49117956890/artifacts/16678121135) downloaded and inspected; .text3860/4030, .data16 each, .bss54/55. Main frame 22/26 B +2 saved registers; deepest visible normal chain main→read_mv→adc_mux_sum→adc_sum→read_adc, six/three/three saved registers and two-byte call returns including startup call. Estimated 46/50 B stack (same as stage1); static+estimated stack116/121 of 256 B, remaining140/135 B. No sei or indirect calls found. This is disassembly-derived normal call-chain estimate, not measured stack high-water or cycle timing. Firmware HEX artifact [16677339595](https://github.com/naked-singularity/charge-05/actions/runs/49117956890/artifacts/16677339595). All hardware, calibration, UART, ADC/OVP/LOW handling, RC, PWM bounds and timing contract unchanged; actual cadence and physical qualification pending. No automatic upload, no merge. The only next gate requires user physical tests above. Documentation-only follow-up does not change the verified firmware/tests.
