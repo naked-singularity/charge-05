@@ -1,0 +1,88 @@
+import io
+import json
+import socket
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+import pyqtgraph as pg
+from uart_gui import Dashboard, LiveState, Receiver
+from test_uart_tui import row
+
+class GUI(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.app=pg.mkQApp("test")
+
+    def test_single_connection_recording_pause_and_reports(self):
+        with tempfile.TemporaryDirectory() as tmp, socket.socket() as server:
+            server.bind(("127.0.0.1",0))
+            server.listen()
+            server.setblocking(False)
+            args=SimpleNamespace(host="127.0.0.1",port=server.getsockname()[1],snapshots=True)
+            path=Path(tmp)/"session.jsonl"
+            with path.open("wb",buffering=0) as raw:
+                hold=io.BytesIO()
+                s=LiveState(hold,path)
+                w=Dashboard(args,s,path)
+                w.resize(1000,600)
+                w.show()
+                recv=Receiver(args,s,raw)
+                def wait(predicate):
+                    deadline=time.monotonic()+3
+                    while time.monotonic()<deadline:
+                        self.app.processEvents()
+                        recv.tick()
+                        w.render()
+                        if predicate():
+                            return
+                        time.sleep(.01)
+                    self.fail("timeout")
+                conn=None
+                try:
+                    wait(lambda:s.connected)
+                    conn,_=server.accept()
+                    start=row(1,mode="ADJUST",target_mv=12000,test_state="RUNNING",event=["TEST_START","TARGET"],current_ma=3100,power_mw=37200,current_calibrated=False,current_adc_sum=2299)
+                    conn.sendall(start[:20])
+                    conn.sendall(start[20:])
+                    wait(lambda:s.total==1)
+                    self.assertEqual(w.values["current"].text(),"3.100 A EST")
+                    self.assertEqual(w.values["power"].text(),"37.20 W EST")
+                    self.assertEqual(len(s.history.points),1)
+                    w.pause.setChecked(True)
+                    conn.sendall(row(2,ts="2026-12-12T08:55:49.625971+00:00",mode="HOLD",target_mv=12000,test_state="RUNNING",current_ma=2000))
+                    wait(lambda:s.total==2)
+                    self.assertEqual(w.values["current"].text(),"3.100 A EST")
+                    self.assertEqual(s.hold.primary,1)
+                    conn.sendall(row(3,ts="2026-12-12T08:55:50.625971+00:00",mode="IDLE",target_mv=0,test_state="DONE",event=["TEST_END"]))
+                    wait(lambda:s.total==3)
+                    self.assertEqual(json.loads(next(Path(tmp).glob("*.summary.json")).read_text())["status"],"done")
+                    self.assertEqual(len(path.read_bytes().splitlines()),3)
+                    w.pause.setChecked(False)
+                    w.render()
+                    self.assertEqual(w.values["mode"].text(),"IDLE / DONE")
+                    self.assertEqual(w.values["current"].text(),"--")
+                    self.assertIn("TEST REPORT",w.journal.toPlainText())
+                    conn.close()
+                    conn=None
+                    wait(lambda:not s.connected)
+                    self.assertIn("DISCONNECTED",w.status.text())
+                    self.assertIsNone(s.history.previous)
+                finally:
+                    if conn:
+                        conn.close()
+                    recv.close()
+                    w.close()
+
+    def test_no_log_and_invalid_break(self):
+        s=LiveState()
+        s.link(True,"connected")
+        s.ingest(row(),1,None)
+        s.ingest(b"invalid",1.1,None)
+        self.assertIsNone(s.history.previous)
+        s.ingest(row(2),1.2,None)
+        self.assertTrue(s.history.points[-1][2])
+        self.assertEqual(s.total,2)
+        self.assertEqual(s.invalid,1)

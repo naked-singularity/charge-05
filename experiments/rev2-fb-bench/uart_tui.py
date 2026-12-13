@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Charge-05 read-only FB bench terminal dashboard. Python stdlib only."""
+"""Charge-05 read-only FB bench monitor; Qt by default, --terminal fallback."""
 import argparse
 from collections import deque
 import curses
@@ -8,8 +8,6 @@ import json
 import math
 from pathlib import Path
 import socket
-import subprocess
-import sys
 import time
 
 WINDOW = 5.0
@@ -463,44 +461,6 @@ def current_text(row):
     return f"{value/1000:.3f} A" + ("" if row.get("current_calibrated") else " EST")
 
 
-class GraphWindow:
-    """One optional graphics process reading only the local session log.
-    The TUI never blocks on graphics or opens another UART connection."""
-    def __init__(self,path,log):
-        self.path,self.log=path,log
-        self.proc=None
-
-    def toggle(self):
-        if self.proc is not None and self.proc.poll() is None:
-            self.close()
-            return
-        if self.path is None:
-            self.log("Graphs require recording (not --no-log)","warn")
-            return
-        try:
-            with self.path.with_name("graphs.log").open("ab") as errors:
-                self.proc=subprocess.Popen([sys.executable,str(Path(__file__).with_name("uart_graphs.py")),
-                                            str(self.path)],stdin=subprocess.DEVNULL,
-                                           stdout=errors,stderr=errors)
-            self.log("Graphics window started; errors: graphs.log","info")
-        except OSError as exc:
-            self.log(f"Graphics launch failed: {exc}","warn")
-
-    def check(self):
-        if self.proc is not None:
-            code=self.proc.poll()
-            if code is not None:
-                if code:
-                    self.log("Graphics exited with error; see graphs.log / install Qt dependencies","warn")
-                self.proc=None
-
-    def close(self):
-        if self.proc is not None and self.proc.poll() is None:
-            self.proc.terminate()
-            # Avoid stalling the monitoring loop. Child exits independently.
-        self.proc=None
-
-
 def draw(screen, state, endpoint, path, now, colors, paused=False):
     screen.erase()
     h,w = screen.getmaxyx()
@@ -592,7 +552,7 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         put(y,1,f"{stamp} {message}",colors.get(level,0))
     report=state.tests.run_path
     put(h-2,1,("SESSION: "+path.parent.name+" | "+("AUTO: "+report.name if report else "RAW: "+path.name) if path else "RAW: disabled"),colors["dim"])
-    put(h-1,1,"P pause | Q quit | G graphs | Space follow | Arrows/Pg scroll | End live | S snapshots",colors["title"])
+    put(h-1,1,"P pause | Q quit | Space follow | Arrows/Pg scroll | End live | S snapshots",colors["title"])
     screen.refresh()
 
 
@@ -609,9 +569,6 @@ def run(screen, args, path, raw, hold_log=None):
     retry = 0.0
     paused = False
     state.log("Connecting via existing SSH tunnel")
-    graphs=GraphWindow(path,state.log)
-    if getattr(args,"graphs",False):
-        graphs.toggle()
     try:
         while True:
             now = time.monotonic()
@@ -646,7 +603,6 @@ def run(screen, args, path, raw, hold_log=None):
                         break
                     for line in lines.feed(chunk):
                         state.ingest(line, time.monotonic(), raw)
-            graphs.check()
             if not paused:
                 draw(screen, state, endpoint, path, time.monotonic(), colors)
             key = screen.getch()
@@ -674,13 +630,10 @@ def run(screen, args, path, raw, hold_log=None):
             elif key == curses.KEY_END:
                 state.follow = True
                 state.offset = 0
-            elif key in (ord("g"), ord("G")):
-                graphs.toggle()
             elif key in (ord("s"), ord("S")):
                 state.show_samples = not state.show_samples
                 state.last_summary = None
     finally:
-        graphs.close()
         state.hold.interrupt("monitor exited")
         state.tests.finish("monitor exited")
         if sock is not None:
@@ -713,20 +666,30 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--log", type=Path, help="custom JSONL basename and parent of a new session directory")
     parser.add_argument("--no-log", action="store_true", help="disable recording")
-    parser.add_argument("--graphs", action="store_true", help="open optional Qt graphics window at startup")
+    parser.add_argument("--terminal", action="store_true", help="use text-only fallback instead of Qt")
+    parser.add_argument("--graphs", action="store_true", help=argparse.SUPPRESS) # old invocation remains valid
     parser.add_argument("--snapshots", action="store_true", help="show 1s snapshots in event log")
     args = parser.parse_args()
     if args.log and args.no_log:
         parser.error("--log and --no-log are mutually exclusive")
+    if args.terminal and args.graphs:
+        parser.error("--terminal and --graphs are mutually exclusive")
+    if args.terminal:
+        launch=lambda *a: curses.wrapper(run,*a)
+    else:
+        try:
+            from uart_gui import run_gui as launch
+        except ImportError as exc:
+            parser.exit(2, f"Qt monitor needs requirements-graphs.txt (or use --terminal): {exc}\n")
     path = None if args.no_log else session_path(args.log)
     if path is not None:
         # Line-sized writes are flushed to the OS on each record.
         hold_path = path.with_name(path.stem + "-hold.jsonl")
         with path.open("xb", buffering=0) as raw, hold_path.open("xb", buffering=0) as hold_log:
-            curses.wrapper(run, args, path, raw, hold_log)
+            launch(args, path, raw, hold_log)
         print(f"Session directory: {path.parent}\nRaw JSONL: {path}\nHOLD timing: {hold_path}")
     else:
-        curses.wrapper(run, args, None, None)
+        launch(args, None, None)
 
 
 if __name__ == "__main__":

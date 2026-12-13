@@ -119,6 +119,54 @@ class Tail:
         self.file.close()
 
 
+def create_plots(pg,QtCore):
+    """Shared two-by-two chart layout for live monitor and offline log viewer."""
+    widget=pg.GraphicsLayoutWidget()
+    voltage=widget.addPlot(row=0,col=0,title="Output voltage / target")
+    current=widget.addPlot(row=0,col=1,title="Current (nominal ACS712 until calibrated)")
+    power=widget.addPlot(row=1,col=0,title="Output power (estimate)")
+    pwm=widget.addPlot(row=1,col=1,title="Effective PWM")
+    plots=(voltage,current,power,pwm)
+    for plot,unit in zip(plots,("V","A","W","%")):
+        plot.showGrid(x=True,y=True,alpha=0.18)
+        plot.setLabel("left",units=unit)
+        plot.addLegend(offset=(8,8))
+        plot.setMenuEnabled(False)
+        if plot is not voltage:
+            plot.setXLink(voltage)
+    # Full range by default; user can zoom on Y.
+    pwm.setYRange(0,100,padding=0.02)
+    for plot in (power,pwm):
+        plot.setLabel("bottom","Elapsed source time",units="s")
+    def curve(plot,name,color,width=1,style=None):
+        opts={"color":color,"width":width}
+        if style is not None:
+            opts["style"]=style
+        return plot.plot(name=name,pen=pg.mkPen(**opts),connect="finite")
+    dash=QtCore.Qt.PenStyle.DashLine
+    traces=[
+        curve(voltage,"OUT raw","#587758"),curve(voltage,"TARGET","#87afd7",1.5,dash),
+        curve(voltage,"ADC min","#53616c"),curve(voltage,"ADC max","#8a6961"),
+        curve(current,"I raw","#82714f"),curve(power,"P raw","#647b91"),
+        curve(pwm,"PWM","#af87d7",1.8),
+        curve(voltage,"OUT EMA","#87d787",2),curve(current,"I EMA","#ffaf5f",2),
+        curve(power,"P EMA","#87afd7",2),
+    ]
+    return widget,voltage,traces
+
+
+def render_plots(history,voltage,traces,np,follow,smoothing,seconds=WINDOW):
+    x,ys=history.arrays()
+    xx=np.asarray(x,dtype=float)
+    for item,values in zip(traces,ys):
+        item.setData(xx,np.asarray(values,dtype=float))
+    for item in traces[7:]:
+        item.setVisible(smoothing)
+    if follow and history.last is not None:
+        right=max(seconds,history.last-history.origin)
+        voltage.setXRange(right-seconds,right,padding=0)
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("log",type=Path)
@@ -147,49 +195,13 @@ def main():
     toolbar.addWidget(follow)
     toolbar.addWidget(smoothing)
     layout.addLayout(toolbar)
-    widget=pg.GraphicsLayoutWidget()
+    widget,voltage,traces=create_plots(pg,QtCore)
     layout.addWidget(widget,1)
-    voltage=widget.addPlot(row=0,col=0,title="Output voltage / target")
-    current=widget.addPlot(row=1,col=0,title="Current (nominal ACS712 until calibrated)")
-    power=widget.addPlot(row=2,col=0,title="Output power (estimate)")
-    pwm=widget.addPlot(row=3,col=0,title="Effective PWM")
-    plots=(voltage,current,power,pwm)
-    for plot,unit in zip(plots,("V","A","W","%")):
-        plot.showGrid(x=True,y=True,alpha=0.18)
-        plot.setLabel("left",units=unit)
-        plot.addLegend(offset=(8,8))
-        plot.setMenuEnabled(False)
-        if plot is not voltage:
-            plot.setXLink(voltage)
-    pwm.setYRange(0,100,padding=0.02)
-    pwm.setLabel("bottom","Elapsed source time",units="s")
-    def curve(plot,name,color,width=1,style=None):
-        opts={"color":color,"width":width}
-        if style is not None:
-            opts["style"]=style
-        return plot.plot(name=name,pen=pg.mkPen(**opts),connect="finite")
-    dash=QtCore.Qt.PenStyle.DashLine
-    traces=[
-        curve(voltage,"OUT raw","#587758"),curve(voltage,"TARGET","#87afd7",1.5,dash),
-        curve(voltage,"ADC min","#53616c"),curve(voltage,"ADC max","#8a6961"),
-        curve(current,"I raw","#82714f"),curve(power,"P raw","#647b91"),
-        curve(pwm,"PWM","#af87d7",1.8),
-        curve(voltage,"OUT EMA","#87d787",2),curve(current,"I EMA","#ffaf5f",2),
-        curve(power,"P EMA","#87afd7",2),
-    ]
     def update():
         tail.poll()
         if history.last is None:
             return
-        x,ys=history.arrays()
-        xx=np.asarray(x,dtype=float)
-        for item,values in zip(traces,ys):
-            item.setData(xx,np.asarray(values,dtype=float))
-        for item in traces[7:]:
-            item.setVisible(smoothing.isChecked())
-        if follow.isChecked():
-            right=max(WINDOW,history.last-history.origin)
-            voltage.setXRange(right-WINDOW,right,padding=0)
+        render_plots(history,voltage,traces,np,follow.isChecked(),smoothing.isChecked())
         age=max(0,datetime.now(timezone.utc).timestamp()-history.last)
         status.setText(("STALE" if age>=2 else "LIVE")+" | "+f"{age:.1f}s since source frame | EMA tau={TAU:.2f}s; raw extrema retained")
     timer=QtCore.QTimer()

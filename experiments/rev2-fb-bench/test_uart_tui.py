@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
 from uart_tui import (Lines, State, MAX_LINE, validate, draw, run, value_styles,
-                      make_colors, PALETTE, session_path, current_text, GraphWindow)
+                      make_colors, PALETTE, session_path, current_text)
 
 
 def row(seq=1, **changes):
@@ -191,7 +191,7 @@ class TUITest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             custom=root/"experiment.jsonl"
-            with patch("sys.argv",["uart_tui.py","--log",str(custom)]), \
+            with patch("sys.argv",["uart_tui.py","--terminal","--log",str(custom)]), \
                  patch("uart_tui.curses.wrapper") as wrapper:
                 main()
                 path=wrapper.call_args.args[2]
@@ -200,7 +200,7 @@ class TUITest(unittest.TestCase):
                 self.assertEqual(path.parent.parent,root)
                 self.assertFalse(custom.exists())
             before=set(root.iterdir())
-            with patch("sys.argv",["uart_tui.py","--no-log"]), \
+            with patch("sys.argv",["uart_tui.py","--terminal","--no-log"]), \
                  patch("uart_tui.curses.wrapper") as wrapper:
                 main()
                 self.assertIsNone(wrapper.call_args.args[2])
@@ -261,26 +261,11 @@ class TUITest(unittest.TestCase):
                 self.assertIn((list(PALETTE).index("warn")+1,PALETTE["warn"][n!=256],-1),
                               [c.args for c in init.call_args_list])
 
-    def test_current_and_graph_window(self):
+    def test_current_fields(self):
         self.assertEqual(current_text(validate(row(current_ma=3100,current_calibrated=False))),"3.100 A EST")
         self.assertEqual(current_text(validate(row())),"--")
         self.assertEqual(current_text(validate(row(current_ma=-100,current_calibrated=True))),"-0.100 A")
         self.assertRaises(ValueError,validate,row(current_adc_sum=4093))
-        with tempfile.TemporaryDirectory() as tmp:
-            path=Path(tmp)/"session.jsonl"
-            path.touch()
-            messages=[]
-            window=GraphWindow(path,lambda *a:messages.append(a))
-            proc=Mock()
-            proc.poll.return_value=None
-            with patch("uart_tui.subprocess.Popen",return_value=proc) as launch:
-                window.toggle()
-                self.assertEqual(launch.call_args.args[0][-1],str(path))
-                window.toggle()
-                proc.terminate.assert_called_once()
-            window=GraphWindow(None,lambda *a:messages.append(a))
-            window.toggle()
-            self.assertIn("require recording",messages[-1][0])
 
     def test_scroll_and_snapshots(self):
         s = State()

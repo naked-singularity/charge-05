@@ -1,0 +1,321 @@
+"""Unified read-only Qt monitor. One TCP connection; shared reports and parser."""
+import time
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
+from PySide6 import QtNetwork
+
+from uart_tui import State, Lines, voltage, signed, number, current_text, value_styles
+from uart_graphs import History, create_plots, render_plots
+
+COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
+              warn="#ffaf5f", error="#d78787", event="#87afd7", info="#bcbcbc",
+              target="#87afd7", pwm="#af87d7")
+
+
+class LiveState(State):
+    """The same validated samples drive reports, numerical display and graphs."""
+    def __init__(self,hold_log=None,path=None):
+        self.history=History()
+        self.event_count=0
+        super().__init__(hold_log,path)
+
+    def log(self,message,level="info"):
+        super().log(message,level)
+        self.event_count+=1
+
+    def link(self,connected,message):
+        self.history.break_line()
+        super().link(connected,message)
+        if not connected:
+            self.last=None
+
+    def accept(self,row,now):
+        if self.last is not None and now-self.last>=2:
+            self.history.break_line()
+        super().accept(row,now)
+        self.history.accept(row)
+
+    def ingest(self,line,now,raw):
+        before=self.invalid
+        super().ingest(line,now,raw)
+        if self.invalid!=before:
+            self.history.break_line()
+
+
+class Receiver:
+    """Nonblocking Qt socket; retry without a second reader or GUI wait."""
+    def __init__(self,args,state,raw):
+        self.args,self.state,self.raw=args,state,raw
+        self.socket=QtNetwork.QTcpSocket()
+        self.socket.setReadBufferSize(524288)
+        self.lines=Lines()
+        self.attempted=False
+        self.retry=0.0
+        self.started=0.0
+
+    def drain(self,now):
+        for _ in range(32):
+            if not self.socket.bytesAvailable():
+                break
+            data=bytes(self.socket.read(16384))
+            if not data:
+                break
+            for line in self.lines.feed(data):
+                self.state.ingest(line,now,self.raw)
+
+    def tick(self):
+        now=time.monotonic()
+        st=self.socket.state()
+        S=QtNetwork.QAbstractSocket.SocketState
+        if st==S.ConnectedState:
+            if not self.state.connected:
+                self.lines=Lines()
+                self.state.link(True,"TCP connected; waiting for data")
+            self.drain(now)
+        elif st==S.UnconnectedState:
+            if self.attempted:
+                if self.state.connected:
+                    self.drain(now)
+                if self.lines.buf or self.lines.discarding:
+                    self.state.log("Incomplete final record discarded","warn")
+                self.lines=Lines()
+                self.state.link(False,"Disconnected: "+self.socket.errorString())
+                self.attempted=False
+                self.retry=now+2
+            if now>=self.retry:
+                self.attempted=True
+                self.started=now
+                self.socket.connectToHost(self.args.host,self.args.port)
+        elif now-self.started>=3 and not self.state.connected:
+            self.socket.abort()
+
+    def close(self):
+        if self.state.connected:
+            self.drain(time.monotonic())
+        self.socket.abort()
+        self.state.hold.interrupt("monitor exited")
+        self.state.tests.finish("monitor exited")
+
+
+def set_value(label,text,color="text"):
+    label.setText(str(text))
+    label.setStyleSheet("color:"+COLORS[color])
+
+
+class Dashboard(QtWidgets.QWidget):
+    def __init__(self,args,state,path):
+        super().__init__()
+        self.args,self.state,self.path=args,state,path
+        self.last_plot=None
+        self.last_event=0
+        self.setWindowTitle("Charge-05 · S72 monitor")
+        self.resize(1320,740)
+        self.setMinimumSize(940,560)
+        self.setStyleSheet("""
+            QWidget { background:#15171b; color:#d0d0d0; font-size:12px; }
+            QGroupBox { border:1px solid #343941; border-radius:5px; margin-top:9px; padding-top:8px; }
+            QGroupBox::title { subcontrol-origin:margin; left:8px; padding:0 4px; color:#bfc5cf; }
+            QPlainTextEdit { background:#101216; border:1px solid #343941; font-family:monospace; }
+            QPushButton,QComboBox { background:#242932; border:1px solid #414852; border-radius:4px; padding:4px 8px; }
+            QSplitter::handle { background:#30343b; }
+            QCheckBox { spacing:4px; }
+        """)
+        outer=QtWidgets.QVBoxLayout(self)
+        outer.setContentsMargins(8,8,8,8)
+        outer.setSpacing(5)
+        bar=QtWidgets.QHBoxLayout()
+        self.status=QtWidgets.QLabel("DISCONNECTED")
+        bar.addWidget(self.status,1)
+        self.pause=QtWidgets.QCheckBox("Pause display")
+        self.snapshots=QtWidgets.QCheckBox("1s snapshots")
+        self.snapshots.setChecked(args.snapshots)
+        self.snapshots.toggled.connect(self.set_snapshots)
+        self.follow=QtWidgets.QCheckBox("Follow")
+        self.follow.setChecked(True)
+        self.smooth=QtWidgets.QCheckBox("EMA")
+        self.smooth.setChecked(True)
+        self.window=QtWidgets.QComboBox()
+        for sec in (15,30,60,120,300):
+            self.window.addItem(f"{sec}s",sec)
+        self.window.setCurrentIndex(1)
+        for control in (self.pause,self.snapshots,self.follow,self.smooth,self.window):
+            bar.addWidget(control)
+        outer.addLayout(bar)
+        vertical=QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        outer.addWidget(vertical,1)
+        top=QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
+        vertical.addWidget(top)
+        left=QtWidgets.QWidget()
+        left.setMinimumWidth(294)
+        side=QtWidgets.QVBoxLayout(left)
+        side.setContentsMargins(0,0,4,0)
+        side.setSpacing(4)
+        self.values={}
+        def group(title,fields,columns=1,big=False):
+            box=QtWidgets.QGroupBox(title)
+            grid=QtWidgets.QGridLayout(box)
+            grid.setContentsMargins(8,10,8,5)
+            grid.setHorizontalSpacing(8)
+            grid.setVerticalSpacing(2)
+            for i,(key,name) in enumerate(fields):
+                rr,cc=divmod(i,columns)
+                label=QtWidgets.QLabel(name)
+                label.setStyleSheet("color:#8a8a8a")
+                val=QtWidgets.QLabel("--")
+                val.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+                if big:
+                    font=val.font()
+                    font.setPointSize(15)
+                    font.setBold(True)
+                    val.setFont(font)
+                    grid.addWidget(label,rr*2,cc)
+                    grid.addWidget(val,rr*2+1,cc)
+                else:
+                    grid.addWidget(label,rr,cc*2)
+                    grid.addWidget(val,rr,cc*2+1)
+                self.values[key]=val
+            side.addWidget(box)
+        group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT"),("power","POWER")],2,True)
+        group("REGULATION",[("error","ERROR"),("pwm","PWM"),("mode","MODE"),("fault","FAULT"),("hold","TO HOLD / REHOLD")])
+        group("CONTROL VALUES",[("gate","VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS")])
+        group("ROLLING 5s",[("range_out","OUT"),("range_gate","VGS"),("range_current","I / ADJ")])
+        side.addStretch(1)
+        scroll=QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+        scroll.setWidget(left)
+        scroll.setMinimumWidth(315)
+        top.addWidget(scroll)
+        plots,self.axis,self.traces=create_plots(pg,QtCore)
+        top.addWidget(plots)
+        top.setStretchFactor(0,0)
+        top.setStretchFactor(1,1)
+        top.setSizes([340,980])
+        journal=QtWidgets.QWidget()
+        jlayout=QtWidgets.QVBoxLayout(journal)
+        jlayout.setContentsMargins(0,0,0,0)
+        jbar=QtWidgets.QHBoxLayout()
+        jbar.addWidget(QtWidgets.QLabel("EVENT LOG"),1)
+        self.jfollow=QtWidgets.QCheckBox("Follow log")
+        self.jfollow.setChecked(True)
+        jbar.addWidget(self.jfollow)
+        jlayout.addLayout(jbar)
+        self.journal=QtWidgets.QPlainTextEdit()
+        self.journal.setReadOnly(True)
+        self.journal.setMaximumBlockCount(1000)
+        self.journal.setLineWrapMode(QtWidgets.QPlainTextEdit.LineWrapMode.NoWrap)
+        jlayout.addWidget(self.journal)
+        vertical.addWidget(journal)
+        vertical.setStretchFactor(0,1)
+        vertical.setStretchFactor(1,0)
+        vertical.setSizes([560,130])
+        footer=QtWidgets.QHBoxLayout()
+        self.session=QtWidgets.QLabel()
+        self.session.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        footer.addWidget(self.session,1)
+        folder=QtWidgets.QPushButton("Open session folder")
+        folder.setEnabled(path is not None)
+        if path is not None:
+            folder.clicked.connect(lambda:QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(path.parent.resolve()))))
+        footer.addWidget(folder)
+        outer.addLayout(footer)
+        self.smooth.toggled.connect(lambda _:self.invalidate_plot())
+        self.follow.toggled.connect(lambda _:self.invalidate_plot())
+        self.window.currentIndexChanged.connect(lambda _:self.invalidate_plot())
+        self.shortcuts=[]
+        for key,action in (("P",self.pause.toggle),("S",self.snapshots.toggle),("Q",self.close)):
+            shortcut=QtGui.QShortcut(QtGui.QKeySequence(key),self)
+            shortcut.activated.connect(action)
+            self.shortcuts.append(shortcut)
+
+    def set_snapshots(self,enabled):
+        self.state.show_samples=enabled
+        self.state.last_summary=None
+
+    def invalidate_plot(self):
+        self.last_plot=None
+
+    def render(self):
+        s=self.state
+        now=time.monotonic()
+        s.prune(now)
+        health=s.health(now)
+        live=health=="LIVE"
+        age=s.age(now)
+        paused=self.pause.isChecked()
+        set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | READ ONLY"),"warn" if paused or not live else "ok")
+        if paused:
+            return
+        r=s.row
+        def show(key,text,color="text"):
+            set_value(self.values[key],text,color if live else "dim")
+        if r is not None:
+            style=value_styles(r,live)
+            for key,text in (("out",voltage(r["out_mv"])),("target",voltage(r["target_mv"])),("error",signed(r["error_mv"])),("mode",r["mode"]+(" / "+r["test_state"] if r.get("test_state") else "")),("fault",r["fault"])):
+                show(key,text,style[key])
+            est="" if r.get("current_calibrated") else " EST"
+            p=r.get("power_mw")
+            ic="warn" if r.get("current_ma") is not None and est else "text"
+            show("current",current_text(r),ic)
+            show("power","--" if p is None else f"{p/1000:.2f} W"+est,ic)
+            show("pwm",f"{r['pwm_pct']:.3f}% ({r['pwm_counts']}/4096)","pwm")
+            show("gate",voltage(r["gate_mv"]))
+            show("acs",number(r.get("current_adc_sum")) if r.get("current_calibrated") is not None else voltage(r["adj_mv"]))
+            show("adc",number(r["adc_sum"])+" / "+number(r.get("intref_sum")))
+            cal=r.get("adc_calibrated")
+            show("vdd",voltage(r.get("vdd_mv"))+" / "+("--" if cal is None else "OK" if cal else "LOCK"),"warn" if cal is False else "text")
+            show("effective",number(r["effective_pwm_counts"]),"pwm")
+            show("counters",f"{r['seq']} / {r['loop']}")
+            show("flags",f"{r['settled']} | boot {int(r['boot'])} / frozen {int(r['frozen'])}","error" if r["frozen"] else "text")
+        show("hold",s.hold.display().removeprefix("TO HOLD: "),"target")
+        for label,key,unit in (("range_out","out_mv","V"),("range_gate","gate_mv","V"),("range_current","current_ma" if r and r.get("current_calibrated") is not None else "adj_mv","A" if r and r.get("current_calibrated") is not None else "V")):
+            lo,hi=s.bounds(key)
+            show(label,"--" if lo is None else f"{lo/1000:.3f} .. {hi/1000:.3f} {unit} | PP {hi-lo} m"+unit)
+        marker=(s.total,s.history.last,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
+        if marker!=self.last_plot:
+            render_plots(s.history,self.axis,self.traces,np,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
+            self.last_plot=marker
+        pending=min(s.event_count-self.last_event,len(s.events))
+        if pending:
+            scroll=self.journal.verticalScrollBar()
+            pos=scroll.value()
+            self.journal.appendPlainText("\n".join(f"{stamp} [{level.upper()}] {msg}" for stamp,level,msg in list(s.events)[-pending:]))
+            scroll.setValue(scroll.maximum() if self.jfollow.isChecked() else pos)
+            self.last_event=s.event_count
+        report=s.tests.run_path
+        self.session.setText((self.path.parent.name+(" | AUTO: "+report.name if report else "") if self.path else "Recording disabled")+f" | Frames {s.total} | gaps/resets {s.gaps} | invalid {s.invalid} | boots {s.resets}")
+
+
+def run_gui(args,path,raw,hold_log=None):
+    app=pg.mkQApp("Charge-05")
+    pg.setConfigOptions(background="#15171b",foreground="#bfc5cf",antialias=True)
+    state=LiveState(hold_log,path)
+    state.show_samples=args.snapshots
+    state.log("Connecting via existing SSH tunnel")
+    window=Dashboard(args,state,path)
+    receiver=Receiver(args,state,raw)
+    timer=QtCore.QTimer()
+    timer.setInterval(50)
+    def tick():
+        try:
+            receiver.tick()
+        except OSError as exc:
+            timer.stop()
+            QtWidgets.QMessageBox.critical(window,"Recording failed",str(exc))
+            window.close()
+    timer.timeout.connect(tick)
+    display=QtCore.QTimer()
+    display.setInterval(150)
+    display.timeout.connect(window.render)
+    window.show()
+    timer.start()
+    display.start()
+    try:
+        app.exec()
+    finally:
+        timer.stop()
+        display.stop()
+        receiver.close()
