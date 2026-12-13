@@ -92,3 +92,5 @@ Load autotest software: [CI49148948257](https://github.com/naked-singularity/cha
 ## Current gate
 
 [Post-220k successful auto](../measurements/2026-12-13-s72-220k-145v-autotest.md): stages1/2 CLOSED; no repeat needed. Next fail-safe at12V unloaded, then guided one/two-strip load tests, thermal dwell. No firmware change.
+
+[Stage3 accepted](../measurements/2026-12-13-s72-220k-failsafe.md): next stage4 guided Load autotest, one heating strip first, then two parallel with integrated thermal dwell; preserve safety limits. No repeat unloaded auto or firmware upload required.

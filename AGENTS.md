@@ -34,3 +34,5 @@
 - 13.12 latest user direction ADR-0048: Rpar220k selected, installation not confirmed; stage1 user confirmation, stage2 post-change clean supervised14.5V auto. Guided host load autotest only previously used self-reducing-current heating strips, one then two parallel, no LED/extra load; max experimental test ceiling14.2V, AVR14.5/14.8 unchanged. No new production safety decision.
 
 - Latest ADR-0048 status: user confirmed Rpar220k installed, clean post-change auto14.5V passed, stages1/2 closed. Next stage3 fail-safe before guided loads; no change to firmware, OVP or battery permission.
+
+- Latest ADR-0048 status: stage3 accepted by user; recorded STOP/local takeover/LOW effective PWM0/restart; exact isolated lease timeout unmeasured. Proceed to supervised guided one-strip then two-strip loads within limits; no battery permission.
