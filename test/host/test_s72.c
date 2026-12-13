@@ -138,46 +138,19 @@ int main(void)
     assert(!s.settled);
     assert(button_pressed(0)==1);
     assert(button_pressed(8)==0);
-    /* Physical level -> debounce, including release bounce and held boot. */
-    uint8_t idle=8, pressed=0;
-    Touch b={1,0,0,0,0};
-    for (int i=0;i<200;i++) assert(!touch_update(&b,button_pressed(pressed),0));
-    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(idle),1));
-    for (int i=0;i<2;i++) assert(!touch_update(&b,button_pressed(pressed),1));
-    assert(!touch_update(&b,button_pressed(idle),1));
-    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(pressed),1));
-    assert(!touch_update(&b,button_pressed(idle),1));
-    assert(!touch_update(&b,button_pressed(pressed),1));
-    for (int i=0;i<2;i++) assert(!touch_update(&b,button_pressed(idle),1));
-    assert(touch_update(&b,button_pressed(idle),1)==1);
-    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(pressed),1));
-    for (int i=0;i<88;i++) assert(!touch_update(&b,button_pressed(pressed),1));
-    assert(touch_update(&b,button_pressed(pressed),1)==2);
-    for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(idle),1));
-    Touch t={1,0,0,0,0};
-    for (int i=0;i<200;i++) assert(touch_update(&t,0,0)==0);
-    for (int i=0;i<3;i++) assert(touch_update(&t,1,1)==0);
-    for (int i=0;i<2;i++) assert(touch_update(&t,0,1)==0);
-    assert(touch_update(&t,0,1)==1);
-    for (int i=0;i<3;i++) assert(touch_update(&t,1,1)==0);
-    for (int i=0;i<88;i++) assert(touch_update(&t,1,1)==0);
-    assert(touch_update(&t,1,1)==2);
-    for (int i=0;i<3;i++) assert(touch_update(&t,0,1)==0);
-    Touch h={1,0,0,0,0};
-    for (int i=0;i<200;i++) assert(touch_update(&h,1,0)==0);
-    assert(touch_update(&h,0,1)==0); // bounce must not arm
-    assert(touch_update(&h,1,1)==0);
-    for (int i=0;i<3;i++) assert(touch_update(&h,0,1)==0);
-    for (int i=0;i<3;i++) assert(touch_update(&h,1,1)==0);
-    for (int i=0;i<2;i++) assert(touch_update(&h,0,1)==0);
-    assert(touch_update(&h,0,1)==1);
-    Touch edge={1,0,0,0,0};
-    for (int i=0;i<3;i++) assert(touch_update(&edge,0,0)==0);
-    assert(touch_update(&edge,1,0)==0); // one high sample at end of boot
-    for (int i=0;i<3;i++) assert(touch_update(&edge,0,1)==0);
-    for (int i=0;i<3;i++) assert(touch_update(&edge,1,1)==0);
-    for (int i=0;i<2;i++) assert(touch_update(&edge,0,1)==0);
-    assert(touch_update(&edge,0,1)==1);
+    /* Fail-safe local STOP on first low sample; release qualifies ARM. */
+    uint8_t release=3;
+    assert(button_blocked(&release,0));
+    assert(button_blocked(&release,0));
+    assert(!button_blocked(&release,0));
+    assert(button_blocked(&release,1));
+    for (unsigned i=0;i<200;i++) assert(button_blocked(&release,1));
+    assert(button_blocked(&release,0));
+    assert(button_blocked(&release,1)); /* bounce restarts release qualification */
+    assert(button_blocked(&release,0));
+    assert(button_blocked(&release,0));
+    assert(!button_blocked(&release,0));
+    assert(!button_blocked(&release,0));
     assert(auto_led_mode(0,0,11800,0,0)==LED_IDLE);
     assert(auto_led_mode(0,12000,11980,1500,0)==LED_REGULATING);
     assert(auto_led_mode(0,12000,11980,1500,SETTLE_TICKS)==LED_STABLE);
@@ -187,9 +160,8 @@ int main(void)
     assert(auto_led_mode(0,13500,13200,COUNTS,0)==LED_LIMIT);
     assert(auto_led_mode(1,12000,12000,0,0)==LED_OVERVOLT);
     assert(auto_led_mode(2,12000,12000,0,0)==LED_LOW);
-    assert(led_on(LED_IDLE,0) && !led_on(LED_IDLE,8));
-    assert(led_on(LED_STABLE,199));
-    assert(led_on(LED_REGULATING,0) && !led_on(LED_REGULATING,10));
+    for (uint8_t mode=LED_IDLE; mode<=LED_LOW; ++mode)
+        assert(led_healthy(mode)==(mode<LED_LIMIT));
     assert(sample_fault(UINT16_MAX,0)==FAULT_ADC);
     assert(sample_fault(UINT16_MAX,1)==FAULT_ADC);
     assert(sample_fault(MIN_MV-1,0)==FAULT_LOW);
