@@ -74,19 +74,33 @@ static uint8_t sample_fault(uint16_t mv, uint8_t startup)
     if (!startup && mv < MIN_MV) return FAULT_LOW;
     return FAULT_NONE;
 }
+/* Exact unsigned 32/16 division, specialized for d<32768 and a 16-bit
+ * quotient. Saturation only matters for invalid INTREF samples.
+ * Remainder is always <d, hence shifting it by one cannot overflow. */
+static __attribute__((noinline)) uint16_t adc_div(uint32_t n,uint16_t d)
+{
+    uint16_t rem=(uint16_t)(n>>16), q=(uint16_t)n;
+    if (rem>=d) return UINT16_MAX;
+    for (uint8_t i=16;i;--i) {
+        rem=(uint16_t)((rem<<1)|(q>>15));
+        q=(uint16_t)(q<<1);
+        if (rem>=d) { rem-=d; q|=1U; }
+    }
+    return q;
+}
 static inline uint16_t measured_mv_at(uint16_t sum, uint16_t vdd)
 {
-    /* Exact same rounded ratio, one division instead of two.
-       Valid ADC domain sum<=16368, vdd<=5500: numerator<=4051170024
-       (fits uint32_t). Exhaustive host regression preserves every code. */
+    /* (45*n+90024)/180048 = (15*n+30008)/60016 exactly.
+       floor(floor((15*n+30008)/16)/3751) preserves rounding.
+       Valid domain n<=90024000; numerator<=1350390008. */
     uint32_t n=(uint32_t)sum*vdd;
-    return (uint16_t)((n*45UL+90024UL)/180048UL);
+    return adc_div((n*15UL+30008UL)>>4,3751U);
 }
 /* Sixteen 10-bit conversions, endpoint convention 1023. */
 static inline uint16_t intref_vdd(uint16_t sum)
 {
     if (!sum || sum>=16368U) return UINT16_MAX;
-    uint32_t mv=(INTREF_MV*16368UL+sum/2U)/sum;
+    uint16_t mv=adc_div(INTREF_MV*16368UL+sum/2U,sum);
     return mv<4500UL || mv>5500UL ? UINT16_MAX : (uint16_t)mv;
 }
 static inline uint16_t compensated_out(uint16_t sum, uint16_t vdd)
