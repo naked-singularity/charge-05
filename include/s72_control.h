@@ -149,8 +149,8 @@ static const uint8_t map_offsets[46] MAP_STORAGE={
 };
 static inline uint16_t map_pwm_code(uint8_t code)
 {
-    uint8_t x=code<=100U?0U:code>=145U?45U:code-100U;
-    return 2501U+MAP_READ(map_offsets+x);
+    /* Caller uses only validated absolute target commands 100..145. */
+    return 2501U+MAP_READ(map_offsets+(uint8_t)(code-100U));
 }
 /* 128-count margin at measured5080mV plus 36 counts for worst admitted
  * 5150mV. (p-164)*5150 <= (p-128)*5080 for every measured p<=2735.
@@ -173,7 +173,7 @@ static __attribute__((noinline)) uint8_t start_operating_ok(uint16_t vdd,uint16_
 {
     return start_supply_ok(vdd) && start_unloaded(raw);
 }
-static inline void start_idle(StartAssist *s,uint16_t mv,uint16_t vdd,uint16_t raw)
+static __attribute__((noinline)) void start_idle(StartAssist *s,uint16_t mv,uint16_t vdd,uint16_t raw)
 {
     if (mv<8800U || mv>9050U || !start_operating_ok(vdd,raw)) {
         s->quiet=0; return;
@@ -200,7 +200,7 @@ static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint8_t code)
 }
 /* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
  * All independent ADC/fault/STOP/lease checks run before this helper. */
-static inline uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
+static __attribute__((noinline)) uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
                                  uint16_t vdd,uint16_t raw,uint16_t duty)
 {
     if (!s->wait && !s->ceiling) return 0;
