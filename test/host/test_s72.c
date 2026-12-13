@@ -31,19 +31,19 @@ static void test_start_assist(void)
     assert(start_begin(&s,5080,100)==2000);
     assert(!start_ready(&s,10000,8933));
     for (uint8_t i=0;i<START_WAIT_LOOPS;++i)
-        assert(start_wait(&s,10000,8933,5080,2048)==1);
-    assert(start_wait(&s,10000,8933,5080,2048)==0);
+        assert(start_wait(&s,10000,8933,5080,2048,2000)==1);
+    assert(start_wait(&s,10000,8933,5080,2048,2000)==0);
     assert(start_begin(&s,5000,100)==2000);
-    assert(start_wait(&s,0,8933,5080,2048)==2);
+    assert(start_wait(&s,0,8933,5080,2048,2000)==2);
     assert(!s.wait);
     assert(start_begin(&s,5150,100)==1972);
-    assert(start_wait(&s,10000,9040,5080,2048)==2);
+    assert(start_wait(&s,10000,9040,5080,2048,2000)==2);
     start_begin(&s,5080,100);
-    assert(start_wait(&s,10000,8933,5080,2100)==2);
+    assert(start_wait(&s,10000,8933,5080,2100,2000)==2);
     start_begin(&s,5080,100);
-    assert(start_wait(&s,10000,8933,5151,2048)==2);
+    assert(start_wait(&s,10000,8933,5151,2048,2000)==2);
     start_begin(&s,5080,100);
-    assert(start_wait(&s,9000,8933,5080,2048)==2);
+    assert(start_wait(&s,9000,8933,5080,2048,2000)==2);
     s=good;
     start_idle(&s,8960,5080,2048);
     assert(s.quiet==1 && s.anchor==8960);
@@ -66,11 +66,15 @@ static void test_map(void)
         2579,2585,2592,2598,2604,2609,2614,2620,2625,2629,2634,2638,2643,
         2647,2651,2655,2659,2663,2667,2671,2674,2678,2681,2685,2688,2692,
         2695,2699,2702,2706,2709,2713,2716,2720,2724,2729,2735};
+    const uint8_t x[]={0,5,10,20,30,45}, y[]={0,48,84,137,177,234};
+    uint8_t k=1;
     uint16_t prev=0;
     for (uint8_t i=0;i<46;++i) {
         uint16_t target=10000U+(uint16_t)i*100U;
         uint8_t code=(uint8_t)(target/100U);
         uint16_t p=map_pwm_code(code);
+        while(i>x[k]) ++k;
+        assert(p==2501U+y[k-1]+(uint16_t)(i-x[k-1])*(y[k]-y[k-1])/(x[k]-x[k-1]));
         assert(p>=prev && voltage_error(p,measured[i])<=5U);
         assert(map_ceiling(code)==p-MAP_MARGIN);
         assert((uint32_t)map_ceiling(code)*5150UL<=(uint32_t)(p-128U)*5080UL);
@@ -122,9 +126,9 @@ static MapResult map_model(uint16_t target,int shift,uint8_t lag,uint8_t noise,u
         if (sample_fault(mv,0)) { r.faults=1; return r; }
         uint8_t wait=0;
         for (uint8_t i=0;i<5U && a.wait;++i)
-            wait=start_wait(&a,target,mv,5080,2048);
+            wait=start_wait(&a,target,mv,5080,2048,d);
         if (wait==2) { d=0; a.ceiling=0; control_reset(&s); groups=0; early=UINT16_MAX; }
-        if (a.ceiling && (d>=a.ceiling || mv>=ADAPT_DEAD_MV)) a.ceiling=0;
+        if (!a.wait && !wait) (void)start_wait(&a,target,mv,5080,2048,d);
         if (!wait) {
             if (control_due(&s,++groups,target,mv,early)) {
                 uint16_t next=auto_next_mapped(&s,d,target,mv,early,mapped?a.ceiling:0);
