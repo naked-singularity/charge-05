@@ -183,13 +183,11 @@ int main(void)
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
             }
             /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
-            uint8_t assist=start_wait(&start,target,mv,u_vdd,u_current);
+            uint8_t assist=start_wait(&start,target,mv,u_vdd,u_current,duty);
             if (assist==2) {
                 duty=0; pwm_set(0);
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
             }
-            if (start.ceiling && (!start_operating_ok(u_vdd,u_current) ||
-                duty>=start.ceiling || mv>=ADAPT_DEAD_MV)) start.ceiling=0;
             if (!assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
