@@ -52,6 +52,6 @@ int main(void)
     }
 #endif
     assert(sample_fault(compensated_out(16368,5000),0)==FAULT_ADC);
-    assert(led_on(LED_IDLE,0));
-    Touch t={0}; assert(!touch_update(&t,0,0));
+    assert(led_healthy(LED_IDLE));
+    uint8_t release=3; assert(button_blocked(&release,0));
 }
