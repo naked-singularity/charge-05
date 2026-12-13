@@ -170,7 +170,7 @@ int main(void)
                 /* Only the zero->active transition can preload. Recheck
                    unloaded current immediately; a failed ADC restore must
                    not permit an assist. */
-                if (!target && !duty && start_ready(&start,requested,mv,u_vdd,u_current)) {
+                if (!target && !duty && start_ready(&start,requested,mv)) {
                     u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
                     if (!adc_restore_failed && start_unloaded(u_current)) {
                         duty=start_begin(&start,u_vdd); pwm_set(duty);
