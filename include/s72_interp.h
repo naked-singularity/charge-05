@@ -82,17 +82,22 @@ static inline uint16_t interp_next(InterpControl *s,uint16_t duty,
     if (s->seed) {
         if (mv>=10000U || mv>=target || e<700U || duty>=bound)
             s->seed=0;
-        else if (stable && s->prev_mv && dv<=ADAPT_NOISE_MV &&
-                 duty+82U<=bound) step=82U;
+        else if (stable && s->prev_mv && duty>s->prev_duty && dd>=16U &&
+                 dv<=ADAPT_NOISE_MV && duty+82U<=bound) step=82U;
     }
     if (!step) {
         /* Normal correction is a damped inverse-map difference, refined
          * by the measured local response when one has been identified. */
-        uint8_t cap=e<=100U?1U:e<=250U?2U:mv>target?16U:32U;
+        uint8_t cap=e<=100U?1U:e<=250U?2U:mv>target?16U:48U;
         if (!stable && cap>4U) cap=4U;
-        if (s->gain) step=e/(2U*s->gain);
-        else if (mv<10000U) step=e/32U;
+        if (mv<10000U) step=e/32U;
         else step=(voltage_error(estimate,interp_offset(mv))+1U)/2U;
+        if (s->gain) {
+            uint16_t local=e/(2U*s->gain);
+            /* Keep the map in the loop; a steep observed response caps
+             * its estimate, a lower gain permits the larger correction. */
+            if (s->gain>32U ? local<step : local>step) step=local;
+        }
         if (!step) step=1;
         if (step>cap) step=cap;
     }
