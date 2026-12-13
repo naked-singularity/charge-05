@@ -9,3 +9,5 @@ Load autotest software: [CI49148948257](https://github.com/naked-singularity/cha
 Stages1/2 CLOSED: user confirmed nominal220k installation and [post-change autotest](../measurements/2026-12-13-s72-220k-145v-autotest.md) passed31/31. Actual 15V ceiling/loaded qualification not established. Stage3 fail-safe and guided loads remain open.
 
 Stage3 CLOSED by user acceptance; [fail-safe report](../measurements/2026-12-13-s72-220k-failsafe.md). Recorded evidence and limitations preserved. Next stage4 loads, stage5 thermal, stage6 closure.
+
+First physical guided one-strip test [passed](../measurements/2026-12-13-s72-220k-one-strip-load.md): 12 cycles, 4.155A peak estimate, worst sag−126mV/overshoot+93mV, max REHOLD1.937s, no faults/errors. Two-strip/thermal pending; no change to guards.
