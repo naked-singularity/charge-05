@@ -16,32 +16,21 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install platformio
-      - name: S72 host regression
+      - name: S72 host regression (current hardware)
         run: |
-          for r in 10 15 47; do
-            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DGATE_PULLDOWN_KOHM=$r test/host/test_s72.c -o /tmp/s72-test
-            /tmp/s72-test
-          done
-          for v in 4500 5500; do
-            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DVREF_MV=${v}UL -DGATE_PULLDOWN_KOHM=10 test/host/test_s72.c -o /tmp/s72-test
-            /tmp/s72-test
-          done
           for v in 4500 5000 5500; do
-            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_BUTTON=1 -DBENCH_ADC_NEW=1 -DVREF_MV=${v}UL -DGATE_PULLDOWN_KOHM=10 test/host/test_s72.c -o /tmp/s72-test
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DTEST_VDD_MV=${v}U test/host/test_s72.c -o /tmp/s72-test
             /tmp/s72-test
           done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude test/host/test_uart.c -o /tmp/s72-uart-test
           /tmp/s72-uart-test
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_INTREF=1 test/host/test_uart.c -o /tmp/s72-uart-v2-test
-          /tmp/s72-uart-v2-test
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_INTREF=1 -DBENCH_ADC_NEW=1 -DBENCH_UART=1 -DINTREF_MV=2498UL -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-test
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-test
           /tmp/s72-adc-test
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DBENCH_INTREF=1 -DBENCH_ADC_NEW=1 -DBENCH_UART=1 -DINTREF_MV=2498UL -DOUT_GAIN_Q14=16262UL -DOUT_OFFSET_MV=-20 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-cal-test
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DOUT_GAIN_Q14=16262UL -DOUT_OFFSET_MV=-20 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-cal-test
           /tmp/s72-adc-cal-test
-      - name: UART decoder and bridge regression
+      - name: UART decoder, bridge and TUI regression
         run: |
           python -m unittest discover -s experiments/rev2-fb-bench -p 'test_uart*.py'
-          pio device monitor --help >/dev/null
           for script in experiments/rev2-fb-bench/*monitor*.sh; do bash -n "$script"; done
       - name: Markdown local link paths
         run: python test/host/check_doc_links.py
@@ -50,10 +39,10 @@ jobs:
           sed -i 's/-DADC_CALIBRATED=1/-DADC_CALIBRATED=0/' platformio.ini
           pio run -e s72-uart
           git restore platformio.ini
-      - name: AVR build (all active profiles)
-        run: pio run -e s72-v4 -e s72-manual -e s72-uart -e s72-uart-manual
+      - name: AVR build (s72-uart)
+        run: pio run -e s72-uart
       - uses: actions/upload-artifact@v4
         with:
           name: rev2-fb-bench-builds
-          path: .pio/build/*/firmware.hex
+          path: .pio/build/s72-uart/firmware.hex
           if-no-files-found: error

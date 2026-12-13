@@ -1,6 +1,9 @@
 #include "s72_control.h"
 #include <assert.h>
 #include <stdio.h>
+#ifndef TEST_VDD_MV
+#define TEST_VDD_MV 5000U
+#endif
 static uint16_t next(uint16_t d,uint16_t t,uint16_t m) {
     Control s={0}; return auto_next(&s,d,t,m);
 }
@@ -8,12 +11,8 @@ int main(void)
 {
     uint16_t prev=0;
     for (uint16_t sum=0;sum<=16368;++sum) {
-#if BENCH_ADC_NEW
-        assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*45+90024)/180048);
-#else
-        assert(measured_mv(sum)==((uint64_t)sum*VREF_MV*57+81840)/163680);
-#endif
-        uint16_t mv=measured_mv(sum);
+        assert(measured_mv_at(sum,TEST_VDD_MV)==((uint64_t)sum*TEST_VDD_MV*45+90024)/180048);
+        uint16_t mv=measured_mv_at(sum,TEST_VDD_MV);
         assert(mv>=prev);
         if (mv>=TRIP_MV) assert(sample_fault(mv,0)==FAULT_OVERVOLT);
         else if (mv<MIN_MV) assert(sample_fault(mv,0)==FAULT_LOW);
@@ -21,7 +20,6 @@ int main(void)
         prev=mv;
     }
     for (uint16_t d=0;d<=COUNTS;++d) {
-        assert(manual_next(d)==(d>COUNTS-41U?COUNTS:d+41U));
         for (uint16_t m=8000;m<=13800;++m) {
             uint16_t n=next(d,12000,m);
             assert(n<=COUNTS);
@@ -37,13 +35,7 @@ int main(void)
     }
     assert(next(0,12000,11800)==82);
     assert(FAST_LIMIT<APPROACH_LIMIT && APPROACH_LIMIT<MID_LIMIT && MID_LIMIT<COUNTS);
-#if GATE_PULLDOWN_KOHM == 47
-    assert(FAST_LIMIT==1146 && APPROACH_LIMIT==1310 && MID_LIMIT==1474);
-#elif GATE_PULLDOWN_KOHM == 15
-    assert(FAST_LIMIT==1574 && APPROACH_LIMIT==1800 && MID_LIMIT==2025);
-#else
     assert(FAST_LIMIT==1889 && APPROACH_LIMIT==2160 && MID_LIMIT==2430);
-#endif
     assert(next(FAST_LIMIT-1,12000,11800)==FAST_LIMIT);
     assert(next(FAST_LIMIT,12000,11800)==FAST_LIMIT+16);
     assert(next(APPROACH_LIMIT-1,12000,11800)==APPROACH_LIMIT);
@@ -58,10 +50,10 @@ int main(void)
     assert(auto_next(&s,1500,12000,11960)==1500);
     assert(auto_next(&s,1500,12000,11954)==1501 && !s.settled);
     assert(auto_next(&s,1500,0,12000)==0);
-    assert(button_pressed(0)==BENCH_BUTTON);
-    assert(button_pressed(8)==!BENCH_BUTTON);
+    assert(button_pressed(0)==1);
+    assert(button_pressed(8)==0);
     /* Physical level -> debounce, including release bounce and held boot. */
-    uint8_t idle=BENCH_BUTTON ? 8 : 0, pressed=BENCH_BUTTON ? 0 : 8;
+    uint8_t idle=8, pressed=0;
     Touch b={1,0,0,0,0};
     for (int i=0;i<200;i++) assert(!touch_update(&b,button_pressed(pressed),0));
     for (int i=0;i<3;i++) assert(!touch_update(&b,button_pressed(idle),1));

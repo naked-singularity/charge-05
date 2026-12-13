@@ -136,6 +136,9 @@ class HoldTiming:
 
     def interrupt(self, reason):
         self.finish(None, reason)
+        if reason != "monitor exited":
+            self.primary = self.rehold = None
+            self.unknown = bool(self.previous and self.previous["target_mv"])
         self.previous = None
 
     def observe(self, row):
