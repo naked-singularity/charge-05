@@ -248,7 +248,8 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
 
 /* Stop-only button: accept the first asserted sample, block ARM until
  * three consecutive released samples. Bounce can only prolong inhibition. */
-static uint8_t button_blocked(uint8_t *release, uint8_t pressed)
+#define S72_STOP_ONLY_UI 1
+static inline uint8_t button_blocked(uint8_t *release, uint8_t pressed)
 {
     if (pressed) *release=3;
     else if (*release) --*release;
@@ -269,7 +270,7 @@ static __attribute__((unused)) uint8_t auto_led_mode(uint8_t fault,
     return LED_REGULATING;
 }
 /* Telemetry mode remains independent of physical LED patterns. */
-static uint8_t led_healthy(uint8_t mode)
+static inline uint8_t led_healthy(uint8_t mode)
 {
     return mode<LED_LIMIT;
 }
