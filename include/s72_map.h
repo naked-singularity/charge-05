@@ -18,7 +18,7 @@ static const uint8_t map_offsets[46] MAP_STORAGE={
     153,157,161,165,169,173,177,180,184,188,192,196,
     199,203,207,211,215,218,222,226,230,234
 };
-static inline uint8_t map_offset(uint16_t mv)
+static __attribute__((noinline)) uint8_t map_offset(uint16_t mv)
 {
     if (mv<=10000U) return 0;
     if (mv>=14500U) return 234U;
