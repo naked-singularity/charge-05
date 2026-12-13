@@ -56,6 +56,20 @@ class UARTTest(unittest.TestCase):
         self.assertEqual(json.loads(e.encode(b))["event"],["TOUCH_SHORT","TARGET","PWM"])
         self.assertEqual(json.loads(e.encode(payload(10, 12200, 2645)))["event"],[])
         self.assertEqual(decode(payload(11, 12000, 2640, fault=1, mode=4))["effective_pwm_counts"],0)
+    def test_v4_marker_and_legacy_frames(self):
+        from uart_decode import SYNC_V3, SYNC_V4
+        p=struct.pack("<10H4BHB",1,20,10000,10000,2500,8000,4092,2048,9980,10010,2,0,0,4,8048,251)
+        old=p[:-1]+bytes([123])
+        good=SYNC_V4+p+bytes([crc8(p)])
+        prior=SYNC_V3+old+bytes([crc8(old)])
+        wrong=SYNC_V3+p+bytes([crc8(p)])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(list(frames(io.BytesIO(prior+wrong+good))),[old,p])
+        row=decode(p)
+        self.assertEqual(row["wire_version"],4)
+        self.assertTrue(row["remote_capable"] and row["remote_armed"])
+        self.assertIsNone(row["test_state"])
+        self.assertEqual(decode(old)["wire_version"],3)
     def test_current_extension(self):
         for adc,expected in ((2048,0),(2047,-12),(2224,2101),(2088,478),(2068,239),(1872,-2101),(65535,None),(0,None),(4092,None)):
             p=struct.pack("<10H4BHHB",1,20,12000,12000,2680,9000,1600,adc,11990,12010,2,0,0,4,5090,8030,0x89)
