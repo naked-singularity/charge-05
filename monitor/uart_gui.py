@@ -6,7 +6,7 @@ from PySide6 import QtCore, QtGui, QtWidgets, QtNetwork
 import numpy as np
 import pyqtgraph as pg
 
-from uart_tui import State, Lines, voltage, signed, number, current_text, value_styles
+from uart_tui import State, Lines, voltage, signed, number, current_text, value_styles, session_path
 from uart_graphs import History, create_plots, render_plots
 
 COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
@@ -95,12 +95,54 @@ class Receiver:
         elif now-self.started>=3 and not self.state.connected:
             self.socket.abort()
 
+    def new_session(self):
+        """Rotate recording and display state at a complete-record boundary."""
+        if self.state.connected:
+            self.drain(time.monotonic())
+        old=self.state
+        # Allocate first: on open failure the original recording remains active.
+        path=raw=hold=None
+        if old.tests.path is not None:
+            custom=getattr(self.args,'log',None)
+            path=session_path(custom,root=old.tests.path.parent.parent)
+            try:
+                raw=path.open('xb',buffering=0)
+                hold=path.with_name(path.stem+'-hold.jsonl').open('xb',buffering=0)
+            except OSError:
+                if raw is not None:
+                    raw.close()
+                raise
+        new=LiveState(hold,path)
+        new.show_samples=old.show_samples
+        new.connected=old.connected
+        try:
+            old.hold.interrupt('session reset')
+            old.tests.finish('session reset')
+        except OSError:
+            if raw is not None:
+                raw.close()
+                hold.close()
+            raise
+        if self.raw is not None:
+            self.raw.close()
+        if old.hold.output is not None:
+            old.hold.output.close()
+        self.state,self.raw=new,raw
+        new.log('New session | recording continues' if path else 'New session | recording disabled')
+        # Keep the TCP connection and partial JSONL line. A line completed
+        # after this boundary belongs to the new session, never two files.
+        return new,path
+
     def close(self):
         if self.state.connected:
             self.drain(time.monotonic())
         self.socket.abort()
         self.state.hold.interrupt("monitor exited")
         self.state.tests.finish("monitor exited")
+        if self.raw is not None:
+            self.raw.close()
+        if self.state.hold.output is not None:
+            self.state.hold.output.close()
 
 
 def set_value(label,text,color="text"):
@@ -225,11 +267,13 @@ class Dashboard(QtWidgets.QWidget):
         self.session.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
         self.session.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         footer.addWidget(self.session,1)
-        folder=QtWidgets.QPushButton("Open session folder")
-        folder.setEnabled(path is not None)
-        if path is not None:
-            folder.clicked.connect(lambda:QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(path.parent.resolve()))))
-        footer.addWidget(folder)
+        self.new_session_button=QtWidgets.QPushButton("New session")
+        self.new_session_button.setToolTip("Finish current reports, clear graphs and start a new recording; MCU unchanged")
+        footer.addWidget(self.new_session_button)
+        self.folder=QtWidgets.QPushButton("Open session folder")
+        self.folder.setEnabled(path is not None)
+        self.folder.clicked.connect(self.open_folder)
+        footer.addWidget(self.folder)
         outer.addLayout(footer)
         self.smooth.toggled.connect(lambda _:self.invalidate_plot())
         self.follow.toggled.connect(lambda _:self.invalidate_plot())
@@ -239,6 +283,24 @@ class Dashboard(QtWidgets.QWidget):
             shortcut=QtGui.QShortcut(QtGui.QKeySequence(key),self)
             shortcut.activated.connect(action)
             self.shortcuts.append(shortcut)
+
+    def open_folder(self):
+        if self.path is not None:
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.path.parent.resolve())))
+
+    def replace_session(self,state,path):
+        self.state,self.path=state,path
+        self.last_event=0
+        self.last_plot=None
+        self.pause.setChecked(False)
+        self.follow.setChecked(True)
+        self.jfollow.setChecked(True)
+        self.journal.clear()
+        for label in self.values.values():
+            set_value(label,'--','dim')
+        self.folder.setEnabled(path is not None)
+        self.axis.setXRange(0,self.window.currentData(),padding=0)
+        self.render()
 
     def set_snapshots(self,enabled):
         self.state.show_samples=enabled
@@ -308,6 +370,21 @@ def run_gui(args,path,raw,hold_log=None):
     state.log("Connecting via existing SSH tunnel")
     window=Dashboard(args,state,path)
     receiver=Receiver(args,state,raw)
+    def rotate():
+        if receiver.state.tests.raw is not None or (receiver.state.row or {}).get("test_state")=="RUNNING":
+            answer=QtWidgets.QMessageBox.question(window,"Autotest running",
+                "Finish the current report as interrupted and start a new session? The MCU test will keep running.")
+            if answer!=QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+        try:
+            new,new_path=receiver.new_session()
+        except OSError as exc:
+            QtWidgets.QMessageBox.critical(window,"Cannot create session",str(exc))
+            return
+        window.replace_session(new,new_path)
+        if new_path is not None:
+            print(f"Session directory: {new_path.parent}",flush=True)
+    window.new_session_button.clicked.connect(rotate)
     timer=QtCore.QTimer()
     timer.setInterval(50)
     def tick():

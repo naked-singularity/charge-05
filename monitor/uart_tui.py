@@ -647,7 +647,7 @@ def session_path(custom=None, *, root=None, stamp=None):
         stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     name = "s72-" + stamp
     parent = custom.parent if custom is not None else (
-        root if root is not None else Path(__file__).resolve().parents[2] / "charge05-data")
+        root if root is not None else Path(__file__).resolve().parent / "charge05-data")
     parent.mkdir(parents=True, exist_ok=True)
     index = 0
     while True:
@@ -680,7 +680,7 @@ def main():
         try:
             from uart_gui import run_gui as launch
         except ImportError as exc:
-            parser.exit(2, f"Qt monitor needs requirements-graphs.txt (or use --terminal): {exc}\n")
+            parser.exit(2, f"Qt monitor needs monitor/run init (or use --terminal): {exc}\n")
     path = None if args.no_log else session_path(args.log)
     if path is not None:
         # Line-sized writes are flushed to the OS on each record.

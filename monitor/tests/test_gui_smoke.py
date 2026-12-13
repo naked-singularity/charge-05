@@ -79,6 +79,58 @@ class GUI(unittest.TestCase):
                     recv.close()
                     w.close()
 
+    def test_new_session_keeps_connection_and_finishes_report(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/"initial"
+            folder.mkdir()
+            path=folder/"session.jsonl"
+            args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=True,log=root/"session.jsonl")
+            raw=path.open("wb",buffering=0)
+            hold=path.with_name("session-hold.jsonl").open("wb",buffering=0)
+            s=LiveState(hold,path)
+            w=Dashboard(args,s,path)
+            recv=Receiver(args,s,raw)
+            try:
+                s.ingest(row(1,mode="ADJUST",target_mv=12000,test_state="RUNNING",event=["TEST_START","TARGET"]),1,raw)
+                s.connected=True
+                recv.lines.buf.extend(row(2)[:10])
+                old_socket=recv.socket
+                new,new_path=recv.new_session()
+                self.assertIs(recv.socket,old_socket)
+                self.assertEqual(bytes(recv.lines.buf),row(2)[:10])
+                self.assertTrue(raw.closed and hold.closed)
+                self.assertTrue(new.connected)
+                self.assertEqual(new.total,0)
+                self.assertEqual(len(new.history.points),0)
+                self.assertEqual(json.loads(next(folder.glob("*.summary.json")).read_text())["status"],"session reset")
+                self.assertEqual(new_path.parent.parent,root)
+                w.replace_session(new,new_path)
+                self.assertEqual(w.values["out"].text(),"--")
+                self.assertEqual(w.path,new_path)
+                for line in recv.lines.feed(row(2)[10:]):
+                    new.ingest(line,2,recv.raw)
+                self.assertEqual(new.total,1)
+                self.assertEqual(new_path.read_bytes(),row(2))
+                self.assertEqual(len(path.read_bytes().splitlines()),1)
+                self.assertEqual(list(new_path.parent.glob("*.summary.json")),[])
+            finally:
+                recv.close()
+                w.close()
+
+    def test_reset_without_recording(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        s=LiveState()
+        recv=Receiver(args,s,None)
+        try:
+            s.ingest(row(),1,None)
+            new,path=recv.new_session()
+            self.assertIsNone(path)
+            self.assertEqual(new.total,0)
+            self.assertIsNone(recv.raw)
+        finally:
+            recv.close()
+
     def test_no_log_and_invalid_break(self):
         s=LiveState()
         s.link(True,"connected")

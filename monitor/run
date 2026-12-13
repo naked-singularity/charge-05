@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+usage() {
+    cat <<'EOF'
+Charge-05 monitor
+  ./monitor/run [--opi HOST] [--port PORT] [--no-tunnel] [monitor options]
+  ./monitor/run init
+  ./monitor/run install-opi [HOST] [--install-overlay]
+  ./monitor/run tunnel [HOST]
+  ./monitor/run view FILE
+Default: GUI, snapshots, own SSH tunnel to axon:8765.
+--no-tunnel: use an existing tunnel or explicit --host/--port.
+Monitor options: --terminal, --no-log, --log FILE, --snapshots.
+First GUI run initializes monitor/.venv. Existing logs are not moved.
+EOF
+}
+ensure_venv() {
+    if [[ ! -x "$root/.venv/bin/python" || ! -f "$root/.venv/.charge05-ready" ]]; then
+        bash "$root/scripts/init.sh"
+    fi
+}
+case "${1:-}" in
+    -h|--help|help) usage; exit 0 ;;
+    init) shift; [[ $# == 0 ]] || { usage >&2; exit 2; }; exec bash "$root/scripts/init.sh" ;;
+    install-opi)
+        shift
+        if [[ $# == 0 || ${1:-} == --install-overlay ]]; then
+            set -- axon "$@"
+        fi
+        exec bash "$root/scripts/monitor-install.sh" "$@" ;;
+    tunnel)
+        shift
+        exec bash "$root/scripts/monitor-tunnel.sh" "${1:-axon}" ;;
+    view)
+        shift; [[ $# == 1 ]] || { usage >&2; exit 2; }
+        ensure_venv
+        exec "$root/.venv/bin/python" "$root/uart_graphs.py" "$1" ;;
+    start) shift ;;
+esac
+opi=axon
+port=8765
+host=127.0.0.1
+managed=1
+terminal=0
+args=()
+while (($#)); do
+    case "$1" in
+        --opi|--port|--host)
+            [[ $# -ge 2 ]] || { usage >&2; exit 2; }
+            case "$1" in
+                --opi) opi=$2 ;;
+                --port) port=$2 ;;
+                --host) host=$2 ;;
+            esac
+            shift 2 ;;
+        --no-tunnel) managed=0; shift ;;
+        --terminal) terminal=1; args+=("$1"); shift ;;
+        --log) [[ $# -ge 2 ]] || { usage >&2; exit 2; }; args+=("$1" "$2"); shift 2 ;;
+        --no-log|--snapshots|--graphs) args+=("$1"); shift ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+    esac
+done
+[[ $opi != -* && -n $opi && $port =~ ^[0-9]{1,5}$ ]] && ((10#$port >= 1 && 10#$port <= 65535)) || { echo "Invalid SSH host or port" >&2; exit 2; }
+port=$((10#$port))
+if ((managed)) && [[ $host != 127.0.0.1 ]]; then
+    echo "Use --no-tunnel with custom --host" >&2; exit 2
+fi
+if ((terminal)); then
+    python=python3
+else
+    ensure_venv
+    python="$root/.venv/bin/python"
+fi
+if (( ! managed )); then
+    exec "$python" "$root/uart_tui.py" --host "$host" --port "$port" --snapshots "${args[@]}"
+fi
+# Own only this SSH master; never terminate existing user tunnels.
+control_dir=$(mktemp -d)
+control="$control_dir/ssh"
+cleanup() {
+    ssh -S "$control" -O exit "$opi" >/dev/null 2>&1 || true
+    rm -rf -- "$control_dir"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if ! ssh -M -S "$control" -fNT -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+    -L "127.0.0.1:$port:127.0.0.1:8765" "$opi"; then
+    echo "SSH tunnel failed. If an existing tunnel is open, use --no-tunnel." >&2
+    exit 1
+fi
+"$python" "$root/uart_tui.py" --host 127.0.0.1 --port "$port" --snapshots "${args[@]}"

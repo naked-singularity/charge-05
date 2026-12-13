@@ -42,8 +42,10 @@ jobs:
           /tmp/s72-adaptive-test
       - name: UART decoder, bridge and TUI regression
         run: |
-          python -m unittest discover -s experiments/rev2-fb-bench -p 'test_uart*.py'
-          for script in experiments/rev2-fb-bench/*monitor*.sh; do bash -n "$script"; done
+          export PYTHONPATH=monitor:monitor/opi
+          python -m unittest discover -s monitor/tests -p 'test_uart*.py'
+          for script in monitor/run monitor/scripts/*.sh; do bash -n "$script"; done
+          monitor/run --help
       - name: Unified Qt monitor smoke test
         env:
           QT_QPA_PLATFORM: offscreen
@@ -51,8 +53,8 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y libegl1 libgl1 libxkbcommon0 libdbus-1-3
-          python -m pip install -r experiments/rev2-fb-bench/requirements-graphs.txt
-          python -m unittest discover -s experiments/rev2-fb-bench -p 'test_gui_smoke.py'
+          python -m pip install -r monitor/requirements-graphs.txt
+          PYTHONPATH=monitor:monitor/opi python -m unittest discover -s monitor/tests -p 'test_gui_smoke.py'
       - name: Markdown local link paths
         run: python test/host/check_doc_links.py
       - name: AVR build (calibration-locked primary variant)

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+python3 -m venv "$root/.venv"
+"$root/.venv/bin/python" -m pip install -r "$root/requirements-graphs.txt"
+touch "$root/.venv/.charge05-ready"
