@@ -84,7 +84,7 @@ static inline uint16_t map_retarget(const MapControl *s,uint16_t duty,
         voltage_error(old,target)!=100U || voltage_error(mv,old)>ENTER_MV ||
         voltage_error(mv,early)>ADAPT_STABLE_MV) return duty;
     int16_t next=(int16_t)duty+(int16_t)map_offset(target)-(int16_t)map_offset(old);
-    return next<0?0:next>COUNTS?COUNTS:(uint16_t)next;
+    return next<0?0:next>(int16_t)COUNTS?COUNTS:(uint16_t)next;
 }
 /* One damped relative inverse-map correction. A common PWM shift from
  * temperature/load is naturally retained in actual duty; no temperature
