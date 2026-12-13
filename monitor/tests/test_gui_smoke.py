@@ -184,6 +184,29 @@ class GUI(unittest.TestCase):
                 w.archive_pool.shutdown()
                 w.close()
 
+    def test_failure_visible_while_paused_and_after_stop(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        s=LiveState()
+        s.link(True,"connected")
+        w=Dashboard(args,s,None)
+        try:
+            w.pause.setChecked(True)
+            s.ingest(row(1,test_state="RUNNING",event=["TEST_START"]),time.monotonic(),None)
+            s.ingest(row(2,test_state="FAILED",event=["TEST_END"],remote_note="Unexpected load change",
+                         target_mv=13000,out_mv=12945,current_ma=6949,power_mw=89955,
+                         load_stage="BASELINE",load_cycle=1),time.monotonic(),None)
+            s.ingest(row(3,test_state="FAILED",remote_note="Operator STOP"),time.monotonic(),None)
+            w.render()
+            self.assertFalse(w.test_result.isHidden())
+            self.assertIn("AUTOTEST FAILED: Unexpected load change",w.test_result.text())
+            self.assertIn("89.955 W",w.test_result.text())
+            s.ingest(row(4,test_state="RUNNING",event=["TEST_START"]),time.monotonic(),None)
+            w.render()
+            self.assertTrue(w.test_result.isHidden())
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
+
     def test_reset_without_recording(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()

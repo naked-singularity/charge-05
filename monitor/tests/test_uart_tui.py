@@ -23,6 +23,27 @@ def row(seq=1, **changes):
 
 
 class TUITest(unittest.TestCase):
+    def test_latched_test_result(self):
+        s=State()
+        s.link(True,"connected")
+        s.ingest(row(1,test_state="RUNNING",event=["TEST_START"]),0,None)
+        s.ingest(row(2,test_state="FAILED",event=["TEST_END"],remote_note="Unexpected load change",
+                     load_stage="BASELINE",load_cycle=1,target_mv=13000,out_mv=12945,
+                     current_ma=6949,power_mw=89955),.1,None)
+        result=s.test_result
+        self.assertEqual(result[:2],("FAILED","Unexpected load change"))
+        self.assertIn("89.955 W",result[2])
+        self.assertIn("BASELINE",result[2])
+        self.assertTrue(any("AUTOTEST FAILED: Unexpected load change" in e[2] for e in s.events))
+        s.ingest(row(3,test_state="FAILED",remote_note="Operator STOP",target_mv=0),.2,None)
+        self.assertEqual(s.test_result,result)
+        s.ingest(row(4,test_state=None),.3,None)
+        self.assertEqual(s.test_result,result)
+        s.ingest(row(5,test_state="RUNNING",event=["TEST_START"]),.4,None)
+        self.assertIsNone(s.test_result)
+        s.link(False,"closed")
+        self.assertEqual(s.test_result[0],"INTERRUPTED")
+
     def test_chunking_and_raw(self):
         lines, state, raw = Lines(), State(), io.BytesIO()
         data = row(1)+row(2, gate_mv=3600)+row(3, out_mv=None)

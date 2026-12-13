@@ -306,6 +306,12 @@ class Dashboard(QtWidgets.QWidget):
         self.load_prompt.setStyleSheet('color:#ffaf5f; font-weight:bold;')
         self.load_prompt.hide()
         outer.addWidget(self.load_prompt)
+        self.test_result=QtWidgets.QLabel()
+        self.test_result.setWordWrap(True)
+        self.test_result.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.test_result.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.test_result.hide()
+        outer.addWidget(self.test_result)
         footer=QtWidgets.QHBoxLayout()
         self.session=QtWidgets.QLabel()
         self.session.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -472,6 +478,20 @@ class Dashboard(QtWidgets.QWidget):
         note=(r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready')
         self.remote_status.setText(note+(' | '+reason if reason else ''))
         self.remote_status.setToolTip(self.remote_status.text())
+        # Results are visible even with display paused and survive STOP,
+        # SET, and mutable bridge status messages until the next test/session.
+        if running and not live:
+            s.interrupt_test("Telemetry stale; final controller state unknown")
+        result=s.test_result
+        self.test_result.setVisible(result is not None)
+        if result is not None:
+            status,why,details=result
+            message=f"AUTOTEST {status}: {why}"
+            if details and status!="DONE":
+                message+=" | "+details
+            self.test_result.setText(message)
+            self.test_result.setToolTip(message)
+            self.test_result.setStyleSheet("font-weight:bold; color:"+COLORS["ok" if status=="DONE" else "error"])
         if paused:
             return
         def show(key,text,color="text"):

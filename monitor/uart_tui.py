@@ -231,7 +231,8 @@ class TestReports:
                        frames=self.count, raw=self.run_path.name,
                        hold=self.run_path.stem+"-hold.jsonl",
                        test_kind=self.kind,load_strips=self.strips,
-                       reason=row.get("remote_note") if row else None)
+                       reason=(row.get("remote_note") or status) if row else status,
+                       last_sample={k:row.get(k) for k in ("target_mv","out_mv","current_ma","power_mw","fault","load_stage","load_cycle","load_voltage_index","load_voltage_count")} if row else None)
         try:
             self.run_path.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2)+"\n")
             self.log("TEST REPORT "+self.run_path.name+" | "+status, "event" if status=="done" else "warn")
@@ -311,15 +312,57 @@ class State:
         self.show_samples = False
         self.hold = HoldTiming(self.log, hold_log)
         self.tests = TestReports(path,self.log)
+        self.test_result = None
+        self.test_running = False
 
     def log(self, message, level="info"):
         self.events.append((dt.datetime.now().strftime("%H:%M:%S"), level, clean(message)))
         if not self.follow:
             self.offset = min(self.offset + 1, max(0, len(self.events) - 1))
 
+    def remember_test_result(self, status, reason, row):
+        """Latch the terminal sample, not the later mutable remote_note."""
+        reason=clean(reason)
+        details=[]
+        if row:
+            if row.get("load_stage"):
+                details.append(f"stage {clean(row['load_stage'])}, cycle {row.get('load_cycle','?')}")
+            details.extend((f"SET {voltage(row.get('target_mv'))}",f"OUT {voltage(row.get('out_mv'))}"))
+            if row.get("current_ma") is not None:
+                details.append(f"I {row['current_ma']/1000:.3f} A")
+            if row.get("power_mw") is not None:
+                details.append(f"P {row['power_mw']/1000:.3f} W")
+            details.append(f"FAULT {row.get('fault','?')}")
+        self.test_result=(status,reason," | ".join(details))
+        self.test_running=False
+        self.log(f"AUTOTEST {status}: {reason}","event" if status=="DONE" else "error")
+        if details and status!="DONE":
+            self.log("TEST LAST SAMPLE | "+self.test_result[2],"warn")
+
+    def interrupt_test(self, reason):
+        if self.test_running:
+            self.remember_test_result("INTERRUPTED",reason,self.row)
+
+    def observe_test_result(self,row,old):
+        state=row.get("test_state")
+        if state=="RUNNING":
+            if "TEST_START" in row["event"] or (old or {}).get("test_state")!="RUNNING":
+                self.test_result=None
+                self.test_running=True
+            if row["fault"]!="NONE" or row["frozen"]:
+                self.remember_test_result("FAILED",f"MCU fault: {row['fault']}",row)
+            elif row["boot"] or row["seq_gap"]:
+                self.interrupt_test("MCU reset / telemetry gap")
+        elif state in ("DONE","FAILED") and ("TEST_END" in row["event"] or self.test_running):
+            reason=row.get("remote_note") or ("Completed" if state=="DONE" else f"MCU fault: {row['fault']}" if row["fault"]!="NONE" else "No failure reason received")
+            self.remember_test_result(state,reason,row)
+        elif state is None:
+            self.interrupt_test("Test state lost")
+
     def link(self, connected, message):
         self.connected = connected
         if not connected:
+            self.interrupt_test("Connection lost; final controller state unknown")
             self.hold.interrupt("disconnected")
             self.tests.finish("disconnected")
             self.samples.clear()
@@ -375,6 +418,7 @@ class State:
         if old is not None and row["boot"] and not old["boot"]:
             self.resets += 1
             self.samples.clear()
+        self.observe_test_result(row,old)
         self.hold.observe(row)
         self.tests.observe(row)
         self.samples.append((now, row))
@@ -395,6 +439,7 @@ class State:
         if line is None:
             self.invalid += 1
             self.hold.interrupt("oversized record")
+            self.interrupt_test("Oversized telemetry record")
             self.tests.finish("oversized record")
             self.log("Oversized JSONL record discarded", "warn")
             return
@@ -405,6 +450,7 @@ class State:
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             self.invalid += 1
             self.hold.interrupt("invalid record")
+            self.interrupt_test("Invalid telemetry record")
             self.tests.finish("invalid record")
             self.log("Invalid JSONL record (see raw log)", "warn")
             return
