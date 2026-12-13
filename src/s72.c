@@ -166,6 +166,10 @@ int main(void)
             if (!target && !duty) map_idle(&control,mv,u_vdd,u_current);
             if (requested!=target || (!requested && duty)) {
                 uint8_t seed=!target && !duty && map_ready(&control,requested,mv);
+                if (target && requested && start_operating_ok(u_vdd,u_current)) {
+                    duty=map_retarget(&control,duty,target,requested,mv,early_mv);
+                    pwm_set(duty);
+                }
                 map_reset(&control);
                 if (seed) {
                     u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
