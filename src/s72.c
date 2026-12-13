@@ -1,4 +1,7 @@
 #include "s72_control.h"
+#if FIRST_MV != 12000U || LAST_MV != 14500U
+#error "Update remote command range with bench limits"
+#endif
 #ifndef F_CPU
 #define F_CPU 20000000UL
 #endif
@@ -111,7 +114,6 @@ int main(void)
     uint8_t phase=0, fault=FAULT_NONE, last_mode=255;
     Touch touch={1,0,0,0,0};
     uint8_t ticks=0, groups=0;
-    uint8_t ack=0;
     Control control={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
@@ -155,32 +157,27 @@ int main(void)
                re-arm it. Remote lease expiry is an ordinary idle, not fault clear. */
             uint8_t cmd=u_cmd; u_cmd=255;
             if (event) u_remote=0;
-            else {
-                if (u_remote && !--u_remote) event=2;
-                if (cmd==0) event=2;
-                else if (cmd==127U) { if (u_remote) u_remote=150U; }
-                else if (ADC_CALIBRATED && cmd<=26U && !event) {
-                    uint16_t requested=FIRST_MV+(uint16_t)(cmd-1U)*100U;
-                    if (requested<=LAST_MV) {
-                        u_remote=150U;
-                        if (target!=requested) {
-                            target=requested; ticks=groups=0;
-                            early_mv=UINT16_MAX; control_reset(&control);
-                        }
-                    }
+            else if (u_remote && !--u_remote) event=2;
+            else if (cmd==0) event=2;
+            else if (cmd==127U) { if (u_remote) u_remote=150U; }
+            else if (ADC_CALIBRATED && cmd!=255U) {
+                /* Parser bounds code to 1..26. Compile-time contract below. */
+                u_remote=150U;
+                uint16_t requested=FIRST_MV+(uint16_t)(cmd-1U)*100U;
+                if (target!=requested) {
+                    target=requested; ticks=groups=0;
+                    early_mv=UINT16_MAX; control_reset(&control);
                 }
             }
             if (event==2) {
                 duty=0; u_remote=0; pwm_set(0);
                 target=0; ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
-                ack=0;
             } else if (event==1) {
                 if (target < LAST_MV) {
                     if (!target) target=FIRST_MV;
                     else target+=100;
                     /* Discard observation pairs across target changes. */
                     ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
-                    ack=16; // distinct short on/off acknowledgment
                 } // at maximum, ignore click without losing settled state
             }
             /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
@@ -198,8 +195,6 @@ int main(void)
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (mode!=last_mode) { phase=0; last_mode=mode; }
         uint8_t on=led_on(mode,phase);
-        if (fault) ack=0;
-        else if (ack) { on=ack>8; if (!--ack) phase=0; }
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
         if (!fault && ++u_sense_tick>=5) {

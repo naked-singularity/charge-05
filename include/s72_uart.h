@@ -51,7 +51,6 @@ static void uart_init(void)
 }
 static void uart_poll(void)
 {
-    if (u_rx && ++u_rx_age>=40U) u_rx=0;
     if (USART0.STATUS&USART_RXCIF_bm) {
         uint8_t status=USART0.RXDATAH;
         uint8_t b=USART0.RXDATAL;
@@ -63,6 +62,9 @@ static void uart_poll(void)
 }
 static void uart_wait(void)
 {
+    /* Expire incomplete commands after one full idle wait (~10–20ms). */
+    if (u_rx_age) u_rx=0;
+    u_rx_age=1;
     /* Preserve the nominal 10ms delay; never wait for UART hardware. */
     for (uint8_t i=0;i<20;i++) { uart_poll(); _delay_us(500); }
 }

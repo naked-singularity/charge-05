@@ -73,7 +73,7 @@ int main(void) {
     assert(u_cmd==255);
     uart_rx_byte(0xa6); uart_rx_byte(26);
     USART0.STATUS=0;
-    for(unsigned i=0;i<40;i++) uart_poll();
+    uart_wait(); uart_wait();
     uart_rx_byte(229); assert(u_cmd==255);
     uart_rx_byte(0xa6); uart_rx_byte(1);
     USART0.STATUS=USART_RXCIF_bm; USART0.RXDATAH=USART_FERR_bm; USART0.RXDATAL=254;
