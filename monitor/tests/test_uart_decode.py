@@ -41,6 +41,21 @@ class UARTTest(unittest.TestCase):
         self.assertIsNone(decode(p)["current_calibration_id"])
         self.assertIsNone(row["current_calibration_id"])
         self.assertTrue(decode(p+struct.pack("<HHB",5075,8063,1))["adc_calibrated"])
+    def test_v3_compact_and_host_events(self):
+        import json
+        from uart_decode import SYNC_V3, RecordEncoder
+        def payload(seq, target, duty, ref=8048, event=0, mode=1, fault=0):
+            return struct.pack("<10H4BHB", seq, 20, 12000, target, duty, 9000, 4092, 2048, 11980, 12010, mode, fault, event, 0, ref, 123)
+        a, b = payload(7, 12000, 2639), payload(8, 12100, 2643, event=1)
+        packets = b"".join(SYNC_V3+p+bytes([crc8(p)]) for p in (a,b))
+        self.assertEqual(list(frames(io.BytesIO(packets))), [a,b])
+        self.assertEqual(decode(a)["vdd_mv"], (2498*16368+4024)//8048)
+        self.assertEqual(decode(a)["interval_min_mv"],11980)
+        self.assertIsNone(decode(payload(9, 12100, 2643, ref=0))["vdd_mv"])
+        e=RecordEncoder(); self.assertEqual(json.loads(e.encode(a))["event"],[])
+        self.assertEqual(json.loads(e.encode(b))["event"],["TOUCH_SHORT","TARGET","PWM"])
+        self.assertEqual(json.loads(e.encode(payload(10, 12200, 2645)))["event"],[])
+        self.assertEqual(decode(payload(11, 12000, 2640, fault=1, mode=4))["effective_pwm_counts"],0)
     def test_current_extension(self):
         for adc,expected in ((2048,0),(2047,-12),(2224,2101),(2088,478),(2068,239),(1872,-2101),(65535,None),(0,None),(4092,None)):
             p=struct.pack("<10H4BHHB",1,20,12000,12000,2680,9000,1600,adc,11990,12010,2,0,0,4,5090,8030,0x89)
