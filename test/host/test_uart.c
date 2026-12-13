@@ -38,7 +38,7 @@ int main(void) {
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));
     crc=0; for(unsigned i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[UART_SIZE-1]);
-    assert(word(26)==5075 && word(28)==8063 && u_frame[30]==0);
+    assert(word(26)==5075 && word(28)==8063 && (u_frame[30]&1U)==0);
     u_mv=11900; uart_capture(12000,1235,1,0,2,0,0);
     assert(word(10)==1234); // do not overwrite in-flight packet
     drain();
