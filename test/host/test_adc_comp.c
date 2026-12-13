@@ -8,6 +8,28 @@ int main(void)
     assert(intref_vdd(1)==UINT16_MAX);
     assert(compensated_out(16368,5000)==UINT16_MAX);
     assert(compensated_out(9000,UINT16_MAX)==UINT16_MAX);
+    /* Compare against the pre-optimization formulas, not the candidate itself.
+       Exhaust all 16,369 ADC sums and 1,001 supported VDD values.
+       Calibrated output and fault decisions are checked independently. */
+    for (uint16_t sum=0;sum<=16368U;++sum) {
+        uint32_t old_vdd=sum && sum<16368U ?
+            (INTREF_MV*16368UL+sum/2U)/sum : UINT32_MAX;
+        uint16_t expected_vdd=old_vdd<4500UL || old_vdd>5500UL ?
+            UINT16_MAX : (uint16_t)old_vdd;
+        assert(intref_vdd(sum)==expected_vdd);
+        for (uint16_t v=4500;v<=5500;++v) {
+            uint16_t base=(uint16_t)(((uint64_t)sum*v*45+90024)/180048);
+            assert(measured_mv_at(sum,v)==base);
+            int32_t corrected=(int32_t)(((uint64_t)base*OUT_GAIN_Q14+8192)/16384)+OUT_OFFSET_MV;
+            uint16_t expected=sum==16368U ? UINT16_MAX :
+                (uint16_t)(corrected<0 ? 0 : corrected);
+            uint16_t actual=compensated_out(sum,v);
+            assert(actual==expected);
+            assert(sample_fault(actual,0)==sample_fault(expected,0));
+        }
+    }
+    for (uint32_t sum=16369U;sum<=UINT16_MAX;++sum)
+        assert(intref_vdd((uint16_t)sum)==UINT16_MAX);
     for (uint16_t v=4500;v<=5500;v++) {
         uint16_t ref=(INTREF_MV*16368UL+v/2)/v;
         uint16_t estimate=intref_vdd(ref);
