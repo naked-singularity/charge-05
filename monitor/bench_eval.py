@@ -60,6 +60,23 @@ def hold_summary(samples):
             error_min_mv=min(errors),error_max_mv=max(errors)))
     return result
 
+def correction_candidates(groups):
+    """Static feedforward error at adjacent targets in matching T/I strata.
+    No inference of dynamic stability or timing from HOLD points."""
+    eligible = {(g["target_mv"],g["temp_bin_c"],g["current_bin_ma"]):g
+                for g in groups if g["samples"] >= 30}
+    errors = {k:[] for k in (0.25,0.5,0.75,1.0)}
+    for (mv,temp,ma),a in eligible.items():
+        b = eligible.get((mv+100,temp,ma))
+        if not b:
+            continue
+        delta = OFFSETS[(mv+100-10000)//100]-OFFSETS[(mv-10000)//100]
+        observed = delta+b["pwm_residual_median"]-a["pwm_residual_median"]
+        for k,rr in errors.items():
+            rr.append(abs(observed-round(delta*k)))
+    return [dict(gain=k,pairs=len(rr),mean_abs_counts=round(mean(rr),2),
+                 max_abs_counts=round(max(rr),2)) for k,rr in errors.items() if rr]
+
 def calibration_point(samples, spec):
     start,end,amps = spec
     if not all(math.isfinite(x) for x in spec) or start < 0 or end <= start or amps < 0:
@@ -106,6 +123,7 @@ def main():
     samples = timeline(read_rows(args.session))
     groups = hold_summary(samples)
     result = dict(frames=len(samples),duration_s=round(samples[-1][0],3),hold_groups=groups,
+        static_setpoint_candidates=correction_candidates(groups),
         faults=sum(not healthy(r) and r.get("fault") not in ("NONE",None) for _,r in samples),
         note="Map residuals describe observed HOLD values, not a certified startup margin. No MCU changes.")
     if args.fit or args.check:
