@@ -38,3 +38,5 @@ User corrected cold strip to 3.1A at12V DMM (37.2W); panel MAXHOME underreads ~3
 13.12: ACS712-20A PA7 diagnostic implemented after user approval; [setup and calibration](acs712-bench-monitor.md), actual test pending. Do not use nominal I for regulation/protection.
 
 13.12: actual bench pin selection revised by user to PB0 (SOIC-14 pin9/AIN11), earlier PA7 proposal superseded. No production pinout changes.
+
+13.12: [first ACS712 logs](../measurements/2026-12-13-s72-acs712-first-loads.md), nominal I available; gain calibration remains open, use only diagnostic. Noise analysis suggests host display EMA0.5–1s retaining raw; no changes to controller.

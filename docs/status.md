@@ -119,3 +119,5 @@
 - 13.12: unified Qt dashboard replaces separate TUI and graphics windows, shared validated telemetry and reports, optional text-only fallback `--terminal`. No changes to firmware/decoder. CI 49098151545 PASS (25 Python regression + 2 Qt offscreen smoke tests and AVR builds). Local Wayland appearance open.
 
 - 13.12: монитор в корневом `monitor/`, CLI с локальным venv и собственным SSH-туннелем, New session закрывает отчёты и создаёт новую папку без разрыва соединения; firmware/OPI config unchanged. CI 49098966324 PASS (25 Python regression + 4 Qt smoke tests; all AVR builds).
+
+- 13.12: [first ACS712 loads](measurements/2026-12-13-s72-acs712-first-loads.md): no-load nominal +29mA, large2.522A, small0.515A; SD18–22mA; no gaps/fault. Old DMM values not simultaneous; gain not calibrated. Offline EMA1s reduces settled SD to2.8–6.7mA. Propose host display filter and verify CF/ground; no implementation/calibration change.

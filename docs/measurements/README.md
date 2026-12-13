@@ -28,3 +28,5 @@
 - [13.12 — Adaptive FB v4: два полных автотеста](2026-12-13-s72-adaptive-v4-autotest.md)
 
 - [13.12 — Adaptive v4: нагрузочные переходы 2.25/2.8A и выключение питания](2026-12-13-s72-adaptive-v4-load-steps.md)
+
+- [13.12 — ACS712 first loads, noise and filter analysis](2026-12-13-s72-acs712-first-loads.md)

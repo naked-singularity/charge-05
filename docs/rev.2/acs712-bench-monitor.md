@@ -35,3 +35,5 @@ CI [49093053686](https://github.com/naked-singularity/charge-05/actions/runs/490
 13.12: one Qt window supersedes original dual-window design; firmware and bridge unchanged. See [monitor](fb-bench-platformio-monitor.md).
 
 Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, clears history/counters and rotates recording without disconnecting. `--no-tunnel` if existing SSH tunnel. No new decoder update needed after relocation.
+
+13.12: [first ACS712 logs](../measurements/2026-12-13-s72-acs712-first-loads.md) quantify nominal zero offset, noise, and offline EMA. Simultaneous DMM reference pending; no accepted calibration or filter change yet.
