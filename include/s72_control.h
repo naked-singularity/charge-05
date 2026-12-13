@@ -118,9 +118,9 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
     if (groups>=CONTROL_SLOW) return 1;
     if (groups<CONTROL_FAST) return 0;
     if (groups==CONTROL_NORMAL) {
-        if (s->settled || mv>=target || !target) return 1;
+        if (s->settled || mv>=target) return 1;
         return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) &&
-               voltage_error(mv,early)<=ADAPT_STABLE_MV;
+               voltage_error(mv,early)<=12U; /* require smaller late motion before shortening */
     }
     if (s->settled || mv>=target || (uint16_t)(target-mv)<=ENTER_MV ||
         !s->valid || voltage_error(mv,early)>ADAPT_NOISE_MV ||
