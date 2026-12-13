@@ -77,6 +77,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0040 | [S72: default autotest ceiling 13.5V](0040-s72-autotest-default-ceiling.md) | accepted/implemented; CI PASS |
 
-| ADR-0041 | [S72: Adaptive FB v4, variable cadence](0041-s72-adaptive-fb-v4.md) | implemented; CI PASS, physical qualification open |
+| ADR-0041 | [S72: Adaptive FB v4, variable cadence](0041-s72-adaptive-fb-v4.md) | implemented; CI PASS, partial physical qualification (two v4 autotests DONE) |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
