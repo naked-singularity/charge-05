@@ -1,5 +1,7 @@
 # S72 — односторонний Open Drain UART, без внешних резисторов
 
+> **13.12 — superseded for current setup:** [UART RX and host autotest](uart-remote-control.md), [ADR-0047](../decisions/0047-s72-host-autotest-uart.md). PB1 PWM, PB3 RX, only s72-uart. Prior wiring/profiles below are historical; use current instructions.
+
 2026-12-12. Пользователь согласовал вариант с внутренней подтяжкой Orange Pi One. Только стенд, не основная Rev.2. Adaptive FB v1 ([описание](adaptive-fb-v1.md)), пороги 8.0/13.8 V, target 12.0–13.5 V, PWM/UPDI/ADC неизменны. OLED исключён по ADR-0030. Единственный профиль s72-uart сохраняет PA4/PA5 и VOUT, PA6 не используется.
 
 ## OPI (Armbian)

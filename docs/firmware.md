@@ -1,5 +1,7 @@
 # Firmware Rev.2
 
+> **13.12 — current bench:** [UART RX and host autotest](rev.2/uart-remote-control.md), [ADR-0047](decisions/0047-s72-host-autotest-uart.md). PWM PB1, RX PB3, only s72-uart. Earlier pin/profile details below historical.
+
 Единственная активная стендовая прошивка [S72](../src/s72.c), профиль `s72-uart`: bare-metal C, Adaptive FB v2, пороги 8.0/13.8 V, цели 12.0–13.5 V, RC 10k/10k/10uF. PA3 — active-low кнопка с internal pull-up. PA1 — 6.8k/2.2k/100nF, 16 отсчётов, INTREF=2498, gain Q14=16262, offset=-20mV, ADC_CALIBRATED=1 после независимой статической проверки (+15mV при 11.05V). UART v2 9600 8N1, PA4/PA5 диагностические. Для повторной калибровки использовать ADC_CALIBRATED=0 в том же профиле. [Калибровка](calibration.md), [ADR-0034](decisions/0034-s72-two-point-calibration.md).
 
 Чистые функции регулятора: [s72_control.h](../include/s72_control.h); UART encoder: [s72_uart.h](../include/s72_uart.h); тесты: [test/host](../test/host/). В 2026-12-13 удалены неиспользуемые manual/без UART/старый делитель/TTP223 и RC профили. Ветви Auto v4, ADC, debounce, fault, LED и UART сохранены с прежними параметрами. Baseline commit: [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321); прежние варианты в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Adaptive FB v1](rev.2/adaptive-fb-v1.md) был реализован и частично проверен на стенде; заменён v2, baseline остаётся в Git.

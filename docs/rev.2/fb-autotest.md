@@ -1,5 +1,7 @@
 # S72 — автоматические испытания
 
+> **13.12 — superseded for current setup:** [UART RX and host autotest](uart-remote-control.md), [ADR-0047](../decisions/0047-s72-host-autotest-uart.md). PB1 PWM, PB3 RX, only s72-uart. Prior wiring/profiles below are historical; use current instructions.
+
 13.12.2026. Отдельная сборка по указанию пользователя, общий Adaptive v2. Никаких изменений уставок, fault/ADC, пинов или RC. Не зарядная прошивка; без АКБ/инвертора, закрытый БП, физически ограниченный стенд и присутствие оператора.
 
 ## Сборка и запуск
