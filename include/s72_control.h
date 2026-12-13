@@ -147,7 +147,7 @@ static inline void start_idle(StartAssist *s,uint16_t mv,uint16_t vdd,uint16_t r
 static inline uint8_t start_ready(const StartAssist *s,uint16_t target,uint16_t mv,
                                   uint16_t vdd,uint16_t raw)
 {
-    return s->quiet>=START_QUIET_LOOPS && target>=mv && target-mv>=700U &&
+    return s->quiet>=START_QUIET_LOOPS && target>=mv && (uint16_t)(target-mv)>=700U &&
            mv>=8800U && mv<=9050U && voltage_error(mv,s->anchor)<=24U &&
            start_supply_ok(vdd) && start_unloaded(raw);
 }
@@ -165,7 +165,7 @@ static inline uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
                                  uint16_t vdd,uint16_t raw)
 {
     if (!s->wait) return 0;
-    if (!target || target<mv || target-mv<250U ||
+    if (!target || target<mv || (uint16_t)(target-mv)<250U ||
         voltage_error(mv,s->anchor)>100U || !start_supply_ok(vdd) ||
         !start_unloaded(raw)) {
         s->wait=0; return 2;
