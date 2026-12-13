@@ -15,3 +15,5 @@ Host: ADC exactness, original regressions adapted to four samples, upper gap/qui
 CI [49079860595](https://github.com/naked-singularity/charge-05/actions/runs/49079860595) on 31054f7 PASS: C regressions, 24+3 synthetic cases, 17 Python tests, links/shell, AVR. 12V synthetic 7.931–11.809s, max peak12093.1mV (v2 12059.8, larger overshoot in slow model). Upper limit 26.614s, reachable 7.050s, acquisition gap 16.744s. Main 3656B Flash/70B static SRAM, CAL LOCK 2394/70, auto12 4000/71, auto13.5 4018/71. [Artifact](https://github.com/naked-singularity/charge-05/actions/runs/49079860595/artifacts/16661582443) default auto12 at that historical commit. Initial CI 49079790826 failed host-only unsigned exponent, fixed without changing firmware. Stack not measured.
 
 [Two automatic runs](../measurements/2026-12-13-s72-adaptive-v3-autotest.md) both DONE; loaded 13.5V 22.364s, no sampled fault/gap; no exact SHA of flashed image, full qualification open.
+
+Superseded by [Adaptive v4](adaptive-fb-v4.md), v3 remains measured baseline. Default ceiling CI 49081427115 PASS.

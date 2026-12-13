@@ -112,7 +112,7 @@ static __attribute__((noinline,unused)) void control_reset(Control *s)
 /* Check at 10/15/20 loops using adjacent five-loop samples.
  * No HOLD acquisition at 10 loops. Early action requires earned
  * evidence plus small current movement relative to its anchor. */
-static __attribute__((noinline,unused)) uint8_t control_due(const Control *s,uint8_t groups,
+static inline uint8_t control_due(const Control *s,uint8_t groups,
     uint16_t target,uint16_t mv,uint16_t early)
 {
     if (groups>=CONTROL_SLOW) return 1;
@@ -129,7 +129,7 @@ static __attribute__((noinline,unused)) uint8_t control_due(const Control *s,uin
            (mv>=ADAPT_UPPER_MV && error<=250U && s->boost);
 }
 
-static __attribute__((noinline,unused)) uint16_t auto_next(Control *s, uint16_t duty,
+static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     uint16_t target, uint16_t mv, uint16_t early_mv)
 {
     if (!target || sample_fault(mv,0)) { control_reset(s); return 0; }

@@ -22,3 +22,5 @@
 - Adaptive v3: 15-loop control cadence, preserve qualification/dwell durations, bounded upper acquisition gap acceleration; no hardware or protocol changes.
 
 - Default autotest ceiling 13.5V (user request); retain 12V override, test both builds and publish default; record two physical v3 automatic runs and final CI.
+
+- Adaptive v4: evidence-based 10/15/20 cadence, elapsed autotest timing, shared ADC/LED and compact transitions, CI PASS. Default13.5. Auto 4060B, no net Flash reduction vs v3.

@@ -26,3 +26,7 @@ CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/490
 [ADR-0039](../decisions/0039-s72-adaptive-fb-v3.md): 15-loop control tick, 4 HOLD acquisition samples, IDLE 14 ticks, HOLD 53 samples, timeout 347 ticks. Durations retained in fast loops, earlier v2 counts above historical. No decoder or bridge update required after v2 autotest-capable decoder installed.
 
 Два физических автотеста v3 успешно завершены: [результаты](../measurements/2026-12-13-s72-adaptive-v3-autotest.md). Default 13.5V по ADR-0040, CI проверяет оба потолка, artifact содержит default13.5.
+
+## Adaptive v4 timing
+
+[ADR-0041](../decisions/0041-s72-adaptive-fb-v4.md): elapsed five-loop groups, idle42 groups, HOLD156 groups from first HOLD, timeout1041 groups. Default13.5, same reports and buttons. Prior fixed-tick counts historical. CI 49082210338 PASS, both ceilings 4060B; physical v4 pending. No bridge update.

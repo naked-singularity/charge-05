@@ -35,3 +35,5 @@
 13.12: [Adaptive v3](adaptive-fb-v3.md) fixed 15-loop interval and acquisition gap implemented; next CI and physical autotest. Variable cadence deferred.
 
 13.12: [Adaptive v3 two successful automatic runs](../measurements/2026-12-13-s72-adaptive-v3-autotest.md); CI PASS 49079860595, default ceiling changed to 13.5V on user request. Dynamic wait not implemented; high-load/thermal/transients open.
+
+13.12: [Adaptive v4](adaptive-fb-v4.md), CI PASS, physical autotest next. Auto Flash 36B free; no further features without space review. Default13.5 CI PASS, no hardware changes.

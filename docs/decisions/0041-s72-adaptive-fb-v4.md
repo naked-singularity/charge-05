@@ -1,0 +1,3 @@
+# ADR-0041 — Adaptive FB v4, variable cadence
+
+2026-12-13 accepted/implemented by user approval. [Algorithm, CI, physical criteria](../rev.2/adaptive-fb-v4.md). Based on v2 timing and [v3 tests](../measurements/2026-12-13-s72-adaptive-v3-autotest.md). Variable 10/15/20 with qualified evidence rather than globally shorter or RC change. Four HOLD samples, elapsed group timing, same fault/ADC/PWM/UART and default13.5. CI PASS 49082210338; physical qualification open. Flash 3906 manual /4060 autotest; 36B auto free, no net Flash reduction vs v3. No additional profiles.
