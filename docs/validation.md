@@ -122,3 +122,5 @@
 - Integrated v5 CI49110637505 PASS. [Physical thermal/12V/13V logs](measurements/2026-12-13-s72-adaptive-v5-thermal-load.md) no faults, NTC telemetry functional; not full qualification, no firmware change in measurement commit.
 
 - Feature simplification stage 1: exact v5 header snapshot and new differential tests added; AVR section/symbol/disassembly output requested. CI not yet observed; no claim of passing tests, reduction, or physical qualification.
+
+- [Stage 1 CI 49116234983](https://github.com/naked-singularity/charge-05/actions/runs/49116234983) on 8ca862b: host C/UBSan/exact 100k trace/ramp/upper/144 load cases, Python/Qt/links, all four AVR builds PASS; 2442/3898/4052/4052 B Flash, static 70/70/71/71 B. Overall FAIL in new resource audit (missing manual ELF after PIO config change). Fix retains both build artifacts immediately after build; follow-up CI pending. No runtime or physical verification.

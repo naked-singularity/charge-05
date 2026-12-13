@@ -81,7 +81,10 @@ jobs:
           pio run -e s72-uart
           git restore platformio.ini
       - name: AVR build (s72-uart)
-        run: pio run -e s72-uart
+        run: |
+          pio run -e s72-uart
+          mkdir -p /tmp/s72-builds/s72-uart
+          cp .pio/build/s72-uart/firmware.{elf,hex} /tmp/s72-builds/s72-uart/
       - name: AVR build (s72-autotest)
         run: pio run -e s72-autotest
       - name: AVR build (s72-autotest 12V ceiling)
@@ -90,12 +93,14 @@ jobs:
           pio run -e s72-autotest
           git restore platformio.ini
           pio run -e s72-autotest
+          mkdir -p /tmp/s72-builds/s72-autotest
+          cp .pio/build/s72-autotest/firmware.{elf,hex} /tmp/s72-builds/s72-autotest/
       - name: AVR static resource audit
         run: |
           mkdir -p /tmp/s72-resource
           avr_bin="$(dirname "$(find "$HOME/.platformio/packages" -path '*/bin/avr-objdump' -print -quit)")"
           for env in s72-uart s72-autotest; do
-            elf=".pio/build/$env/firmware.elf"
+            elf="/tmp/s72-builds/$env/firmware.elf"
             "$avr_bin/avr-size" -A "$elf" | tee "/tmp/s72-resource/$env-sections.txt"
             "$avr_bin/avr-nm" -S --size-sort "$elf" > "/tmp/s72-resource/$env-symbols.txt"
             "$avr_bin/avr-objdump" -d "$elf" > "/tmp/s72-resource/$env-disassembly.txt"
@@ -109,6 +114,6 @@ jobs:
         with:
           name: rev2-fb-bench-builds
           path: |
-            .pio/build/s72-uart/firmware.hex
-            .pio/build/s72-autotest/firmware.hex
+            /tmp/s72-builds/s72-uart/firmware.hex
+            /tmp/s72-builds/s72-autotest/firmware.hex
           if-no-files-found: error

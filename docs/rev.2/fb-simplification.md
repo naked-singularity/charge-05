@@ -13,3 +13,7 @@
 ## Gate
 
 Do not integrate into rev-2 or upload based only on source review. Require all existing tests plus v5 exact comparison and successful AVR builds. Review actual Flash deltas and disassembly; reject changes that add size without a justified simplification. Subsequent algorithmic removals (gain adaptation, upper evidence, scheduling) must be isolated and compared to v5 for time to HOLD/REHOLD, extrema, saturation, and oscillation, not just v4. Retain approved limits. Use the existing handoff physical regression, no battery or inverter, no new thresholds. CI results pending; no physical tests or upload.
+
+## First CI results
+
+[Run 49116234983](https://github.com/naked-singularity/charge-05/actions/runs/49116234983), firmware commit [8ca862b](https://github.com/naked-singularity/charge-05/commit/8ca862bb284eb3dc110a3bdf2036eb0105c05641): all C/UBSan/100k exact trace and model comparisons, Python, Qt, Markdown and four AVR configurations PASS. Main 3898 B (−20 vs v5), auto13.5/12 both 4052 B (−24), static SRAM 70/71 B unchanged; calibration locked 2442 B (+8). Overall run failed only at the new resource audit: PIO config switching deleted the manual ELF before inspection. Fix: copy ELF/HEX immediately after respective builds, use saved paths for audit and HEX artifacts. No firmware change in fix. Full audit/re-run pending; runtime stack/cadence and physical regression unmeasured. Exact equality applies only to stage 1; later non-identical candidates need bounded matched comparison against frozen v5, not relaxed safety tests.
