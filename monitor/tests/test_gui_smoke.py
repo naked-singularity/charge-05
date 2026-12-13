@@ -18,6 +18,35 @@ class GUI(unittest.TestCase):
     def setUpClass(cls):
         cls.app=pg.mkQApp("test")
 
+    def test_default_setpoint_10v_and_legacy_range(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        s=LiveState()
+        w=Dashboard(args,s,None)
+        try:
+            self.assertEqual(w.setpoint.value(),10.0)
+            w.render()
+            self.assertEqual(w.setpoint.value(),10.0)
+            self.assertFalse(w.set_button.isEnabled())
+            s.link(True,"connected")
+            s.ingest(row(1,wire_version=4,remote_capable=True,
+                         adc_calibrated=True,target_mv=0,pwm_counts=0),
+                     time.monotonic(),None)
+            w.render()
+            self.assertEqual(w.setpoint.minimum(),10.0)
+            self.assertEqual(w.setpoint.value(),10.0)
+            w.setpoint.setValue(11.3)
+            w.render()
+            self.assertEqual(w.setpoint.value(),11.3)
+            s.ingest(row(2,wire_version=3,remote_capable=True,
+                         adc_calibrated=True,target_mv=0,pwm_counts=0),
+                     time.monotonic(),None)
+            w.render()
+            self.assertEqual(w.setpoint.minimum(),12.0)
+            self.assertEqual(w.setpoint.value(),12.0)
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
+
     def test_v4_client_heartbeat(self):
         with socket.socket() as server:
             server.bind(("127.0.0.1",0))
