@@ -91,6 +91,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0047 | [S72: bidirectional UART and host autotest](0047-s72-host-autotest.md) | accepted; CI PASS, partial physical validation (SET/STOP/ZIP; clean 13.5V and 14.5V host autotests; intermittent wiring history, ACS spikes and further qualification open) |
 
-| ADR-0048 | [Final FB headroom and guided load autotest](0048-fb-final-load-autotest.md) | accepted user direction; installation and implementation pending |
+| ADR-0048 | [Final FB headroom and guided load autotest](0048-fb-final-load-autotest.md) | accepted user direction; implementation candidate, CI/installation/physical validation pending |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

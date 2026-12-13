@@ -198,3 +198,5 @@ Additional raw comparison of 16:05/17:50/19:15 auto logs: common12–12.8V fixed
 13.12: user sets future battery ceiling14.2V, requests FB hardware headroom ~15V and completion plan. [Plan](rev.2/fb-completion-plan.md): Rpar220k proposed by user; 270k recommended based on model (14.955V vs15.103V), no installation confirmed. Keep existing firmware/trip14.8 and independent OVP; load/failsafe/thermal/peak qualification pending. No implementation changes.
 
 13.12: [ADR-0048](decisions/0048-fb-final-load-autotest.md): Rpar220k selected (not yet installed); stage1 user confirmation; stage2 one clean supervised unloaded14.5V auto. Only heating strips, one then two parallel; guided load autotest on OPI requested, no MCU change. Implementation/validation pending.
+
+Guided load-test implementation candidate be4363f: new OPI LOAD command and Qt Load autotest, separate report metadata, automatic load detection, 20min thermal dwell on final two-strip stage. AVR unchanged. CI/physical validation pending.

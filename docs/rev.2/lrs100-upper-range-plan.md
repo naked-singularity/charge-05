@@ -55,3 +55,5 @@ No hardware or firmware changes yet; await physical observations. No new ADR unt
 ## Final FB qualification planning
 
 User proposes Rpar220k for ~15V actuator headroom, future battery target maximum14.2V. Prefer270k for modeled14.955V (220k15.103V), final selection/installation pending. See [completion plan](fb-completion-plan.md). No change to OVP or firmware limits, no forced 15V target.
+
+13.12 latest selection: Rpar220k (270k unavailable) approved by user, actual installation pending; modeled full-on ceiling15.103V, not a hard limit. See [ADR-0048](../decisions/0048-fb-final-load-autotest.md) and [completion plan](fb-completion-plan.md). No OVP/firmware limit change.

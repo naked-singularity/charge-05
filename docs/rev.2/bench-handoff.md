@@ -84,3 +84,5 @@ Latest [clean 14.5V host auto](../measurements/2026-12-13-s72-host-autotest-145v
 User selects future battery ceiling14.2V and ~15V FB capability. [Completion plan](fb-completion-plan.md) supersedes earlier sequencing, not safety limits; choose/confirm Rpar then unloaded regression, failsafe, staged loads, thermal and closure. No modification confirmed; current configuration unchanged.
 
 Updated [FB completion plan](fb-completion-plan.md), [ADR-0048](../decisions/0048-fb-final-load-autotest.md): 220k selected; stage1 installation confirmation, stage2 clean14.5V archive; fail-safe then guided heating-strip runs. No LED or extra load. Firmware unchanged.
+
+Guided load-test implementation candidate be4363f: update OPI bridge and Qt together only after passing CI; no AVR upload. One strip first, then two parallel. Follow persistent prompts; no manual ACK. Thermal dwell integrated into second run. Actual 220k installation and clean post-change unloaded auto remain pending.
