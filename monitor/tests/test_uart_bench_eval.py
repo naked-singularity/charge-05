@@ -1,5 +1,5 @@
 import unittest
-from bench_eval import hold_summary, calibrate, timeline
+from bench_eval import hold_summary, calibrate, timeline, correction_candidates
 
 class BenchEval(unittest.TestCase):
     def test_fit_checks_and_thermal_strata(self):
@@ -21,4 +21,10 @@ class BenchEval(unittest.TestCase):
             calibrate(rows,[(0,4,0),(10,14,2)],[(10,14,2)])
         with self.assertRaises(ValueError):
             calibrate(rows,[(10,14,2)],[])
+        groups=[dict(target_mv=10000,temp_bin_c=25,current_bin_ma=0,samples=40,pwm_residual_median=1),
+                dict(target_mv=10100,temp_bin_c=25,current_bin_ma=0,samples=40,pwm_residual_median=1),
+                dict(target_mv=10200,temp_bin_c=45,current_bin_ma=0,samples=40,pwm_residual_median=-85)]
+        fit=correction_candidates(groups)
+        self.assertEqual(fit[-1]["pairs"],1)
+        self.assertEqual(fit[-1]["mean_abs_counts"],0)
         self.assertEqual(timeline([{"ts":"2026-12-14T00:00:00+00:00"}])[0][0],0)
