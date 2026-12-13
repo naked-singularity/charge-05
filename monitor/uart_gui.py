@@ -61,12 +61,26 @@ class Receiver:
 
     def on_connected(self):
         self.lines=Lines()
+        self.last_ping=0.0
+        self.socket.setSocketOption(QtNetwork.QAbstractSocket.SocketOption.LowDelayOption,1)
         self.state.link(True,"TCP connected; waiting for data")
 
     def command(self, text):
         if self.socket.state()!=QtNetwork.QAbstractSocket.SocketState.ConnectedState:
             return False
-        return self.socket.write((text+'\n').encode('ascii'))>=0
+        payload=(text+'\n').encode('ascii')
+        if self.socket.write(payload)!=len(payload):
+            return False
+        self.socket.flush() # nonblocking: avoid waiting on queued control bytes
+        return True
+
+    def heartbeat(self,now):
+        if (now-self.last_ping>=0.30 and (self.state.row or {}).get('remote_capable')
+                and self.state.health(now)=='LIVE'):
+            if self.command('PING'):
+                self.last_ping=now
+            else:
+                self.state.log("Client PING write failed","warn")
 
     def drain(self,now):
         for _ in range(32):
@@ -85,10 +99,9 @@ class Receiver:
         if st==S.ConnectedState:
             if not self.state.connected:
                 self.on_connected()
+            self.heartbeat(now)
             self.drain(now)
-            if now-self.last_ping>=0.5 and (self.state.row or {}).get('remote_capable') and self.state.health(now)=='LIVE':
-                self.command('PING')
-                self.last_ping=now
+            self.heartbeat(time.monotonic())
         elif st==S.UnconnectedState:
             if self.attempted:
                 if self.state.connected:
@@ -450,7 +463,9 @@ class Dashboard(QtWidgets.QWidget):
         set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | UART"),"warn" if paused or not live else "ok")
         self.status.setToolTip(self.status.text())
         r=s.row
-        self.setpoint.setMinimum(10.0 if live and r and r.get('wire_version')==4 else 12.0)
+        minimum=10.0 if live and r and r.get('wire_version')==4 else 12.0
+        if self.setpoint.minimum()!=minimum:
+            self.setpoint.setMinimum(minimum)
         capable=bool(live and r and r.get('remote_capable') and r.get('adc_calibrated') and not r['boot'] and r['fault']=='NONE')
         remote=(r or {}).get('remote_host','IDLE')
         active=remote in ('ARMING','ACTIVE','STOPPING')
