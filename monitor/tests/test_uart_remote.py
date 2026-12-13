@@ -22,6 +22,23 @@ class RemoteTest(unittest.TestCase):
         self.a=object()
         self.r.observe(row(),0)
 
+    def test_v4_range_and_version_isolation(self):
+        r=self.r
+        r.observe(row(wire_version=4),.1)
+        for line in (b"SET 09900",b"SET 10001",b"SET 14600",b"LOAD 10000 1"):
+            r.command(self.a,line,.1)
+        self.assertEqual(self.sent,[])
+        r.command(self.a,b"AUTO 14500",.1)
+        self.assertEqual(self.sent[-1],bytes((0xa7,240,15)))
+        self.assertEqual(r.stages,[10000,0,10000,0]+list(range(10000,14501,100))+[0])
+        r.observe(row(armed=True,wire_version=4),.2)
+        self.assertEqual(self.sent[-1],bytes((0xa7,100,155)))
+        r.observe(row(10000,True,"HOLD",wire_version=3),.3)
+        self.assertEqual(r.auto_state,"FAILED")
+        self.assertEqual(self.sent[-1],bytes((0xa7,241,14)))
+        self.assertIsNone(r.owner)
+        for mv in range(10000,14501,100):
+            self.assertEqual(packet(target_code(mv,4),4),bytes((0xa7,mv//100,(mv//100)^255)))
     def test_command_and_owner(self):
         r=self.r
         r.command(self.a,b"SET 14500",0)
