@@ -54,3 +54,7 @@ PA4/AIN4 (SOIC pin2) через последовательный 1k → FB_GATE 
 Основной s72-uart: A5 5B, 32 bytes. Первые 24 payload bytes идентичны v1; затем LE u16 vdd_mv, LE u16 intref_sum (16 samples), u8 flags (bit0 ADC_CALIBRATED), CRC8 over all 29 payload bytes. Sentinel 65535; v1 A5 5A/27 bytes только исторический формат. Decoder автоматически читает оба; старый OPI decoder не читает v2. Обновить только decoder на существующем OPI, не сбрасывать UART0/overlay/service config: из корня repo `scp experiments/rev2-fb-bench/uart_decode.py axon:/tmp/charge05-uart-decode.py`, затем `ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'`. Использовать фактический SSH host alias. Перезапустить TUI. JSONL добавляет vdd_mv/intref_sum/adc_calibrated (null для v1); TUI показывает также adc_sum. [Калибровка](../calibration.md). UART sample rate и ADC timing требуют измерения; не менять прямое OD подключение.
 
 Актуальный ADC s72-uart: 6.8k/2.2k (1%)/100nF, INTREF_MV=2498. UART v2 wire contract не изменён, повторно обновлять OPI decoder не нужно.
+
+## ACS712 extension (current firmware)
+
+[ADR-0042](../decisions/0042-s72-acs712-diagnostic.md): byte30 bit3 identifies word16 raw current ADC sum4 instead of ADJ mV. PA7/AIN7 pin5 replaces PA5 diagnostics, GATE retained. 32B/CRC/baud unchanged. **Update decoder on OPI before new firmware**; previous no-update statements are historical. See [setup](acs712-bench-monitor.md).

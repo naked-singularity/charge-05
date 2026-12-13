@@ -35,4 +35,6 @@ UART bridge/SSH обязательны; PlatformIO используется то
 
 Отдельный явно запрошенный профиль `s72-autotest`: автоматические испытания, кнопка, LED и отчёты TUI. [Инструкция](docs/rev.2/fb-autotest.md). По умолчанию до 13.5V; для нагрузки на 12V изменить S72_TEST_MAX_MV=12000U в platformio.ini перед сборкой.
 
-TUI: `G` переключает 30s графики (автоматически скрываются при <90x30), `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
+TUI: `G` открывает/закрывает отдельное Qt окно графиков (опционально `--graphs` при запуске), `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
+
+ACS712-20A diagnostic: PA7/pin5, current/power EST and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).

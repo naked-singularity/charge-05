@@ -3,3 +3,5 @@
 S72 UART v2 (32 B, A5 5B, CRC-8/ATM), 9600 8N1, Open Drain TX PB2, только RX Orange Pi. [Контракт](rev.2/fb-bench-uart.md); [UART bridge, SSH и TUI](rev.2/fb-bench-platformio-monitor.md). Декодер сохраняет совместимость со старыми v1 кадрами для анализа истории, новых v1 сборок нет. Старый T1 относится к Rev.1.1 и несовместим.
 
 Штатный клиент — uart_tui.py --snapshots. Raw JSONL без изменения формата; *-hold.jsonl фиксирует завершённые/прерванные наблюдаемые интервалы. Нет команд MCU, мониторинг не является защитой.
+
+13.12 extension: flags byte30 bit3 marks raw ACS712 sum4 in word16 (previous ADJ); decoder emits current_adc_sum/current_ma/power_mw/current_calibrated, old frames retain ADJ, new current is nominal EST only. [Contract and update](rev.2/acs712-bench-monitor.md).

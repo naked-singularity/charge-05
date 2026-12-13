@@ -1,0 +1,34 @@
+# ACS712-20A на стенде S72, мониторинг и графики
+
+[ADR-0042](../decisions/0042-s72-acs712-diagnostic.md), пользователь подтвердил диапазон 20A. Измерительный канал только для наблюдения. Adaptive v4, электрические ограничения, RC, default 13.5V, ADC_CALIBRATED и профили не изменены. Без АКБ/инвертора.
+
+## Подключение
+
+ATtiny404 SOIC-14, вид сверху, нумерация от метки против часовой стрелки. PA7=pin5/AIN7, VDD pin1, GND pin14. Альтернативы PA6=pin4/AIN6, PB1=pin8/AIN10, PB0=pin9/AIN11 (резерв I2C production, ADR-0021); сейчас не задействованы, смена требует firmware. PA0 pin10 UPDI, PB3 pin6 PWM, PB2 pin7 UART, PA1 pin11 VOUT, PA2 pin12 LED, PA3 pin13 button, PA4 pin2 VGS; прежний PA5 pin3 ADJ не читается. [Microchip datasheet](https://ww1.microchip.com/downloads/en/DeviceDoc/50002687A.pdf).
+- Общие LM7805 5V и RET для датчика и MCU, 100nF bypass у датчика, OUT → 1k → PA7, 100nF PA7→RET; проверить наличие/номинал FILTER capacitor на модуле (ADR-0022). Не подавать OUT при обесточенном MCU. Установить и проверить при снятом питании.
+- IP+ к PSU+, IP− к плюсу нагрузки, минус нагрузки к RET. Не проводить силовой ток через breadboard; rated wires, terminals, fuse, independent limit. 20A маркировка IC не гарантирует 20A клемм/модуля. Нагрузка только с безопасным теплоотводом.
+- Не подключённый OUT плавает; номинальное показание не подтверждает наличие датчика.
+
+## Телеметрия и калибровка
+
+Четыре 10-bit ADC conversion sum 0..4092, чередуется с VGS каждые пять fast loops; новая выборка тока каждые десять (~117ms based on v4; actual timing open), последнее значение повторяется между кадрами. Используется общий ADC mux/discard/restore; прежняя ADJ выборка заменена, не добавляется новый цикл. Restore fault retains existing ADC fault policy. No ADC feedback from I, no OCP change.
+Wire v2 A5 5B/32B: byte30 bit3 (0x08) indicates offset16 LE u16 raw ACS sum; sentinel 65535. CRC unchanged, cal bit0 still voltage, auto bits1–2/7 unchanged. Old v2/v1 interpreted as ADJ by new decoder; old decoder must be upgraded before using new firmware (would label ACS as ADJ mV).
+New JSONL keys current_adc_sum, current_ma (signed nominal), power_mw (VOUT*I; estimated, not simultaneous), current_calibrated=false (null for old frames); adj_mv=null in new variant. Nominal formula I_mA=(sum4−2046)*50000/4092, 100mV/A at5V, common ratiometric reference. ADC raw rail/sentinel and boot/fault yield null current/power. Fault raw may be last retained, no live I. Offset, sensitivity, actual module, noise/temperature unknown. [Allegro ACS712](https://www.allegromicro.com/en/products/sense/current-sensor-ics/integrated-current-sensors/acs712).
+First record zero-current stable 10–20s (no load, sensor powered), then known DMM 2.25A or 3.1A stable segment 10–20s; ideally additional current point. Record DMM and temperatures, compute zero as mean raw sum4 and counts/A slope from actual paired means. No auto zero unless physically known zero current. Do not tune gains by matching MAXHOME nominal correction. Until calibration display EST, cannot use for protection. No current calibration values assumed yet.
+
+## Обновление и запуск
+
+From root, pull rev-2. Upgrade decoder on existing axon before reconnecting the new firmware:
+
+    scp experiments/rev2-fb-bench/uart_decode.py axon:/tmp/charge05-uart-decode.py
+    ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'
+
+No overlay or UART0/service config change. Disconnect direct PB2→OPI signal before UPDI, upload s72-uart, reconnect safely. See [UART](fb-bench-uart.md). TUI plain stdlib mode unchanged: python3 experiments/rev2-fb-bench/uart_tui.py --snapshots. CURRENT/POWER show EST, CONTROL shows ACS_SUM instead of ADJ, rolling I.
+Graphics optional in local venv (not on OPI):
+
+    python3 -m venv ~/.local/share/charge05-graphs
+    ~/.local/share/charge05-graphs/bin/python -m pip install -r experiments/rev2-fb-bench/requirements-graphs.txt
+    ~/.local/share/charge05-graphs/bin/python experiments/rev2-fb-bench/uart_tui.py --snapshots --graphs
+
+G opens/closes a separate resizable native Qt window, not pixels inside curses. Four linked real plots: OUT/TARGET + raw ADC min/max; I; P; effective PWM. Antialias and optional time-aware EMA tau0.18s for analog OUT/I/P; raw unsmoothed curves retained, target/PWM not filtered. No smoothing of saved JSONL. Break line on missing frames/boot/fault/clock discontinuity; source UTC age label, clock alignment required. Follow last 30s checkbox, untick for pan/zoom, history bounded 300s or 10000 frames. No interpolation across gaps, not oscilloscope. Qt window only reads local session file; --no-log cannot display graph. Child stdout/stderr in graphs.log, closing/reopening does not stop capture. Can replay old log using uart_graphs.py <path>. No mandatory Qt dependency for TUI.
+CI [49093053686](https://github.com/naked-singularity/charge-05/actions/runs/49093053686) PASS (25 Python tests incl current extension, graph series/smoothing/gaps, partial writes, launch; C host and AVR builds). Flash manual3896/4096 B, auto12/13.5 4046/4096 B, CAL LOCK2488B, static SRAM70/71B. No real Qt window/GPU/Wayland smoke test in this CI; actual sensor, timing, stack and physical calibration pending.

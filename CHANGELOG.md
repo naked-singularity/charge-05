@@ -28,3 +28,5 @@
 - Host TUI: separate CURRENT/CONTROL values, muted xterm-256 semantic palette, adaptive 30s OUT/TARGET and effective PWM plots, G toggle, clearer -auto report suffix. Record v4 physical runs; no MCU/OPI code change.
 
 - TUI: exclusive per-launch report directories, custom --log basename inside session, no folder with --no-log. Record v4 load steps and shutdown; no MCU changes.
+
+- ACS712-20A diagnostic PA7, tagged former ADJ word, nominal signed current/power and raw ADC in JSONL. Optional Qt graphs with analog EMA, raw extrema and no duplicate TCP reader. Existing Adaptive v4/protections unchanged. CI PASS 3896/4046B.
