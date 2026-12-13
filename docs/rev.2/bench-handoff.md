@@ -72,3 +72,5 @@ Additional matched-stage analysis in latest UART recovery report: drift and lowe
 Second autotest: [report](../measurements/2026-12-13-s72-host-autotest-second-failure.md). User intends relocate C945 emitter from ADJ vicinity to MCU ground; compare identical unloaded auto/manual tests before other changes. HOLD/FAILED is previous result, not fault. No implementation change.
 
 Latest reverse UART loss: [report](../measurements/2026-12-13-s72-rx-loss-ground-trial.md). Verify C945 connections and idle levels before further autotests; remote STOP not working. Manual control still works. No firmware change.
+
+Latest [12V autotests](../measurements/2026-12-13-s72-host-autotest-12v-transients.md): reverse UART operational again in two runs; DONE at12.1V does not qualify stability. Prioritize matched local/remote12V dwell and independent secondary voltage measurement, record actual ground wiring, no further hardware/algorithm changes until isolated.
