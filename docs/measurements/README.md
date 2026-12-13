@@ -46,3 +46,5 @@
 - [13.12 — первый двусторонний UART: потеря ARM/lease и экспорт ZIP](2026-12-13-s72-uart-first-control.md)
 
 - [13.12 — UART recovery и первый автотест на OPI](2026-12-13-s72-uart-recovery-host-autotest.md)
+
+- [13.12 — второй автотест OPI, до переноса земли C945](2026-12-13-s72-host-autotest-second-failure.md)

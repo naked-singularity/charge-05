@@ -68,3 +68,5 @@ Final recovery candidate e542f10: [CI49137843513](https://github.com/naked-singu
 [Latest physical UART recovery trial](../measurements/2026-12-13-s72-uart-recovery-host-autotest.md): manual control and ZIP successful; host auto failed at12.9V due to repeated HOLD loss, not recorded UART errors. Repeat unloaded13.5V auto/manual12.9V dwell before further regulation changes, then disconnect check at12V. No new implementation.
 
 Additional matched-stage analysis in latest UART recovery report: drift and lower required duty precede last RX polling fix; rare ACS spikes also predate fix. Compare repeated unloaded auto and manual12.9V dwell with bridge commands stopped vs remote control, DMM and temperature/secondary scope where available. Do not change RC or widen HOLD solely to pass test.
+
+Second autotest: [report](../measurements/2026-12-13-s72-host-autotest-second-failure.md). User intends relocate C945 emitter from ADJ vicinity to MCU ground; compare identical unloaded auto/manual tests before other changes. HOLD/FAILED is previous result, not fault. No implementation change.
