@@ -147,3 +147,5 @@
 - Stage 2 CI PASS but rejected for size (3948/4096 B). Feature header restored to stage 1; isolated host/AVR trials started, no new profiles or physical work.
 
 - Isolated trial CI49117139432: fixed gain 3716/3850 B passes existing models; alternate variants and failed probe compilation documented. Expanded sequence/steep knee/300s drift comparison before final choice; stage1 firmware remains feature header.
+
+- Wider CI49117415951: fixed/discrete/two-state gain and simplified cadence rejected on steep-knee/drift gate; stage1 remains working candidate. Shared-state and exact arithmetic trials started. No physical tests.

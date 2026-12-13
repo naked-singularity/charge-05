@@ -59,6 +59,66 @@ def flat_unify(s):
               "dv>ADAPT_NOISE_MV) {\n            s->boost=0;")
     return replace(s,"            uint16_t dv=voltage_error(mv,s->prev_mv);\n","")
 
+
+def shared_evidence(s):
+    # valid=1: flat-pair count; valid=2: upper probe exponent.
+    # If valid=0 evidence is inactive; clearing it at saturation is inert.
+    s=replace(s,"uint8_t settled, gain, flat, valid, boost;","uint8_t settled, gain, flat, valid;")
+    s=replace(s,"return (mv<ADAPT_DEAD_MV", "return (s->valid==1U && mv<ADAPT_DEAD_MV")
+    s=replace(s,"(target>=ADAPT_UPPER_MV && error<=250U && s->boost);","(s->valid==2U && target>=ADAPT_UPPER_MV && error<=250U && s->flat);")
+    s=replace(s,"s->flat=s->valid=s->boost=0;","s->flat=s->valid=0;")
+    s=replace(s,"    if (upper) {\n        s->flat=0;\n","    if (upper) {\n")
+    s=replace(s,"    } else {\n        s->boost=0;\n        /* One unchanged-duty","    } else {\n        /* One unchanged-duty")
+    s=replace(s,"} else { s->valid=0; s->boost=0; }","} else { s->valid=s->flat=0; }")
+    return s.replace("s->boost","s->flat")
+
+def evidence_probe(s):
+    s=replace(s,"if (s->flat<ADAPT_UPPER_BOOST) ++s->flat;",
+              "if (s->flat<8U) s->flat=s->flat ? (uint8_t)(s->flat<<1) : (uint8_t)2U;")
+    return replace(s,"uint8_t probe=(uint8_t)(1U<<s->flat);",
+                   "uint8_t probe=s->flat ? s->flat : 1U;")
+
+def shared_evidence_delta(s):
+    s=replace(s,"    if (upper) {\n        if (s->valid", "    uint16_t dv=voltage_error(mv,s->prev_mv);\n    if (upper) {\n        if (s->valid")
+    s=replace(s,"voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) {\n            s->flat=0;","dv>ADAPT_NOISE_MV) {\n            s->flat=0;")
+    return replace(s,"            uint16_t dv=voltage_error(mv,s->prev_mv);\n","")
+
+def exact_arithmetic(s):
+    s=replace(s,"(dv+dd-1U)/dd","(dv-1U)/dd+1U")
+    return replace(s,"error/(2U*gain)","(error>>1)/gain")
+
+def inline_error(s):
+    return replace(s,"static __attribute__((noinline)) uint16_t voltage_error","static inline uint16_t voltage_error")
+
+def separate_scheduler(s):
+    return replace(s,"static inline uint8_t control_due","static __attribute__((noinline)) uint8_t control_due")
+
+def separate_controller(s):
+    return replace(s,"static __attribute__((unused)) uint16_t auto_next","static __attribute__((noinline,unused)) uint16_t auto_next")
+
+def gain_helper(s):
+    start=s.index("                        uint16_t estimate=")
+    end=s.index("\n                    } else if",start)
+    block=s[start:end]
+    # Isolate the division and bounded asymmetric update to reduce live registers.
+    helper="""static __attribute__((noinline)) uint8_t update_gain(uint8_t gain,uint16_t dv,uint16_t dd)
+{
+    uint16_t estimate=(dv+dd-1U)/dd;
+    if (estimate>ADAPT_GAIN_MAX) estimate=ADAPT_GAIN_MAX;
+    if (estimate<ADAPT_GAIN_MIN) estimate=ADAPT_GAIN_MIN;
+    if (estimate>gain) return (uint8_t)estimate;
+    return gain>estimate ? gain-1U : gain;
+}
+
+"""
+    s=s[:start]+"                        s->gain=update_gain(s->gain,dv,dd);"+s[end:]
+    return replace(s,"static __attribute__((unused)) uint16_t auto_next",helper+"static __attribute__((unused)) uint16_t auto_next")
+
+def fast_cap(s):
+    # Skip division when error<=100; same step and probe handling.
+    return replace(s,"uint16_t step=error/(2U*gain);","uint16_t step=error<=100U ? 1U : error/(2U*gain);")
+
+
 def run(args,**kw):
     return subprocess.run(args,cwd=root,**kw)
 
@@ -84,17 +144,17 @@ def gate(old,new):
 
 variants={
     "stage1":stage,
-    "quantized-division":replace(quant,"uint16_t step=gain==ADAPT_GAIN_MIN ? error/24U :\n                  gain==64U ? error>>7 : gain==32U ? error>>6 : error>>5;","uint16_t step=error/(2U*gain);"),
-    "fixed-gain":fixed(stage),
-    "fixed-gain-probe":direct_probe(fixed(stage)),
-    "fixed-gain-shared":flat_unify(fixed(stage)),
-    "fixed-gain-scheduler":simple_sched(fixed(stage)),
-    "fixed-gain-probe-scheduler":simple_sched(direct_probe(fixed(stage))),
-    "two-state-gain":simple_steep(stage),
-    "two-state-gain-probe":direct_probe(simple_steep(stage)),
-    "shared-delta":flat_unify(stage),
-    "direct-probe":direct_probe(stage),
-    "simpler-scheduler":simple_sched(stage),
+    "evidence":shared_evidence(stage),
+    "evidence-delta":shared_evidence_delta(shared_evidence(stage)),
+    "evidence-probe":evidence_probe(shared_evidence(stage)),
+    "evidence-arithmetic":exact_arithmetic(shared_evidence(stage)),
+    "arithmetic":exact_arithmetic(stage),
+    "evidence-inline-error":inline_error(shared_evidence(stage)),
+    "evidence-separate-scheduler":separate_scheduler(shared_evidence(stage)),
+    "evidence-separate-controller":separate_controller(shared_evidence(stage)),
+    "gain-helper":gain_helper(stage),
+    "evidence-gain-helper":gain_helper(shared_evidence(stage)),
+    "evidence-fast-cap":fast_cap(shared_evidence(stage)),
 }
 with tempfile.TemporaryDirectory() as name:
     path=pathlib.Path(name)
