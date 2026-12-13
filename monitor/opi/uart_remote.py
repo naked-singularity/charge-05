@@ -201,6 +201,8 @@ class Remote:
         self.load_fields = {}
         self.load_tx_start = 0
         self.version = 3
+        self.ping_count = 0
+        self.timeout_detail = None
 
     def fresh(self, now):
         r = self.last
@@ -239,6 +241,7 @@ class Remote:
         if line == b"PING":
             if self.owner is owner:
                 self.last_client = now
+                self.ping_count += 1
             return
         if self.owner is not None and self.owner is not owner:
             self.note = "Rejected: another controller owns link"
@@ -278,6 +281,8 @@ class Remote:
             self.note = "Rejected: STOP and wait for passive IDLE first"
             return
         self.owner, self.last_client, self.phase, self.since = owner, now, "ARMING", now
+        self.ping_count = 0
+        self.timeout_detail = None
         self.held, self.index, self.acked = None, 0, False
         self.version = self.last.get("wire_version",3)
         first = first_target(self.version)
@@ -307,7 +312,15 @@ class Remote:
             self.finish("UART write failed during load test",now)
             return
         if now-self.last_client>=CLIENT_TIMEOUT or not self.fresh(now):
-            self.finish("Client or telemetry timeout",now)
+            self.timeout_detail = {
+                "client_age_s": round(now-self.last_client,3),
+                "telemetry_age_s": round(now-self.last_data,3),
+                "ping_count": self.ping_count,
+            }
+            reason = ("Client PING timeout" if now-self.last_client>=CLIENT_TIMEOUT
+                      else "MCU telemetry timeout" if now-self.last_data>=DATA_TIMEOUT
+                      else "MCU telemetry not ready")
+            self.finish(reason,now)
             return
         if self.phase=="ARMING":
             if now-self.since>=2.:
@@ -391,6 +404,9 @@ class Remote:
             elif self.load_fields:
                 row.update(self.load_fields)
             row["remote_tx_count"],row["remote_tx_errors"],row["remote_last_code"]=self.tx_count,self.tx_errors,self.last_code
+            row["remote_ping_count"]=self.ping_count
+            row["remote_client_age_s"]=round(now-self.last_client,3) if self.owner is not None else None
+            row["remote_timeout_detail"]=self.timeout_detail
             if self.auto_state is not None:
                 row["test_state"],row["test_source"]=self.auto_state,"opi"
                 row["event"]=row["event"]+self.events
