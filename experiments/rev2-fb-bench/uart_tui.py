@@ -11,6 +11,7 @@ import socket
 import time
 
 WINDOW = 5.0
+GRAPH_WINDOW = 30.0
 STALE = 2.0
 MAX_LINE = 65536
 NUMERIC = ("out_mv", "target_mv", "error_mv", "pwm_counts", "pwm_pct",
@@ -252,7 +253,7 @@ class TestReports:
             self.finish("superseded")
             self.previous = row
             stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            self.run_path=self.path.with_name(self.path.stem+"-test-"+stamp+".jsonl")
+            self.run_path=self.path.with_name(self.path.stem+"-"+stamp+"-auto.jsonl")
             try:
                 self.raw=self.run_path.open("xb",buffering=0)
                 self.hold_file=self.run_path.with_name(self.run_path.stem+"-hold.jsonl").open("xb",buffering=0)
@@ -260,6 +261,7 @@ class TestReports:
                 if self.raw is not None:
                     self.raw.close()
                 self.raw=self.hold_file=None
+                self.run_path=None
                 self.log("TEST report open failed: "+str(exc),"warn")
                 return
             self.start=row["ts"]
@@ -289,6 +291,8 @@ class State:
         self.last = None
         self.connected = False
         self.samples = deque(maxlen=2000)
+        self.history = deque(maxlen=2000)
+        self.show_graphs = True
         self.events = deque(maxlen=1000)
         self.total = 0
         self.invalid = 0
@@ -312,6 +316,7 @@ class State:
             self.hold.interrupt("disconnected")
             self.tests.finish("disconnected")
             self.samples.clear()
+            self.history.clear()
         self.log(message, "info" if connected else "warn")
 
     def age(self, now):
@@ -346,6 +351,7 @@ class State:
         old = self.row
         if self.last is not None and now - self.last >= STALE:
             self.samples.clear()
+            self.history.clear()
             self.log("Telemetry resumed")
         self.row, self.last = row, now
         self.total += 1
@@ -364,6 +370,21 @@ class State:
         if old is not None and row["boot"] and not old["boot"]:
             self.resets += 1
             self.samples.clear()
+        # Graphs use source time, not TCP arrival time. Never join across
+        # a reset, missing frame, clock jump, fault or invalid record.
+        stamp = dt.datetime.fromisoformat(row["ts"]).timestamp()
+        if old is not None:
+            delta = stamp - dt.datetime.fromisoformat(old["ts"]).timestamp()
+            if (row["seq_gap"] or (row["seq"]-old["seq"]) & 65535 != 1
+                    or not 0 < ((row["loop"]-old["loop"]) & 65535) < 32768
+                    or not 0 <= delta < STALE):
+                self.history.clear()
+        if row["boot"] or row["frozen"] or row["fault"] != "NONE":
+            self.history.clear()
+        else:
+            self.history.append((stamp,row))
+            while self.history and self.history[0][0] < stamp-GRAPH_WINDOW:
+                self.history.popleft()
         self.hold.observe(row)
         self.tests.observe(row)
         self.samples.append((now, row))
@@ -381,6 +402,7 @@ class State:
     def ingest(self, line, now, raw):
         if line is None:
             self.invalid += 1
+            self.history.clear()
             self.hold.interrupt("oversized record")
             self.tests.finish("oversized record")
             self.log("Oversized JSONL record discarded", "warn")
@@ -391,6 +413,7 @@ class State:
             row = validate(line)
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             self.invalid += 1
+            self.history.clear()
             self.hold.interrupt("invalid record")
             self.tests.finish("invalid record")
             self.log("Invalid JSONL record (see raw log)", "warn")
@@ -398,81 +421,38 @@ class State:
         self.accept(row, now)
 
 
-def draw(screen, state, endpoint, path, now, colors, paused=False):
-    screen.erase()
-    h, w = screen.getmaxyx()
-
-    def put(y, x, text, attr=0):
-        if 0 <= y < h and 0 <= x < w - 1:
-            try:
-                screen.addnstr(y, x, str(text), w - x - 1, attr)
-            except curses.error:
-                pass
-
-    def rule(y, title):
-        put(y, 0, "-- " + title + " " + "-" * w, colors["dim"])
-
-    if h < 20 or w < 60:
-        put(0, 0, "Charge-05 | resize terminal to >= 60 x 20", colors["warn"])
-        put(1, 0, "Q quit | data reception and logging continue")
-        screen.refresh()
-        return
-    state.prune(now)
-    health = state.health(now)
-    health_color = colors["ok"] if health == "LIVE" else colors["warn"]
-    put(0, 1, "CHARGE-05 / FB S72 | " + ("DISPLAY PAUSED / P resume" if paused else "READ ONLY"), colors["warn"] if paused else colors["title"])
-    put(1, 1, f"{health}  {endpoint}  |  age: " +
-        ("--" if state.age(now) is None else f"{state.age(now):.2f}s") +
-        f"  |  {state.rate():.1f} frames/s", health_color)
-    rule(2, "CURRENT VALUES (last received)")
-    row = state.row
-    split = w // 2
-    if row is None:
-        put(4, 2, "Waiting for telemetry...", colors["warn"])
-    else:
-        live = health == "LIVE"
-        value_attr = colors["title"] if live else colors["dim"]
-        fault_color = colors["error"] if row["fault"] != "NONE" else colors["ok"] if live else colors["dim"]
-        put(3, 2, f"OUT     {voltage(row['out_mv'])}", value_attr)
-        put(3, split, f"TARGET  {voltage(row['target_mv'])}", value_attr)
-        put(4, 2, f"ERROR   {signed(row['error_mv'])}", value_attr)
-        put(4, split, f"PWM     {row['pwm_pct']:.3f}% ({row['pwm_counts']}/4096)", value_attr)
-        put(5, 2, f"MODE    {row['mode']}" + (" / TEST "+row["test_state"] if row.get("test_state") else ""), value_attr)
-        put(5, split, f"FAULT   {row['fault']}", fault_color)
-        put(6, 2, f"VGS     {voltage(row['gate_mv'])}", value_attr)
-        put(6, split, f"ADJ     {voltage(row['adj_mv'])}", value_attr)
-        put(7, 2, f"ADC_SUM {number(row['adc_sum'])}", value_attr)
-        put(7, split, f"INTREF_SUM {number(row.get('intref_sum'))}", value_attr)
-        cal = row.get("adc_calibrated")
-        put(8, 2, f"VDD {voltage(row.get('vdd_mv'))} CAL " + ("--" if cal is None else "OK" if cal else "LOCK"), colors["warn"] if cal is False else value_attr)
-        put(8, split, f"EFFECTIVE PWM {number(row['effective_pwm_counts'])}", value_attr)
-        put(9, 2, f"SEQ {row['seq']}  LOOP {row['loop']}", colors["dim"])
-        put(9, split, f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}", colors["dim"])
-    put(10, 2, state.hold.display(), colors["title"] if health == "LIVE" else colors["dim"])
-    rule(11, "ROLLING 5s (ADC samples, not scope)")
-    for i, (label, key) in enumerate((("OUT", "out_mv"), ("VGS", "gate_mv"), ("ADJ", "adj_mv"))):
-        lo, hi = state.bounds(key)
-        pp = "--" if lo is None else str(hi - lo)
-        put(12+i, 2, f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV")
-    put(15, 2, f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}")
-    rule(16, "EVENT LOG / " + ("FOLLOW" if state.follow else "PAUSED") +
-         (" + 1s snapshots" if state.show_samples else ""))
-    capacity = max(1, h - 19)
-    items = list(state.events)
-    end = max(0, len(items) - state.offset)
-    for y, (stamp, level, message) in enumerate(items[max(0, end-capacity):end], 17):
-        put(y, 1, f"{stamp} {message}", colors.get(level, 0))
-    put(h-2, 1, "RAW: " + (str(path) if path else "disabled"), colors["dim"])
-    put(h-1, 1, "P pause display | Q quit | Space follow | Arrows/Pg scroll | End live | S snapshots", colors["title"])
-    screen.refresh()
+# Muted xterm-256 colors, using the terminal's own background.
+PALETTE = {
+    "text": (252, curses.COLOR_WHITE), "dim": (245, curses.COLOR_WHITE),
+    "title": (253, curses.COLOR_WHITE), "ok": (114, curses.COLOR_GREEN),
+    "warn": (215, curses.COLOR_YELLOW), "error": (174, curses.COLOR_RED),
+    "event": (110, curses.COLOR_CYAN), "info": (250, curses.COLOR_WHITE),
+    "target": (110, curses.COLOR_CYAN), "pwm": (140, curses.COLOR_MAGENTA),
+}
 
 
-def run(screen, args, path, raw, hold_log=None):
-    curses.curs_set(0)
-    screen.keypad(True)
-    screen.timeout(50)
-    colors = dict.fromkeys(("title", "dim", "ok", "warn", "error", "event", "info"), 0)
-    colors.update(title=curses.A_BOLD, dim=curses.A_DIM)
+def value_styles(row, live):
+    if not live:
+        return dict.fromkeys(("out","error","target","mode","fault"), "dim")
+    if row["fault"] != "NONE" or row["frozen"]:
+        return dict(out="error",error="error",target="dim",mode="error",fault="error")
+    mode, active, error = row["mode"], row["target_mv"] > 0, row["error_mv"]
+    error_style = "dim" if error is None or not active else (
+        "target" if abs(error) <= (45 if mode == "HOLD" else 25) else "warn")
+    out_style = "ok" if mode == "HOLD" and active else ("warn" if active else "text")
+    mode_style = "error" if row.get("test_state") == "FAILED" else (
+        "ok" if row.get("test_state") == "DONE" else out_style)
+    if row["boot"]:
+        out_style = mode_style = "dim"
+    return dict(out=out_style if row["out_mv"] is not None else "dim",
+                error=error_style,target="target" if active else "dim",
+                mode=mode_style,fault="ok")
+
+
+def make_colors():
+    colors = dict.fromkeys(PALETTE, 0)
+    colors.update(title=curses.A_BOLD,dim=curses.A_DIM,
+                  warn=curses.A_BOLD,error=curses.A_BOLD)
     if curses.has_colors():
         curses.start_color()
         try:
@@ -480,11 +460,168 @@ def run(screen, args, path, raw, hold_log=None):
             bg = -1
         except curses.error:
             bg = curses.COLOR_BLACK
-        for i, (name, fg) in enumerate((("ok", curses.COLOR_GREEN), ("warn", curses.COLOR_YELLOW),
-                                        ("error", curses.COLOR_RED), ("event", curses.COLOR_CYAN),
-                                        ("info", curses.COLOR_WHITE)), 1):
-            curses.init_pair(i, fg, bg)
-            colors[name] = curses.color_pair(i) | (curses.A_BOLD if name in ("error", "warn") else 0)
+        for i,(name,(fg256,fg8)) in enumerate(PALETTE.items(),1):
+            if i >= curses.COLOR_PAIRS:
+                break
+            try:
+                curses.init_pair(i,fg256 if curses.COLORS >= 256 else fg8,bg)
+            except curses.error:
+                continue
+            colors[name] = curses.color_pair(i) | (
+                curses.A_BOLD if name in ("title","error","warn") else
+                curses.A_DIM if name == "dim" and curses.COLORS < 256 else 0)
+    return colors
+
+
+def graph_rows(h,w,enabled):
+    # Seven fixed rows plus up to five extra plotting rows; leave log space.
+    return min(12,h-24) if enabled and w>=100 and h>=31 else 0
+
+
+def graph_grid(history,width,height,series,lo,hi):
+    """Rasterize actual sample points, no interpolation or zero fill.
+    Multiple samples may occupy one cell. Latest visible window ends at last
+    source timestamp; target=0 is omitted by its series getter."""
+    cells = [[0]*width for _ in range(height)]
+    if not history:
+        return cells
+    right = history[-1][0]
+    for stamp,row in history:
+        x = round((stamp-right+GRAPH_WINDOW)*(width-1)/GRAPH_WINDOW)
+        if not 0<=x<width:
+            continue
+        for bit,getter in series:
+            val = getter(row)
+            if val is not None:
+                y = round((hi-min(hi,max(lo,val)))*(height-1)/(hi-lo))
+                cells[y][x] |= bit
+    return cells
+
+
+def draw(screen, state, endpoint, path, now, colors, paused=False):
+    screen.erase()
+    h,w = screen.getmaxyx()
+
+    def put(y,x,text,attr=0):
+        if 0<=y<h and 0<=x<w-1:
+            try:
+                screen.addnstr(y,x,str(text),w-x-1,attr)
+            except curses.error:
+                pass
+
+    def rule(y,title):
+        put(y,0,"-- "+title+" "+"-"*w,colors["dim"])
+
+    if h<22 or w<60:
+        put(0,0,"Charge-05 | resize terminal to >= 60 x 22",colors["warn"])
+        put(1,0,"Q quit | data reception and logging continue")
+        screen.refresh()
+        return
+    state.prune(now)
+    health=state.health(now)
+    live=health=="LIVE"
+    put(0,1,"CHARGE-05 / FB S72 | "+("DISPLAY PAUSED / P resume" if paused else "READ ONLY"),colors["warn"] if paused else colors["title"])
+    put(1,1,f"{health}  {endpoint}  |  age: "+
+        ("--" if state.age(now) is None else f"{state.age(now):.2f}s")+
+        f"  |  {state.rate():.1f} frames/s",colors["ok"] if live else colors["warn"])
+    rule(2,"CURRENT VALUES (last received)")
+    row=state.row
+    split=w//2
+    value_attr=colors["text"] if live else colors["dim"]
+
+    def field(y,x,label,value,attr=value_attr,pad=8):
+        prefix=label.ljust(pad)
+        edge=split if x<split else w-1
+        put(y,x,prefix[:max(0,edge-x)],colors["dim"])
+        put(y,x+len(prefix),str(value)[:max(0,edge-x-len(prefix))],attr)
+
+    if row is None:
+        put(4,2,"Waiting for telemetry...",colors["warn"])
+    else:
+        style={k:colors[v] for k,v in value_styles(row,live).items()}
+        field(3,2,"OUT",voltage(row["out_mv"]),style["out"])
+        field(3,split,"TARGET",voltage(row["target_mv"]),style["target"])
+        field(4,2,"ERROR",signed(row["error_mv"]),style["error"])
+        field(4,split,"PWM",f"{row['pwm_pct']:.3f}% ({row['pwm_counts']}/4096)")
+        field(5,2,"MODE",row["mode"]+(" / TEST "+row["test_state"] if row.get("test_state") else ""),style["mode"])
+        field(5,split,"FAULT",row["fault"],style["fault"])
+    put(6,2,state.hold.display(),colors["target"] if live else colors["dim"])
+    rule(7,"CONTROL VALUES")
+    if row is not None:
+        field(8,2,"VGS",voltage(row["gate_mv"]))
+        field(8,split,"ADJ",voltage(row["adj_mv"]))
+        field(9,2,"ADC_SUM",number(row["adc_sum"]))
+        field(9,split,"INTREF_SUM",number(row.get("intref_sum")),pad=11)
+        cal=row.get("adc_calibrated")
+        field(10,2,"VDD",voltage(row.get("vdd_mv"))+" CAL "+("--" if cal is None else "OK" if cal else "LOCK"),
+              colors["warn"] if live and cal is False else value_attr,pad=4)
+        field(10,split,"EFFECTIVE PWM",number(row["effective_pwm_counts"]),pad=14)
+        put(11,2,f"SEQ {row['seq']}  LOOP {row['loop']}",colors["dim"])
+        put(11,split,f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}",colors["error"] if live and row["frozen"] else colors["dim"])
+    rule(12,"ROLLING 5s (ADC samples, not scope)")
+    for i,(label,key) in enumerate((("OUT","out_mv"),("VGS","gate_mv"),("ADJ","adj_mv"))):
+        lo,hi=state.bounds(key)
+        pp="--" if lo is None else str(hi-lo)
+        put(13+i,2,f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV",value_attr)
+    put(16,2,f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}",
+        colors["warn"] if state.gaps or state.invalid else colors["dim"])
+    extra=graph_rows(h,w,state.show_graphs)
+    if extra:
+        rule(17,"HISTORY 30s (received samples)")
+        plot_h=extra-3
+        history=state.history if live else []
+        vals=[v for _,r in history for v in (r["out_mv"],r["target_mv"] or None) if v is not None]
+        # A minimum 100mV vertical span avoids exaggerating tiny ADC noise.
+        if vals:
+            mid=(min(vals)+max(vals))/2
+            lo=min(min(vals)-20,mid-50)
+            hi=max(max(vals)+20,mid+50)
+        else:
+            lo,hi=0,15000
+        def panel(x,span,title,series,low,high,fmt,legend):
+            width=span-10
+            put(18,x,title,colors["title"])
+            grid=graph_grid(history,width,plot_h,series,low,high)
+            for i,line in enumerate(grid):
+                y=19+i
+                scale=high-(high-low)*i/(plot_h-1)
+                put(y,x,fmt(scale).rjust(7)+" |",colors["dim"])
+                # Group adjacent identical styles; no per-cell ANSI writes.
+                j=0
+                while j<len(line):
+                    bit=line[j]
+                    k=j+1
+                    while k<len(line) and line[k]==bit:
+                        k+=1
+                    char,style=legend.get(bit,(" ","dim"))
+                    put(y,x+9+j,char*(k-j),colors[style])
+                    j=k
+            put(19+plot_h,x+9,"-30s"+(" "*(width-8))+" now",colors["dim"])
+        panel(1,split-2,"OUT o / TARGET +  (V)",
+              ((1,lambda r:r["out_mv"]),(2,lambda r:r["target_mv"] or None)),
+              lo,hi,lambda v:f"{v/1000:.3f}",{1:("o","ok"),2:("+","target"),3:("*","text")})
+        panel(split,w-split-1,"EFFECTIVE PWM  (%)",
+              ((1,lambda r:None if r["effective_pwm_counts"] is None else r["effective_pwm_counts"]*100/4096),),
+              0,100,lambda v:f"{v:.0f}",{1:("o","pwm")})
+    log_y=17+extra
+    rule(log_y,"EVENT LOG / "+("FOLLOW" if state.follow else "PAUSED")+
+         (" + 1s snapshots" if state.show_samples else ""))
+    capacity=max(1,h-log_y-3)
+    items=list(state.events)
+    end=max(0,len(items)-state.offset)
+    for y,(stamp,level,message) in enumerate(items[max(0,end-capacity):end],log_y+1):
+        put(y,1,f"{stamp} {message}",colors.get(level,0))
+    report=state.tests.run_path
+    put(h-2,1,("AUTO: "+report.name if report else "RAW: "+(str(path) if path else "disabled")),colors["dim"])
+    put(h-1,1,"P pause | Q quit | G graphs | Space follow | Arrows/Pg scroll | End live | S snapshots",colors["title"])
+    screen.refresh()
+
+
+def run(screen, args, path, raw, hold_log=None):
+    curses.curs_set(0)
+    screen.keypad(True)
+    screen.timeout(50)
+    colors = make_colors()
     state = State(hold_log,path)
     state.show_samples = args.snapshots
     endpoint = f"{args.host}:{args.port}"
@@ -546,14 +683,16 @@ def run(screen, args, path, raw, hold_log=None):
                     state.offset = 0
             elif key in (curses.KEY_UP, curses.KEY_PPAGE):
                 state.follow = False
-                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-19)
+                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-20-graph_rows(*screen.getmaxyx(),state.show_graphs))
                 state.offset = min(max(0, len(state.events)-1), state.offset+step)
             elif key in (curses.KEY_DOWN, curses.KEY_NPAGE):
-                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-19)
+                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-20-graph_rows(*screen.getmaxyx(),state.show_graphs))
                 state.offset = max(0, state.offset-step)
             elif key == curses.KEY_END:
                 state.follow = True
                 state.offset = 0
+            elif key in (ord("g"), ord("G")):
+                state.show_graphs = not state.show_graphs
             elif key in (ord("s"), ord("S")):
                 state.show_samples = not state.show_samples
                 state.last_summary = None
