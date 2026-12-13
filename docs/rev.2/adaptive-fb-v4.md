@@ -14,3 +14,7 @@ CI [49082210338](https://github.com/naked-singularity/charge-05/actions/runs/490
 
 ## Physical check
 Repeat two attended full automatic runs with same hardware/22uF IN,10uF polymer OUT,330nF MCU, first no load, then known rated load. Set lower ceiling before flashing if load rating requires it. Compare with v3 8.98s median 12V and 22.364s loaded 13.5V; actual time may differ, no guarantees. Compare sampled target peaks, HOLD extrema, REHOLD, VDD, faults/gaps and step cadence using loop deltas, no inference of scope ripple. UART frames can coalesce. No battery/inverter; high load/thermal/load removal/independent protection and stack open.
+
+## Physical results
+
+[Two complete v4 automatic runs](../measurements/2026-12-13-s72-adaptive-v4-autotest.md) DONE, 12V ~7.56s, upper loaded ~20.59s then one REHOLD; observed 10/15/20-loop commands; sampled peaks +14/+11mV. Partial verification only; no hardware/algorithm changes.

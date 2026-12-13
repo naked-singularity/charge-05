@@ -24,3 +24,5 @@
 - [13.12 — Adaptive FB v2: два прогона и анализ выдержки PWM](2026-12-13-s72-adaptive-v2-bench.md)
 
 - [13.12 — Adaptive FB v3: два полных автотеста до 13.5V](2026-12-13-s72-adaptive-v3-autotest.md)
+
+- [13.12 — Adaptive FB v4: два полных автотеста](2026-12-13-s72-adaptive-v4-autotest.md)

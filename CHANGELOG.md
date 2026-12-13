@@ -24,3 +24,5 @@
 - Default autotest ceiling 13.5V (user request); retain 12V override, test both builds and publish default; record two physical v3 automatic runs and final CI.
 
 - Adaptive v4: evidence-based 10/15/20 cadence, elapsed autotest timing, shared ADC/LED and compact transitions, CI PASS. Default13.5. Auto 4060B, no net Flash reduction vs v3.
+
+- Host TUI: separate CURRENT/CONTROL values, muted xterm-256 semantic palette, adaptive 30s OUT/TARGET and effective PWM plots, G toggle, clearer -auto report suffix. Record v4 physical runs; no MCU/OPI code change.
