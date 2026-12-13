@@ -126,7 +126,27 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 #define START_PWM_MAX 2000U
 #define START_QUIET_LOOPS 100U
 #define START_WAIT_LOOPS 40U
-typedef struct { uint16_t anchor; uint8_t quiet, wait; } StartAssist;
+typedef struct { uint16_t anchor, ceiling; uint8_t quiet, wait; } StartAssist;
+/* Six measured unloaded HOLD knots, normalized to VDD=5080mV.
+ * Input is an admitted 100mV target; clamp rather than extrapolate.
+ * Return an integer floor interpolant (not an actuator command). */
+static __attribute__((noinline)) uint16_t map_pwm(uint16_t mv)
+{
+    uint8_t x=(uint8_t)(mv<=10000U?0U:mv>=14500U?45U:(mv-10000U)/100U);
+    if (x<=5U) return 2501U+(uint16_t)x*48U/5U;
+    if (x<=10U) return 2549U+(uint16_t)(x-5U)*36U/5U;
+    if (x<=20U) return 2585U+(uint16_t)(x-10U)*53U/10U;
+    if (x<=30U) return 2638U+(uint16_t)(x-20U)*40U/10U;
+    return 2678U+(uint16_t)(x-30U)*57U/15U;
+}
+#define MAP_MARGIN 128U
+static inline uint16_t map_ceiling(uint16_t target,uint16_t vdd)
+{
+    /* A lower-side approach bound, not a blind jump to a HOLD value.
+       Never increase the reference command for low VDD. */
+    if (vdd<5080U) vdd=5080U;
+    return adc_div((uint32_t)(map_pwm(target)-MAP_MARGIN)*5080UL,vdd);
+}
 static inline uint8_t start_unloaded(uint16_t raw)
 {
     return raw>=2023U && raw<=2073U;
@@ -156,12 +176,13 @@ static inline uint8_t start_ready(const StartAssist *s,uint16_t target,uint16_t 
     return s->quiet>=START_QUIET_LOOPS && target>=mv &&
            (uint16_t)(target-mv)>=700U;
 }
-static inline uint16_t start_begin(StartAssist *s,uint16_t vdd)
+static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint16_t target)
 {
     /* Never exceed 2000 counts, even at lower supply. At higher VDD keep
        commanded gate average <=2000*5.08V/4096 (before divider). */
     uint16_t duty=adc_div((uint32_t)START_PWM_MAX*5080UL,vdd);
     s->quiet=0; s->wait=START_WAIT_LOOPS;
+    s->ceiling=map_ceiling(target,vdd);
     return duty>START_PWM_MAX ? START_PWM_MAX : duty;
 }
 /* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
@@ -172,7 +193,7 @@ static inline uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
     if (!s->wait) return 0;
     if (!target || target<mv || (uint16_t)(target-mv)<250U ||
         voltage_error(mv,s->anchor)>100U || !start_operating_ok(vdd,raw)) {
-        s->wait=0; return 2;
+        s->ceiling=0; s->wait=0; return 2;
     }
     --s->wait;
     return 1;
@@ -218,8 +239,8 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
            (s->valid==2U && target>=ADAPT_UPPER_MV && error<=250U && s->evidence);
 }
 
-static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
-    uint16_t target, uint16_t mv, uint16_t early_mv)
+static __attribute__((unused)) uint16_t auto_next_mapped(Control *s, uint16_t duty,
+    uint16_t target, uint16_t mv, uint16_t early_mv,uint16_t ceiling)
 {
     if (!target || sample_fault(mv,0)) { control_reset(s); return 0; }
     uint8_t stable=early_mv!=UINT16_MAX &&
@@ -299,6 +320,15 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     uint16_t step=error/(2U*gain);
     if (!step) step=1;
     if (step>cap) step=cap;
+    /* Map-assisted low-region acquisition only after earned quiet positive
+       steps. Do not stack commands into an unsettled response, extrapolate
+       the measured map, or use its absolute HOLD value as a command. */
+    if (ceiling>duty && stable && mv<ADAPT_DEAD_MV && mv<target &&
+        error>=700U && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
+        uint16_t room=ceiling-duty;
+        uint16_t probe=room<ADAPT_MAX_STEP?room:ADAPT_MAX_STEP;
+        if (step<probe) step=probe;
+    }
     if (upper) {
         uint8_t probe=(uint8_t)(1U<<s->evidence);
         /* Acquisition gap: keep earned low-response acceleration, but cap
@@ -317,6 +347,13 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
         }
     } else { s->valid=s->evidence=0; }
     return next;
+}
+
+/* Frozen v5 entry point for the existing regression suite. */
+static inline uint16_t auto_next(Control *s,uint16_t duty,uint16_t target,
+                                 uint16_t mv,uint16_t early_mv)
+{
+    return auto_next_mapped(s,duty,target,mv,early_mv,0);
 }
 
 /* Stop-only button: accept the first asserted sample, block ARM until
