@@ -1,0 +1,12 @@
+# 14.12 — exact ADC PASS and lower-range v4 host timeout
+
+Both supplied ZIPs CRC valid. Raw evidence kept by operator, not committed. All timestamps UTC 13.12, local date 14.12.
+
+## Exact ADC, v3
+Archive s72-20261214-000901-787503-20261214-001630-919.zip; 7685 session frames, 5475 auto, 22:09:09.880332..22:14:29.584102, 319.703770s DONE. 28 HOLD acquisitions, no REHOLD; modes HOLD4452/ADJUST890/IDLE133. HOLD error -29..+19mV, interval peak14483mV, final passive8939mV. 12V starts6.896893/6.664463/6.782318s (median6.782318), 14.5V1.568814s. No sampled MCU fault, seq gap, RX error or TX write errors; max interframe62.439ms. End STOP confirmed. Confirms exact ADC build on unloaded bench per operator firmware identification, not loaded/thermal/lease qualification.
+
+## Lower-range v4, failed on host timeout
+Archive s72-20261214-001728-192212-20261214-001753-678.zip; 420 session frames, 31 auto, 22:17:46.215133..22:17:47.948180, 1.733047s FAILED. ARM acknowledged at+0.059s, target10000mV acknowledged at+0.106s. PWM0->297 in increments33, last active+1.687s. VOUT8931..8933mV sampled during ramp, max interval8933mV in auto. No HOLD yet. All31 faults NONE, seq gaps0, RX flags0, TX write errors0, max interframe59.469ms. Remote note `Client or telemetry timeout | PWM 0 confirmed`; seventh command STOP, next frame passive PWM0/target0/unarmed. Telemetry continued to end of archive, not MCU reboot/OVP/LOW/LIMIT or target ACK failure. Host poll combines client PING deadline1.5s and MCU freshness0.75s; continuous valid frames support client timeout as strongest inference, but no historical client PING counters or monotonic ages, so exact cause of lost heartbeat unknown. Do not label 10V regulation failed or change controller based on this short run.
+
+## Follow-up candidate
+Host-only patch 2da23a1: split timeout reasons, add received owner PING count, client age and frozen timeout detail; GUI sends nonblocking flushed PING every0.30s before/after bounded drain when data live, resets ping timer on connect, enables TCP_NODELAY, avoids redundant spinbox minimum writes. No firmware/protocol/threshold changes; same 1.5s client and .75s telemetry timeouts, fail-safe STOP unchanged. Regression tests distinguish deadlines and exercise actual Qt socket PING with v4 samples. Not proven to fix original transient; repeat unloaded AUTO after updating axon/client, inspect new diagnostics if failure recurs. Do not reflash for this patch. No merge. CI pending at initial recording.
