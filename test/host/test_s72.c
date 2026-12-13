@@ -150,6 +150,14 @@ static void test_map_feedback(void)
     assert(map_wait(&s,10000,9300,5080,2100)==2);
     map_reset(&s);
     assert(map_next(&s,2600,12000,11000,10900)==2600);
+    s=(MapControl){.settled=SETTLE_TICKS};
+    assert(map_retarget(&s,2501,10000,10100,9981,9981)==2510);
+    assert(map_retarget(&s,2510,10100,10000,10095,10095)==2501);
+    assert(map_retarget(&s,2501,10000,0,9981,9981)==2501);
+    assert(map_retarget(&s,2501,10000,10300,9981,9981)==2501);
+    assert(map_retarget(&s,2501,10000,10100,9920,9920)==2501);
+    s.settled=0;
+    assert(map_retarget(&s,2501,10000,10100,9981,9981)==2501);
     /* Test the actual new feedback on three full-range targets, three
        synthetic duty shifts, three lags, and two noise levels. */
     const uint16_t targets[]={10000,12000,14500};
@@ -187,15 +195,20 @@ static void test_map_feedback(void)
         Model m={.duty=2301,.q=8933L*256};
         model_reset(&m,1);
         unsigned sum=0;
+        uint16_t old=0;
         for (uint16_t t=10000;t<=14500;t+=100) {
+            m.duty=map_retarget(&m.map,m.duty,old,t,(uint16_t)(m.q/256),m.early);
+            if (old) model_reset(&m,0);
             unsigned n=model_acquire(&m,t,0,lag,6,1,0);
             assert(n && !m.faults); sum+=n;
-            model_reset(&m,0);
+            old=t;
         }
         for (uint16_t t=14400;t>=10000;t-=100) {
+            m.duty=map_retarget(&m.map,m.duty,old,t,(uint16_t)(m.q/256),m.early);
+            model_reset(&m,0);
             unsigned n=model_acquire(&m,t,0,lag,6,1,0);
             assert(n && !m.faults); sum+=n;
-            model_reset(&m,0);
+            old=t;
         }
         printf("INTERP bidirectional sequence lag=%u groups=%u\n",lag,sum);
     }
