@@ -16,7 +16,8 @@ static uint16_t baseline(uint8_t *settled,uint16_t d,uint16_t t,uint16_t m)
     }
     if (m<t && e>150 && d<2430) return d+(2430-d<8?2430-d:8);
     uint16_t step=e>250?4:e>100?2:1;
-    return m>t ? (d>step?d-step:0) : (d>COUNTS-step?COUNTS:d+step);
+    if (m>t) return d>step ? (uint16_t)(d-step) : 0;
+    return d>COUNTS-step ? (uint16_t)COUNTS : (uint16_t)(d+step);
 }
 /* Synthetic piecewise-linear equilibrium, approximated from dynamic log
  * pairs near 12V, extrapolated above. NOT a measured static plant map. */
@@ -63,6 +64,7 @@ int main(void)
         Result b=simulate(0,taus[i],shift,load,noise,12000);
         printf("tau=%.2f shift=%d load=%d noise=%u adaptive=%.3fs peak=%.1fmV baseline=%.3fs peak=%.1fmV\n",
                taus[i],shift,load,noise,a.ticks*.235,a.peak,b.ticks*.235,b.peak);
+        fflush(stdout);
         assert(a.ticks && b.ticks && a.ticks<b.ticks);
         assert(a.peak<=12100);
     }
