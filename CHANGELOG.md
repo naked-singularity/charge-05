@@ -34,3 +34,5 @@
 - ACS712 bench input moved from PA7 (5) to PB0 (9/AIN11); protocol unchanged, production pinout unchanged; document physical pin numbers.
 
 - Unified Qt monitor default: all measurements, control/rolling diagnostics, event log, reports and 2×2 plots in one window. One TCP socket, no child graph process, --terminal fallback, --no-log graphs in RAM. No MCU/OPI changes.
+
+- Move monitor to root monitor/, local ignored venv/data, scripts/opi/tests, one-command CLI including managed SSH tunnel; New session rotates logs and clears dashboard without disconnecting or resetting MCU.

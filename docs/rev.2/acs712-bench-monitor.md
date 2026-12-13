@@ -20,14 +20,12 @@ First record zero-current stable 10–20s (no load, sensor powered), then known 
 
 From root, pull rev-2. Upgrade decoder on existing axon before reconnecting the new firmware:
 
-    scp experiments/rev2-fb-bench/uart_decode.py axon:/tmp/charge05-uart-decode.py
+    scp monitor/opi/uart_decode.py axon:/tmp/charge05-uart-decode.py
     ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'
 
-No overlay or UART0/service config change. Disconnect direct PB2→OPI signal before UPDI, upload s72-uart, reconnect safely. See [UART](fb-bench-uart.md). Unified Qt monitor is default, same entrypoint and session/report format. CURRENT/POWER show EST, CONTROL shows ACS_SUM instead of ADJ, rolling I. Install local venv if absent:
+No overlay or UART0/service config change. Disconnect direct PB2→OPI signal before UPDI, upload s72-uart, reconnect safely. See [UART](fb-bench-uart.md). Unified Qt monitor is default, same entrypoint and session/report format. CURRENT/POWER show EST, CONTROL shows ACS_SUM instead of ADJ, rolling I. Launch (local venv and SSH auto):
 
-    python3 -m venv ~/.local/share/charge05-graphs
-    ~/.local/share/charge05-graphs/bin/python -m pip install -r experiments/rev2-fb-bench/requirements-graphs.txt
-    ~/.local/share/charge05-graphs/bin/python experiments/rev2-fb-bench/uart_tui.py --snapshots
+    ./monitor/run
 
 Existing --graphs invocation still works (same one window); --terminal is stdlib text fallback. Qt window: left values/control/rolling; right 2×2 OUT/TARGET+extrema, I, P, PWM; bottom scrollable event log, footer session and report/counters. Resize splitters, 15/30/60/120/300s view, Follow and EMA toggles; P pause display (recording continues), S snapshots, Q close/finalize. Open session folder button. Source timestamp/sequence gaps break plots. EMA tau0.18s, raw and extrema preserved. Graphs operate on same validated samples in memory even --no-log, no second TCP connection or file-tail process. For saved logs only, uart_graphs.py <path> remains available. GUI view not safety protection. 
 CI [49093053686](https://github.com/naked-singularity/charge-05/actions/runs/49093053686) PASS (25 Python tests incl current extension, graph series/smoothing/gaps, partial writes, launch; C host and AVR builds). Flash manual3896/4096 B, auto12/13.5 4046/4096 B, CAL LOCK2488B, static SRAM70/71B. No real Qt window/GPU/Wayland smoke test in this CI; actual sensor, timing, stack and physical calibration pending.
@@ -35,3 +33,5 @@ CI [49093053686](https://github.com/naked-singularity/charge-05/actions/runs/490
 13.12: перенос ACS712 с PA7 (5) на PB0 (9/AIN11). Если decoder уже обновлён для ACS712, повторное обновление axon или TUI не требуется: wire contract тот же. CI 49095198220 PASS (3898/4048 B Flash).
 
 13.12: one Qt window supersedes original dual-window design; firmware and bridge unchanged. See [monitor](fb-bench-platformio-monitor.md).
+
+Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, clears history/counters and rotates recording without disconnecting. `--no-tunnel` if existing SSH tunnel. No new decoder update needed after relocation.

@@ -49,3 +49,5 @@
 13.12: ACS712 bench pin changed to PB0 (9/AIN11) by user, same telemetry/algorithm. Next physical calibration.
 
 13.12: unified Qt monitor per user request; no firmware/decoder changes, one-window values/graphs/journal, same reports. Next ACS calibration and bench tests.
+
+13.12: monitor moved to root monitor/, self-contained CLI and session rotation; no hardware changes.

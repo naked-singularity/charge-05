@@ -686,8 +686,8 @@ def main():
         # Line-sized writes are flushed to the OS on each record.
         hold_path = path.with_name(path.stem + "-hold.jsonl")
         with path.open("xb", buffering=0) as raw, hold_path.open("xb", buffering=0) as hold_log:
+            print(f"Session directory: {path.parent}\nRaw JSONL: {path}\nHOLD timing: {hold_path}",flush=True)
             launch(args, path, raw, hold_log)
-        print(f"Session directory: {path.parent}\nRaw JSONL: {path}\nHOLD timing: {hold_path}")
     else:
         launch(args, None, None)
 

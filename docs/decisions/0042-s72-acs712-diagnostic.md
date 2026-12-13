@@ -15,3 +15,7 @@
 ## Уточнение UI 13.12
 
 Пользователь просит одно окно; вместо child Qt file-tail для live режима `uart_tui.py` запускает единый Qt dashboard с QTcpSocket, общими State/Lines/HoldTiming/TestReports и History. Qt optional только для --terminal fallback, default GUI. --no-log works in-memory; old --graphs accepted as alias. Offline viewer remains separate only for saved log. Supersedes original dual-window UI decision, no change to wire/firmware/pin choice. Offscreen Qt CI added, native Wayland appearance remains to be checked.
+
+## Уточнение организации клиента 13.12
+
+Пользователь запросил отдельную папку, CLI и New session. `monitor/` contains GUI, OPI assets, scripts, tests, local venv/data. CLI owns one SSH tunnel unless --no-tunnel. Rotate only recording/session state; no MCU command, no protocol change. On active auto run confirm interruption of report (not MCU); preserve old data. Production firmware unchanged.

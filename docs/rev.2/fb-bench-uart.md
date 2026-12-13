@@ -6,7 +6,7 @@
 
 До соединения сигнала и при выключенном/отсоединённом стенде:
 1. Проверить отсутствие SPI1/другого владельца PA14, остановить другие UART monitor/getty. В /boot/armbianEnv.txt убрать штатный uart3 из overlays, если он был, чтобы не было двух overlay на одни пины. Не отключать остальные нужные overlays.
-2. Скопировать uart3-rx-pullup.dts из experiments/rev2-fb-bench на OPI; sudo armbian-add-overlay uart3-rx-pullup.dts; проверить user_overlays=uart3-rx-pullup, reboot. Overlay включает UART3, только PA14 mux uart3 с bias-pull-up (3.3V), PA13 TX не используется. Требуется Armbian H3 DT с символами pio/uart3; если не компилируется/не применён, не соединять. Не пытаться менять pull через gpiod при UART mux.
+2. Скопировать uart3-rx-pullup.dts из monitor/opi на OPI; sudo armbian-add-overlay uart3-rx-pullup.dts; проверить user_overlays=uart3-rx-pullup, reboot. Overlay включает UART3, только PA14 mux uart3 с bias-pull-up (3.3V), PA13 TX не используется. Требуется Armbian H3 DT с символами pio/uart3; если не компилируется/не применён, не соединять. Не пытаться менять pull через gpiod при UART mux.
 3. ls -l /dev/ttyS*; sudo mount -t debugfs debugfs /sys/kernel/debug (если не смонтирован); sudo grep -H PA14 /sys/kernel/debug/pinctrl/*/pinmux-pins /sys/kernel/debug/pinctrl/*/pinconf-pins. Проверить UART3 и pull-up; на физическом pin10 относительно pin6 DMM должен показать ~3.3V без MCU. Нумерация /dev/ttyS3 предполагается, проверить. Если pull не включён или фронты слабые — не подключать 5V push-pull, решить DT либо использовать внешний 4.7k к 3.3V.
 4. При необходимости sudo systemctl stop serial-getty@ttyS3.service; sudo fuser -v /dev/ttyS3. Не использовать старый T1 monitor.
 
@@ -17,7 +17,7 @@ USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull)
 
 ## Запись
 
-На OPI из каталога experiments/rev2-fb-bench:
+На OPI из каталога monitor/opi:
     sudo stty -F /dev/ttyS3 9600 cs8 -cstopb -parenb -crtscts -ixon -ixoff raw -echo clocal cread
     sudo python3 -u uart_decode.py < /dev/ttyS3 | tee -a s72.jsonl
 Если нет прав на redirect, использовать sudo sh -c 'python3 -u uart_decode.py < /dev/ttyS3' | tee -a s72.jsonl. Остановить Ctrl-C. Не cat бинарные кадры. Python stdlib; CRC-8, поиск sync, JSONL с UTC временем приёма, sequence gap (при reset также меняется seq). Logs не коммитить. UART 9600 8N1.
@@ -51,7 +51,7 @@ PA4/AIN4 (SOIC pin2) через последовательный 1k → FB_GATE 
 
 ## INTREF UART v2
 
-Основной s72-uart: A5 5B, 32 bytes. Первые 24 payload bytes идентичны v1; затем LE u16 vdd_mv, LE u16 intref_sum (16 samples), u8 flags (bit0 ADC_CALIBRATED), CRC8 over all 29 payload bytes. Sentinel 65535; v1 A5 5A/27 bytes только исторический формат. Decoder автоматически читает оба; старый OPI decoder не читает v2. Обновить только decoder на существующем OPI, не сбрасывать UART0/overlay/service config: из корня repo `scp experiments/rev2-fb-bench/uart_decode.py axon:/tmp/charge05-uart-decode.py`, затем `ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'`. Использовать фактический SSH host alias. Перезапустить TUI. JSONL добавляет vdd_mv/intref_sum/adc_calibrated (null для v1); TUI показывает также adc_sum. [Калибровка](../calibration.md). UART sample rate и ADC timing требуют измерения; не менять прямое OD подключение.
+Основной s72-uart: A5 5B, 32 bytes. Первые 24 payload bytes идентичны v1; затем LE u16 vdd_mv, LE u16 intref_sum (16 samples), u8 flags (bit0 ADC_CALIBRATED), CRC8 over all 29 payload bytes. Sentinel 65535; v1 A5 5A/27 bytes только исторический формат. Decoder автоматически читает оба; старый OPI decoder не читает v2. Обновить только decoder на существующем OPI, не сбрасывать UART0/overlay/service config: из корня repo `scp monitor/opi/uart_decode.py axon:/tmp/charge05-uart-decode.py`, затем `ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'`. Использовать фактический SSH host alias. Перезапустить TUI. JSONL добавляет vdd_mv/intref_sum/adc_calibrated (null для v1); TUI показывает также adc_sum. [Калибровка](../calibration.md). UART sample rate и ADC timing требуют измерения; не менять прямое OD подключение.
 
 Актуальный ADC s72-uart: 6.8k/2.2k (1%)/100nF, INTREF_MV=2498. UART v2 wire contract не изменён, повторно обновлять OPI decoder не нужно.
 

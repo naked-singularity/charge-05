@@ -7,3 +7,5 @@ S72 UART v2 (32 B, A5 5B, CRC-8/ATM), 9600 8N1, Open Drain TX PB2, только 
 13.12 extension: flags byte30 bit3 marks raw ACS712 sum4 in word16 (previous ADJ); decoder emits current_adc_sum/current_ma/power_mw/current_calibrated, old frames retain ADJ, new current is nominal EST only. [Contract and update](rev.2/acs712-bench-monitor.md).
 
 13.12: `uart_tui.py` — штатный единый Qt monitor (без второго процесса/окна), `--terminal` запасной режим. LiveState использует общий State/Lines/отчёты; графики работают даже с `--no-log` из принятых валидных кадров. Protocol/decoder unchanged.
+
+Штатный запуск `./monitor/run`, код клиента в `monitor/`, decoder/bridge в `monitor/opi/`. New session завершает предыдущий отчёт без сброса MCU/TCP; raw and wire contract unchanged.

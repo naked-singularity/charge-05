@@ -6,7 +6,7 @@
 
 Из корня репозитория на актуальной rev-2 (скрипты остаются в каталоге инструментов):
 
-    cd experiments/rev2-fb-bench
+    cd monitor/scripts
     bash monitor-install.sh user@axon
 
 Заменить user@axon на действительный SSH destination (можно axon, если настроен SSH config). Требуются SSH/scp, на OPI python3, systemd и dialout; sudo запрашивается на OPI. Git на OPI не нужен. Скрипт копирует только необходимые файлы, устанавливает systemd unit и программу, не запускает сервис автоматически; при обновлении останавливает активный сервис. При необходимости sudo apt install python3 openssh-server на OPI.
@@ -45,7 +45,7 @@
 
 Оставить терминал открытым. Из корня репозитория запустить:
 
-    python3 experiments/rev2-fb-bench/uart_tui.py --snapshots
+    ./monitor/run --no-tunnel
 
 PlatformIO Monitor не нужен: UART читает OPI bridge, TUI сохраняет полученный JSONL локально. При закрытии TUI данные не сохраняются на OPI. Upload остаётся отдельным /dev/ttyUSB0, перед ним отключить прямой провод PB2→OPI; после безопасного подключения TUI переподключится при необходимости. При обрыве SSH заново запустить туннель. Connection refused: проверить сервис, SSH LocalForward и TCP 8765. Не использовать Set Fuses/Burn Bootloader.
 
@@ -90,21 +90,21 @@ PlatformIO Monitor не нужен: UART читает OPI bridge, TUI сохра
 
 Из корня rev-2 при уже работающем SSH-туннеле:
 
-    python3 experiments/rev2-fb-bench/uart_tui.py --snapshots
+    ./monitor/run --no-tunnel
 
 Не требует pip, использует curses/stdlib, рекомендуемый размер >= 100x30 (минимум 60x23, при узком окне длинные поля обрезаются). Единственный штатный клиент мониторинга; Upload отдельно, с прежними правилами безопасного физического соединения. Ничего не отправляет MCU. OPI service и протокол не меняются.
 
 Верх: CURRENT VALUES (OUT/TARGET, ERROR/PWM, MODE/FAULT, TO HOLD/REHOLD), затем CONTROL VALUES (VGS/ADJ, ADC/INTREF, VDD/CAL, effective PWM, sequence/settled/boot/frozen). Приглушённая палитра xterm-256 на штатном фоне терминала, 8-color/mono fallback. OUT нейтральный в IDLE, оранжевый при регулировании, зелёный в HOLD; ERROR синий при <=25mV (<=45mV в HOLD), оранжевый вне окна; активный TARGET синий, fault красный, stale значения серые. Цвет не заменяет режим и не является защитой. Средняя часть: rolling 5s min/max/PP из всех пришедших кадров (OUT учитывает interval_min/max; это не осциллограф), частота приёма, возраст последнего кадра, счётчики. Низ: события (смена режима, fault, target, PWM, boot, frozen, seq gap/reset, разрыв/возврат связи), при желании секундные снимки. Gap counter считает сообщения о gap/reset, не число потерянных пакетов. Старые значения помечаются как неактуальные через 2s без кадров; при разрыве очистка rolling окна, reconnect раз в 2s. Сводки и UI не являются защитой. Не делать вывод о безопасности по HOLD.
 
-Клавиши: P пауза/возврат отрисовки (приём, таймер и запись продолжаются); Q/Esc выход; Space пауза/возврат автопрокрутки нижней области (приём и запись продолжаются); стрелки/PgUp/PgDn прокрутка, End к текущим событиям; S включить/выключить секундные снимки; G включить/выключить графики. Журнал в памяти ограничен 1000 строк, полные входящие JSONL записи по умолчанию сохраняются в charge05-data/s72-<timestamp>/s72-<timestamp>.jsonl (игнорируется Git), отдельная папка каждого запуска, без накопления между сессиями. Неполные/слишком большие записи отбрасываются с предупреждением. При необходимости:
+Клавиши: P пауза/возврат отрисовки (приём, таймер и запись продолжаются); Q/Esc выход; Space пауза/возврат автопрокрутки нижней области (приём и запись продолжаются); стрелки/PgUp/PgDn прокрутка, End к текущим событиям; S включить/выключить секундные снимки; G включить/выключить графики. Журнал в памяти ограничен 1000 строк, полные входящие JSONL записи по умолчанию сохраняются в monitor/charge05-data/s72-<timestamp>/s72-<timestamp>.jsonl (игнорируется Git), отдельная папка каждого запуска, без накопления между сессиями. Неполные/слишком большие записи отбрасываются с предупреждением. При необходимости:
 
-    python3 experiments/rev2-fb-bench/uart_tui.py --snapshots
-    python3 experiments/rev2-fb-bench/uart_tui.py --log charge05-data/experiment.jsonl
-    python3 experiments/rev2-fb-bench/uart_tui.py --no-log
+    ./monitor/run --no-tunnel
+    ./monitor/run --no-tunnel --log monitor/charge05-data/experiment.jsonl
+    ./monitor/run --no-tunnel --no-log
 
 При отсутствии туннеля запустить в другом терминале:
 
-    bash experiments/rev2-fb-bench/monitor-tunnel.sh axon
+    ./monitor/run tunnel axon
 
 Тесты: test_uart_tui.py в существующем discovery test_uart*.py; покрытие фрагментации TCP, JSONL, окна, null, stale, reconnect state, событий и паузы. Реальный терминал/SSH/OPI ещё требуют проверки.
 
@@ -134,14 +134,20 @@ CI 49086043436 PASS: 21 Python tests; mock terminal layout and colors, graphs an
 
 ### Папка сессии (13.12)
 
-Каждый запуск TUI при включённой записи создаёт уникальную папку `charge05-data/s72-<timestamp>/` (при совпадении имени добавляется номер). Общий raw/HOLD и все `*-auto.*` данного запуска остаются в ней, в том числе при нескольких автотестах или переподключении. `--log charge05-data/experiment.jsonl` теперь задаёт родительский каталог и имя raw внутри новой папки; не дописывает старый файл. `--no-log` не создаёт папку. Старые файлы не перемещаются. Footer и вывод после выхода показывают папку. Ручные тесты: присылать полный raw без `-hold`; авто: raw `*-auto.jsonl` и `*-auto.summary.json`; можно прислать папку архивом.
+Каждый запуск TUI при включённой записи создаёт уникальную папку `monitor/charge05-data/s72-<timestamp>/` (при совпадении имени добавляется номер). Общий raw/HOLD и все `*-auto.*` данного запуска остаются в ней, в том числе при нескольких автотестах или переподключении. `--log monitor/charge05-data/experiment.jsonl` теперь задаёт родительский каталог и имя raw внутри новой папки; не дописывает старый файл. `--no-log` не создаёт папку. Старые файлы не перемещаются. Footer и вывод после выхода показывают папку. Ручные тесты: присылать полный raw без `-hold`; авто: raw `*-auto.jsonl` и `*-auto.summary.json`; можно прислать папку архивом.
 
 13.12: ACS712 monitoring update requires decoder on axon, no overlay or service reconfiguration. Current/power EST, ACS_SUM replaces ADJ for new packets. CI 49093053686 PASS; GUI actual display not tested.
 
 ## Единый Qt-монитор (актуально)
 
-По запросу пользователя отдельное окно графиков и curses live display объединены. Запуск из корня: `~/.local/share/charge05-graphs/bin/python experiments/rev2-fb-bench/uart_tui.py --snapshots`. Предыдущий флаг `--graphs` оставлен совместимым, не открывает второго окна. Для терминала без Qt: `python3 experiments/rev2-fb-bench/uart_tui.py --terminal --snapshots`. G в текстовом режиме удалён; отдельный `uart_graphs.py <log>` предназначен только для просмотра логов. Старые инструкции выше про отдельные графики, G и --no-log несовместимость с графиками исторические.
+По запросу пользователя отдельное окно графиков и curses live display объединены. Запуск из корня: `~/.local/share/charge05-graphs/bin/python experiments/rev2-fb-bench/uart_tui.py --snapshots`. Предыдущий флаг `--graphs` оставлен совместимым, не открывает второго окна. Для терминала без Qt: `./monitor/run --terminal`. G в текстовом режиме удалён; отдельный `uart_graphs.py <log>` предназначен только для просмотра логов. Старые инструкции выше про отдельные графики, G и --no-log несовместимость с графиками исторические.
 
 В Qt окно 1320×740, минимальный размер 940×560 (с учётом window manager). Разделители регулируются мышью. Слева текущие OUT/TARGET/I/P, ERROR/PWM/MODE/FAULT, TO HOLD/REHOLD, VGS/ACS/ADC/VDD/effective PWM, seq/loop/flags, rolling5s; справа 2×2 графики с raw, extrema, EMA; снизу журнал, состояние отчёта и папка. Follow/EMA/15–300s, pause P (только дисплей), S snapshots, Q выход с завершением отчётов. Один read-only QTcpSocket, 2s retry, State/Lines/отчёты те же. `--no-log` сохраняет графики в памяти, не создаёт файлов. Настройку OPI и прошивку не менять. 
 
 [CI 49098151545](https://github.com/naked-singularity/charge-05/actions/runs/49098151545) PASS: 25 regression tests, 2 Qt offscreen tests, all AVR builds. Native Wayland appearance not tested.
+
+## CLI и сброс сессии (актуально)
+
+Из корня `./monitor/run` автоматически создаёт локальную `.venv` при первом запуске, открывает собственный SSH-туннель к axon (локальный 8765), запускает одно Qt окно; закрывает только свой туннель при выходе. Для существующего туннеля `./monitor/run --no-tunnel`. `./monitor/run init`, `./monitor/run install-opi axon`, `./monitor/run view FILE`, `./monitor/run --help`. Установка OPI не нужна при обновлении только клиента. Старые логи/venv остаются на месте. Скрипты и OPI файлы в monitor/scripts и monitor/opi. [CLI](../../monitor/README.md).
+
+New session в нижней панели: завершение старых файлов, отдельный новый каталог, обнуление отображения, графиков, счётчиков, rolling и HOLD. TCP остаётся открытым; полная строка относится к сессии в которой завершена. При активном автотесте подтверждение, старый отчёт status=session reset, MCU продолжает работу; для нового полноценного автоотчёта нужен наблюдаемый TEST_START. --no-log сбрасывает только RAM. Не удаляет старые данные.

@@ -7,7 +7,7 @@
 - Обычная `pio run -e s72-uart`, автоматическая `pio run -e s72-autotest`. Default env остаётся s72-uart. Перед UPDI отсоединить прямой UART; не менять fuse. По указанию пользователя default `S72_TEST_MAX_MV=13500U` в platformio.ini. При нагрузке на 12V заменить на `12000U` до сборки; верхний диапазон лишь без нагрузки или с подтверждённым рейтингом нагрузки. Не использовать LED неизвестного рейтинга выше 12V.
 - После boot/grace ждёт короткого нажатия (на отпускании) с duty=0/target=0. LED прежний IDLE. Три перехода 0→12V, каждый выдержка HOLD 40 control ticks (~9.4s) подряд, между ними IDLE 10 ticks (~2.35s). Если выбран расширенный диапазон, после третьей выдержки последовательные +100mV до S72_TEST_MAX_MV, каждый HOLD 40 ticks. На любой стадии acquisition+hold timeout 260 ticks (~61s, зависит от loop timing), без HOLD не повышает target, завершает FAILED. После нормального завершения сброс PWM/target=0 и выдержка IDLE 10 ticks, TEST_END, LED постоянный. Во время теста LED ~100ms on/off независимо от режима; в телеметрии обычные HOLD/ADJUST/LIMIT сохранены. FAILED — два коротких импульса, fault сохраняет прежний код LED. Длинное нажатие во время теста прекращает тест, после DONE/FAILED начинает новый автоматически; fault остаётся latched, кнопкой не снимается. CAL LOCK не стартует. Нет автономной квалификации.
 - Дополнение UART v2 без изменения длины/CRC: event bits 6/7 TEST_START/TEST_END, byte30 bit7=autotest, bits1–2 state READY/RUNNING/DONE/FAILED, bit0 ADC_CALIBRATED прежний. Обновить decoder на OPI штатным monitor-install.sh **без overlay**, затем start service, сохранить UART_DEVICE=/dev/ttyS0. Старый decoder игнорирует дополнительные bits, поэтому необходим update для отчётов. Старые firmware остаются совместимы. TUI сохраняет общий raw/HOLD и автоматически отдельный `*-auto.jsonl`, `*-auto-hold.jsonl`, `*-auto.summary.json` на каждый наблюдаемый TEST_START. Разрыв/потеря/ошибка/boot прекращают отдельный отчёт как incomplete, без выдуманного старта при attach mid-run; TEST_END + DONE означает завершение последовательности, не независимая аппаратная верификация. FAILED включает timeout/ручное прекращение; fault отдельно. TUI не останавливается автоматически, Q по желанию. --no-log отключает все отчёты.
-- Запуск TUI прежний: `python3 experiments/rev2-fb-bench/uart_tui.py --snapshots`. Отдельные файлы создаются при включённом логировании. Сравнивать TO HOLD, REHOLD, OUT interval extrema, fault, gaps, load/DMM; не считать host timestamps или ADC заменой осциллографу.
+- Запуск TUI прежний: `./monitor/run`. Отдельные файлы создаются при включённом логировании. Сравнивать TO HOLD, REHOLD, OUT interval extrema, fault, gaps, load/DMM; не считать host timestamps или ADC заменой осциллографу.
 
 ## Питание
 
@@ -33,8 +33,10 @@ CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/490
 
 13.12: формат имён новых отчётов `*-auto.*`; присылать raw `*-auto.jsonl` + `*-auto.summary.json` на каждый тест, sidecar `*-auto-hold.jsonl` опционален. [TUI](fb-bench-platformio-monitor.md). Старые `*-test-*` не переименовываются.
 
-Все отчёты одного запуска клиента теперь внутри отдельной папки `charge05-data/s72-<timestamp>/`; несколько TEST_START создают отдельные файлы в той же папке. Прежние имена `*-auto.*` сохранены. Старые файлы не перемещаются.
+Все отчёты одного запуска клиента теперь внутри отдельной папки `monitor/charge05-data/s72-<timestamp>/`; несколько TEST_START создают отдельные файлы в той же папке. Прежние имена `*-auto.*` сохранены. Старые файлы не перемещаются.
 
 ACS712 diagnostics shared with manual (ADR-0042), update decoder before flash; raw current in JSONL, no current feedback. CI 49093053686 PASS 4046B both ceilings. [Setup](acs712-bench-monitor.md).
 
 Единое Qt окно по умолчанию; `--graphs` совместим, `--terminal` запасной режим. Имена и форматы отчётов без изменений. См. [монитор](fb-bench-platformio-monitor.md).
+
+New session during RUNNING requires confirmation; old report finalized as session reset, no MCU abort; a complete new report needs next TEST_START.
