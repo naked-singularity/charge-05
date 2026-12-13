@@ -36,3 +36,5 @@ CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/490
 Все отчёты одного запуска клиента теперь внутри отдельной папки `charge05-data/s72-<timestamp>/`; несколько TEST_START создают отдельные файлы в той же папке. Прежние имена `*-auto.*` сохранены. Старые файлы не перемещаются.
 
 ACS712 diagnostics shared with manual (ADR-0042), update decoder before flash; raw current in JSONL, no current feedback. CI 49093053686 PASS 4046B both ceilings. [Setup](acs712-bench-monitor.md).
+
+Единое Qt окно по умолчанию; `--graphs` совместим, `--terminal` запасной режим. Имена и форматы отчётов без изменений. См. [монитор](fb-bench-platformio-monitor.md).

@@ -2,10 +2,9 @@
 import time
 from pathlib import Path
 
+from PySide6 import QtCore, QtGui, QtWidgets, QtNetwork
 import numpy as np
 import pyqtgraph as pg
-from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
-from PySide6 import QtNetwork
 
 from uart_tui import State, Lines, voltage, signed, number, current_text, value_styles
 from uart_graphs import History, create_plots, render_plots
@@ -55,6 +54,11 @@ class Receiver:
         self.attempted=False
         self.retry=0.0
         self.started=0.0
+        self.socket.connected.connect(self.on_connected)
+
+    def on_connected(self):
+        self.lines=Lines()
+        self.state.link(True,"TCP connected; waiting for data")
 
     def drain(self,now):
         for _ in range(32):
@@ -64,7 +68,7 @@ class Receiver:
             if not data:
                 break
             for line in self.lines.feed(data):
-                self.state.ingest(line,now,self.raw)
+                self.state.ingest(line,time.monotonic(),self.raw)
 
     def tick(self):
         now=time.monotonic()
@@ -72,8 +76,7 @@ class Receiver:
         S=QtNetwork.QAbstractSocket.SocketState
         if st==S.ConnectedState:
             if not self.state.connected:
-                self.lines=Lines()
-                self.state.link(True,"TCP connected; waiting for data")
+                self.on_connected()
             self.drain(now)
         elif st==S.UnconnectedState:
             if self.attempted:
@@ -128,6 +131,7 @@ class Dashboard(QtWidgets.QWidget):
         outer.setSpacing(5)
         bar=QtWidgets.QHBoxLayout()
         self.status=QtWidgets.QLabel("DISCONNECTED")
+        self.status.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
         bar.addWidget(self.status,1)
         self.pause=QtWidgets.QCheckBox("Pause display")
         self.snapshots=QtWidgets.QCheckBox("1s snapshots")
@@ -165,7 +169,10 @@ class Dashboard(QtWidgets.QWidget):
                 label=QtWidgets.QLabel(name)
                 label.setStyleSheet("color:#8a8a8a")
                 val=QtWidgets.QLabel("--")
+                val.setTextFormat(QtCore.Qt.TextFormat.PlainText)
                 val.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
+                if key=="hold":
+                    val.setWordWrap(True)
                 if big:
                     font=val.font()
                     font.setPointSize(15)
@@ -214,6 +221,8 @@ class Dashboard(QtWidgets.QWidget):
         vertical.setSizes([560,130])
         footer=QtWidgets.QHBoxLayout()
         self.session=QtWidgets.QLabel()
+        self.session.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.session.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
         self.session.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         footer.addWidget(self.session,1)
         folder=QtWidgets.QPushButton("Open session folder")
@@ -247,6 +256,7 @@ class Dashboard(QtWidgets.QWidget):
         age=s.age(now)
         paused=self.pause.isChecked()
         set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | READ ONLY"),"warn" if paused or not live else "ok")
+        self.status.setToolTip(self.status.text())
         if paused:
             return
         r=s.row
@@ -287,6 +297,7 @@ class Dashboard(QtWidgets.QWidget):
             self.last_event=s.event_count
         report=s.tests.run_path
         self.session.setText((self.path.parent.name+(" | AUTO: "+report.name if report else "") if self.path else "Recording disabled")+f" | Frames {s.total} | gaps/resets {s.gaps} | invalid {s.invalid} | boots {s.resets}")
+        self.session.setToolTip((str(self.path.parent.resolve())+"\\n" if self.path else "")+self.session.text())
 
 
 def run_gui(args,path,raw,hold_log=None):

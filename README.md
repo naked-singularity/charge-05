@@ -29,12 +29,14 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 
 В отдельном терминале `bash experiments/rev2-fb-bench/monitor-tunnel.sh axon`, затем:
 
-    python3 experiments/rev2-fb-bench/uart_tui.py --snapshots
+    ~/.local/share/charge05-graphs/bin/python experiments/rev2-fb-bench/uart_tui.py --snapshots
 
 UART bridge/SSH обязательны; PlatformIO используется только для сборки и UPDI. TUI создаёт отдельную папку `charge05-data/s72-<timestamp>/` для каждого запуска и сохраняет raw JSONL, HOLD и все автотесты внутри. [Инструкция](docs/rev.2/fb-bench-platformio-monitor.md).
 
 Отдельный явно запрошенный профиль `s72-autotest`: автоматические испытания, кнопка, LED и отчёты TUI. [Инструкция](docs/rev.2/fb-autotest.md). По умолчанию до 13.5V; для нагрузки на 12V изменить S72_TEST_MAX_MV=12000U в platformio.ini перед сборкой.
 
-TUI: `G` открывает/закрывает отдельное Qt окно графиков (опционально `--graphs` при запуске), `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
+Единое Qt-окно: значения, графики 2×2, управление отображением и журнал. `--terminal` — текстовый запасной режим без графиков, `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
 
 ACS712-20A diagnostic: PB0/pin9 (AIN11), current/power EST and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).
+
+Установка Qt (если venv ещё нет): `python3 -m venv ~/.local/share/charge05-graphs`, затем `~/.local/share/charge05-graphs/bin/python -m pip install -r experiments/rev2-fb-bench/requirements-graphs.txt`. Старый параметр `--graphs` совместим. Для работы без Qt используйте `python3 experiments/rev2-fb-bench/uart_tui.py --terminal --snapshots`.

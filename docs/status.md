@@ -115,3 +115,5 @@
 - 13.12: [ACS712 diagnostic and Qt graphs](rev.2/acs712-bench-monitor.md), ADR-0042, CI 49093053686 PASS; manual3896B, auto4046B; 25 Python tests. Requires decoder update on axon and flash current firmware, current/power uncalibrated EST. Physical calibration and actual Qt/Wayland render open, no controller changes.
 
 - 13.12: по последнему указанию пользователя ACS712 стенда перенесён с PA7 (5) на PB0 (9/AIN11), PB1 (8) без назначенной функции в прошивке; production карта без изменений. Протокол UART, decoder/TUI, регулятор и калибровка неизменны. CI pending; физический монтаж/калибровка открыты.
+
+- 13.12: unified Qt dashboard replaces separate TUI and graphics windows, shared validated telemetry and reports, optional text-only fallback `--terminal`. No changes to firmware/decoder. CI pending, local Wayland appearance open.

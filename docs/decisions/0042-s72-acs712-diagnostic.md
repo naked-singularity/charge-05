@@ -11,3 +11,7 @@
 ## Уточнение 13.12: физический вход ACS712
 
 Последнее явное указание пользователя: ACS712-20A → PB0/AIN11, SOIC-14 ножка 9, I²C на стенде не нужен. Заменяет только PA7 в исходном решении выше. PB1 (8/AIN10) упомянут пользователем как вход для датчика, но назначение не определено однозначно; firmware его не конфигурирует. PA7 (5/AIN7) свободен на стенде. Production ADR-0021/0022 остаются без изменения. Не менять UART/ADC arithmetic/cadence/control. Всегда указывать физические номера ножек в инструкциях. CI pending, физический тест открыт.
+
+## Уточнение UI 13.12
+
+Пользователь просит одно окно; вместо child Qt file-tail для live режима `uart_tui.py` запускает единый Qt dashboard с QTcpSocket, общими State/Lines/HoldTiming/TestReports и History. Qt optional только для --terminal fallback, default GUI. --no-log works in-memory; old --graphs accepted as alias. Offline viewer remains separate only for saved log. Supersedes original dual-window UI decision, no change to wire/firmware/pin choice. Offscreen Qt CI added, native Wayland appearance remains to be checked.

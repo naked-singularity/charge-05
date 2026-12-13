@@ -29,6 +29,9 @@ class GUI(unittest.TestCase):
                 w=Dashboard(args,s,path)
                 w.resize(1000,600)
                 w.show()
+                self.app.processEvents()
+                self.assertLessEqual(w.width(),1000)
+                self.assertLessEqual(w.height(),600)
                 recv=Receiver(args,s,raw)
                 def wait(predicate):
                     deadline=time.monotonic()+3

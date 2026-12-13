@@ -108,3 +108,5 @@
 - ACS712 extension and Qt graphs [CI 49093053686](https://github.com/naked-singularity/charge-05/actions/runs/49093053686) PASS, 25 Python tests including wire flag/legacy decode, raw/EMA continuity/partial lines/child process, all C host and AVR builds. 3896/4046B Flash, SRAM70/71; Qt rendering itself not exercised, no physical sensor tests or stack/timing validation.
 
 - 13.12: ACS712 bench moved to PB0/pin9/AIN11; host UART initialization assertion updated, full CI pending. No changes to control, wire format or calibration.
+
+- Unified Qt monitor: offscreen smoke test for 1000×600, real loopback TCP, current/power values, pause still records, HOLD/autotest summary, disconnect, invalid-record graph gap. Initial CI 49098027712 failed on missing libEGL.so.1, stdlib tests PASS; added headless Qt system libraries. Retest pending.

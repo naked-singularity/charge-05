@@ -47,3 +47,5 @@
 13.12: [ACS712-20A diagnostic and graphics](acs712-bench-monitor.md) implemented by user request, next zero/gain calibration and variable-load log. No new regulation or charging behavior.
 
 13.12: ACS712 bench pin changed to PB0 (9/AIN11) by user, same telemetry/algorithm. Next physical calibration.
+
+13.12: unified Qt monitor per user request; no firmware/decoder changes, one-window values/graphs/journal, same reports. Next ACS calibration and bench tests.
