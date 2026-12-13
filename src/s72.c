@@ -109,16 +109,14 @@ int main(void)
     init();
     uint16_t duty=0;
     uint16_t target=0;
-    uint8_t phase=0, fault=FAULT_NONE;
-    Touch touch={1,0,0,0,0};
+    uint8_t fault=FAULT_NONE, button_release=3;
     uint8_t ticks=0, groups=0;
     Control control={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()>1023U) fault=FAULT_ADC; // discard first conversion
-    PORTA.OUTSET=LED; // boot indicator, not ready
+    /* LED stays off until startup and measurements are valid. */
     for (uint8_t i=0;i<200 && !fault;i++) {
-        (void)touch_update(&touch, button_pressed(PORTA.IN & BTN), 0);
         if (!fault) {
             uint16_t mv=read_mv();
             fault=sample_fault(mv,1);
@@ -136,7 +134,6 @@ int main(void)
         if (!fault) fault=sample_fault(mv,0);
         if (fault) {
             if (!u_fault) {
-                phase=0; /* start fault indication promptly */
                 u_fault=fault;
                 u_fault_duty=duty;
                 u_fault_target=target;
@@ -149,26 +146,24 @@ int main(void)
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
             pwm_set(0); /* RC still needs time to discharge; PSU remains on */
         } else {
-            uint8_t event=touch_update(&touch, button_pressed(PORTA.IN & BTN), 1);
-            uart_event=event;
-            /* Calibration-only build: report button events, never raise PWM. */
+            uint8_t blocked=button_blocked(&button_release, button_pressed(PORTA.IN & BTN));
+            /* Calibration-only build: never raise PWM. */
             uint8_t cmd=u_command;
             u_command=255;
-            if (!ADC_CALIBRATED) { event=0; cmd=255; }
+            if (!ADC_CALIBRATED) cmd=255;
             /* Local button wins. Only an explicit ARM from idle permits
                a remote lease. Repeated targets do not reset HOLD. */
             uint16_t requested=target;
-            if (u_lease && (event || !--u_lease)) { u_lease=0; event=2; cmd=255; }
-            if (cmd==REMOTE_STOP) { u_lease=0; event=2; }
-            else if (!event && cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
-            else if (!event && u_lease && cmd<=REMOTE_MAX) {
+            if (blocked || cmd==REMOTE_STOP || (u_lease && !--u_lease)) {
+                if (blocked && (u_lease || target || duty)) uart_event=2;
+                u_lease=0;
+                requested=0;
+            } else if (cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
+            else if (u_lease && cmd<=REMOTE_MAX) {
                 u_lease=REMOTE_LEASE;
                 requested=cmd ? FIRST_MV+(uint16_t)(cmd-1U)*100U : 0;
             }
-            if (event==2) requested=0;
-            else if (event==1 && target<LAST_MV)
-                requested=target ? target+100U : FIRST_MV;
-            if (requested!=target || event==2) {
+            if (requested!=target || (!requested && duty)) {
                 target=requested;
                 if (!target) { duty=0; pwm_set(0); }
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
@@ -185,9 +180,7 @@ int main(void)
             }
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
-        uint8_t on=led_on(mode,phase);
-        if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
-        if (++phase>=200) phase=0;
+        if (led_healthy(mode)) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (!fault && ++u_sense_tick>=5) {
             u_sense_tick=0;
             /* ACS712-20A, shared VDD reference: send four-sample raw sum.
