@@ -6,7 +6,7 @@ from PySide6 import QtCore, QtGui, QtWidgets, QtNetwork
 import numpy as np
 import pyqtgraph as pg
 
-from uart_tui import State, Lines, voltage, signed, number, current_text, value_styles, session_path
+from uart_tui import State, Lines, voltage, signed, number, current_text, temperature_text, value_styles, session_path
 from uart_graphs import History, create_plots, render_plots
 
 COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
@@ -229,8 +229,8 @@ class Dashboard(QtWidgets.QWidget):
             side.addWidget(box)
         group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT"),("power","POWER")],2,True)
         group("REGULATION",[("error","ERROR"),("pwm","PWM"),("mode","MODE"),("fault","FAULT"),("hold","TO HOLD / REHOLD")])
-        group("CONTROL VALUES",[("gate","VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS")])
-        group("ROLLING 5s",[("range_out","OUT"),("range_gate","VGS"),("range_current","I / ADJ")])
+        group("CONTROL VALUES",[("gate","TEMP / VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS")])
+        group("ROLLING 5s",[("range_out","OUT"),("range_gate","TEMP / VGS"),("range_current","I / ADJ")])
         side.addStretch(1)
         scroll=QtWidgets.QScrollArea()
         scroll.setWidgetResizable(True)
@@ -334,7 +334,7 @@ class Dashboard(QtWidgets.QWidget):
             show("current",current_text(r),ic)
             show("power","--" if p is None else f"{p/1000:.2f} W"+est,ic)
             show("pwm",f"{r['pwm_pct']:.3f}% ({r['pwm_counts']}/4096)","pwm")
-            show("gate",voltage(r["gate_mv"]))
+            show("gate",temperature_text(r.get("temp_mc")) if r.get("ntc_present") else voltage(r["gate_mv"]))
             show("acs",number(r.get("current_adc_sum")) if r.get("current_calibrated") is not None else voltage(r["adj_mv"]))
             show("adc",number(r["adc_sum"])+" / "+number(r.get("intref_sum")))
             cal=r.get("adc_calibrated")
@@ -343,7 +343,7 @@ class Dashboard(QtWidgets.QWidget):
             show("counters",f"{r['seq']} / {r['loop']}")
             show("flags",f"{r['settled']} | boot {int(r['boot'])} / frozen {int(r['frozen'])}","error" if r["frozen"] else "text")
         show("hold",s.hold.display().removeprefix("TO HOLD: "),"target")
-        for label,key,unit in (("range_out","out_mv","V"),("range_gate","gate_mv","V"),("range_current","current_ma" if r and r.get("current_calibrated") is not None else "adj_mv","A" if r and r.get("current_calibrated") is not None else "V")):
+        for label,key,unit in (("range_out","out_mv","V"),("range_gate","temp_mc" if r and r.get("ntc_present") else "gate_mv","C" if r and r.get("ntc_present") else "V"),("range_current","current_ma" if r and r.get("current_calibrated") is not None else "adj_mv","A" if r and r.get("current_calibrated") is not None else "V")):
             lo,hi=s.bounds(key)
             show(label,"--" if lo is None else f"{lo/1000:.3f} .. {hi/1000:.3f} {unit} | PP {hi-lo} m"+unit)
         marker=(s.total,s.history.last,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())

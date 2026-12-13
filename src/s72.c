@@ -106,14 +106,6 @@ static uint16_t read_mv(void)
     u_raw=sum; u_mv=mv;
     return mv;
 }
-/* Sense channels are diagnostic only. Always restore AIN1, even on timeout.
- * Discard first conversion after each mux change. */
-static uint16_t sense_mv(uint8_t mux)
-{
-    uint16_t sum=adc_mux_sum(mux,4);
-    return sum==UINT16_MAX || u_vdd==UINT16_MAX ? UINT16_MAX :
-        (uint16_t)(((uint32_t)sum*u_vdd+2046UL)/4092UL);
-}
 int main(void)
 {
     init();
@@ -242,7 +234,7 @@ int main(void)
             /* ACS712-20A, shared VDD reference: send four-sample raw sum.
                Reuses former ADJ slot; no current feedback or MCU arithmetic. */
             if (u_sense_select) u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
-            else u_gate=sense_mv(ADC_MUXPOS_AIN4_gc);
+            else u_ntc=adc_mux_sum(ADC_MUXPOS_AIN5_gc,4); /* PA5/pin3, raw ratiometric NTC */
             u_sense_select^=1;
         }
         uart_capture(target,duty,mode,u_fault,uart_event,control.settled,0);

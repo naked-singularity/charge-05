@@ -33,7 +33,7 @@ class History:
             if type(seq) is not int or type(loop) is not int:
                 raise ValueError("counters")
             vals = [row.get(k) for k in ("out_mv","target_mv","interval_min_mv","interval_max_mv",
-                                        "current_ma","power_mw","effective_pwm_counts")]
+                                        "current_ma","power_mw","effective_pwm_counts","temp_mc")]
             if any(v is not None and (type(v) not in (int,float) or not math.isfinite(v)) for v in vals):
                 raise ValueError("numeric")
         except (ValueError,KeyError,TypeError,OverflowError):
@@ -52,7 +52,7 @@ class History:
                or not 0 <= t-old[0] < 2.0)
         # Do not present frozen voltage/current as live measurements.
         if row.get("fault","NONE")!="NONE" or row.get("frozen"):
-            vals=[None,None,None,None,None,None,vals[-1]]
+            vals=[None,None,None,None,None,None,vals[6],None]
             gap=True
         self.points.append((t-self.origin,vals,gap))
         self.last=t
@@ -64,7 +64,7 @@ class History:
         """Break curves across gaps; only analog OUT/current/power are filtered.
         Raw samples, extrema and PWM remain separately visible."""
         x=[]
-        curves=[[] for _ in range(10)]
+        curves=[[] for _ in range(11)]
         previous=None
         filt=[None]*3
         for t,vals,gap in self.points:
@@ -74,14 +74,14 @@ class History:
                     curve.append(float("nan"))
                 previous=None
                 filt=[None]*3
-            out,target,low,high,current,power,pwm=vals
+            out,target,low,high,current,power,pwm,temp=vals
             raw=[None if v is None else v/1000 for v in (out,target or None,low,high,current,power)]
             raw.append(None if pwm is None else pwm*100/4096)
             alpha=1 if previous is None else -math.expm1(-max(0,t-previous)/TAU)
             for i,v in enumerate((raw[0],raw[4],raw[5])):
                 filt[i]=None if v is None else v if filt[i] is None else filt[i]+alpha*(v-filt[i])
             x.append(t)
-            for curve,v in zip(curves,raw+filt):
+            for curve,v in zip(curves,raw+filt+[None if temp is None else temp/1000]):
                 curve.append(float("nan") if v is None else v)
             previous=t
         return x,curves
@@ -126,8 +126,9 @@ def create_plots(pg,QtCore):
     current=widget.addPlot(row=0,col=1,title="Current (nominal ACS712 until calibrated)")
     power=widget.addPlot(row=1,col=0,title="Output power (estimate)")
     pwm=widget.addPlot(row=1,col=1,title="Effective PWM")
-    plots=(voltage,current,power,pwm)
-    for plot,unit in zip(plots,("V","A","W","%")):
+    temperature=widget.addPlot(row=2,col=0,colspan=2,title="S72 temperature (NTC estimate)")
+    plots=(voltage,current,power,pwm,temperature)
+    for plot,unit in zip(plots,("V","A","W","%","°C")):
         plot.showGrid(x=True,y=True,alpha=0.18)
         plot.setLabel("left",units=unit)
         plot.addLegend(offset=(8,8))
@@ -151,6 +152,7 @@ def create_plots(pg,QtCore):
         curve(pwm,"PWM","#af87d7",1.8),
         curve(voltage,"OUT EMA","#87d787",2),curve(current,"I EMA","#ffaf5f",2),
         curve(power,"P EMA","#87afd7",2),
+        curve(temperature,"Temperature","#d78787",2),
     ]
     return widget,voltage,traces
 
@@ -160,7 +162,7 @@ def render_plots(history,voltage,traces,np,follow,smoothing,seconds=WINDOW):
     xx=np.asarray(x,dtype=float)
     for item,values in zip(traces,ys):
         item.setData(xx,np.asarray(values,dtype=float))
-    for item in traces[7:]:
+    for item in traces[7:10]:
         item.setVisible(smoothing)
     if follow and history.last is not None:
         right=max(seconds,history.last-history.origin)
