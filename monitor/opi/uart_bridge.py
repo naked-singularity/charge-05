@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
-"""Read-only Linux UART to localhost TCP JSONL; use SSH forwarding."""
+"""S72 UART to localhost TCP JSONL with bounded commands; use SSH forwarding."""
 import argparse
 import fcntl
+import json
 import os
 import selectors
 import socket
 import sys
 import termios
+import time
 import tty
-
 from uart_decode import FrameParser, RecordEncoder
+from remote_control import Supervisor
 
-HOST = "127.0.0.1"
-PORT = 8765
-MAX_CLIENTS = 8
-
+HOST="127.0.0.1"
+PORT=8765
+MAX_CLIENTS=8
 
 def open_uart(device):
-    fd = os.open(device, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    fd = os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         fcntl.ioctl(fd, termios.TIOCEXCL)
         tty.setraw(fd)
@@ -50,52 +51,59 @@ def listen(port):
 
 
 def serve(fd, server, stop=None):
-    parser, encoder = FrameParser(), RecordEncoder()
-    clients = set()
+    parser, encoder=FrameParser(), RecordEncoder()
+    clients={}
+    def send(data):
+        if os.write(fd,data)!=len(data):
+            raise OSError("short UART write; MCU lease expires")
+    control=Supervisor(send)
     with selectors.DefaultSelector() as sel:
-        sel.register(fd, selectors.EVENT_READ, "uart")
-        sel.register(server, selectors.EVENT_READ, "listen")
+        sel.register(fd,selectors.EVENT_READ,"uart")
+        sel.register(server,selectors.EVENT_READ,"listen")
 
         def drop(conn):
             sel.unregister(conn)
-            clients.discard(conn)
-            conn.close()
+            del clients[conn]
+            try:
+                control.drop(conn,time.monotonic())
+            finally:
+                conn.close()
 
         try:
             while stop is None or not stop.is_set():
-                for key, _ in sel.select(timeout=0.2):
-                    if key.data == "listen":
+                for key,_ in sel.select(timeout=.2):
+                    if key.data=="listen":
                         try:
-                            conn, _ = server.accept()
+                            conn,_=server.accept()
                         except BlockingIOError:
                             continue
-                        if len(clients) >= MAX_CLIENTS:
+                        if len(clients)>=MAX_CLIENTS:
                             conn.close()
                             continue
                         conn.setblocking(False)
-                        clients.add(conn)
-                        sel.register(conn, selectors.EVENT_READ, "client")
-                    elif key.data == "uart":
+                        clients[conn]=bytearray()
+                        sel.register(conn,selectors.EVENT_READ,"client")
+                    elif key.data=="uart":
                         try:
-                            chunk = os.read(fd, 4096)
+                            chunk=os.read(fd,4096)
                         except BlockingIOError:
                             continue
                         if not chunk:
                             raise OSError("UART disconnected")
                         for payload in parser.feed(chunk):
-                            line = (encoder.encode(payload) + "\n").encode("ascii")
+                            row=control.observe(json.loads(encoder.encode(payload)),time.monotonic())
+                            line=(json.dumps(row,separators=(",",":"))+"\n").encode("ascii")
                             for conn in tuple(clients):
                                 try:
                                     conn.sendall(line)
                                 except OSError:
-                                    # Do not let slow clients block UART reading.
                                     drop(conn)
                     else:
-                        conn = key.fileobj
+                        conn=key.fileobj
                         if conn not in clients:
                             continue
                         try:
-                            data = conn.recv(4096)
+                            data=conn.recv(4096)
                         except BlockingIOError:
                             continue
                         except OSError:
@@ -103,11 +111,23 @@ def serve(fd, server, stop=None):
                             continue
                         if not data:
                             drop(conn)
-                        # All client input is discarded, never sent to MCU.
+                            continue
+                        buf=clients[conn]
+                        buf.extend(data)
+                        while b"\n" in buf:
+                            line,_,tail=buf.partition(b"\n")
+                            buf[:]=tail
+                            if len(line)<=32:
+                                control.command(conn,bytes(line),time.monotonic())
+                        if len(buf)>32:
+                            drop(conn)
+                control.tick(time.monotonic())
         finally:
             for conn in tuple(clients):
-                drop(conn)
-
+                try:
+                    drop(conn)
+                except OSError:
+                    pass # independent MCU lease still expires
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)

@@ -96,7 +96,9 @@ def decode(payload):
     ntc = calibrated is not None and bool(calibrated & 16)
     ntc_sum = valid(gate) if ntc else None
     ntc_ohm, temp_mc = ntc_estimate(ntc_sum) if not fault and not mode & 128 else (None, None)
-    return dict(ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
+    return dict(remote_capable=bool(calibrated is not None and calibrated & 32),
+                remote_active=bool(calibrated is not None and calibrated & 32 and calibrated & 64),
+                ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
                 current_adc_sum=current_sum, current_ma=current_ma,
                 power_mw=power_mw, current_calibrated=True if acs else None,
                 current_calibration_id=ACS_CALIBRATION_ID if acs else None,

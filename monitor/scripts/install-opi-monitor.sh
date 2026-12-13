@@ -16,13 +16,13 @@ if [[ ${1:-} == --install-overlay ]]; then
         exit 1
     fi
     armbian-add-overlay "$src/uart3-rx-pullup.dts"
-    echo "Reboot and verify PA14 mux/pull-up BEFORE attaching PB2 or starting service."
+    echo "Reboot and verify PA13 TX and PA14 RX mux/pull-up BEFORE attaching PB2 or starting service."
 fi
 if systemctl is-active --quiet charge05-fb-monitor.service; then
     systemctl stop charge05-fb-monitor.service
 fi
 install -d -m 0755 /usr/local/lib/charge05-fb-monitor
-install -m 0644 "$src/uart_bridge.py" "$src/uart_decode.py" /usr/local/lib/charge05-fb-monitor/
+install -m 0644 "$src/uart_bridge.py" "$src/uart_decode.py" "$src/remote_control.py" /usr/local/lib/charge05-fb-monitor/
 install -m 0644 "$src/charge05-fb-monitor.service" /etc/systemd/system/
 systemctl daemon-reload
 echo "Installed; not started. Check UART and competing readers, then:"

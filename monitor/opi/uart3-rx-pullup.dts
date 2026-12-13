@@ -11,13 +11,18 @@
                 function = "uart3";
                 bias-pull-up;
             };
+            s72_uart3_tx: s72-uart3-tx-pins {
+                pins = "PA13";
+                function = "uart3";
+                bias-disable;
+            };
         };
     };
     fragment@1 {
         target = <&uart3>;
         __overlay__ {
             pinctrl-names = "default";
-            pinctrl-0 = <&s72_uart3_rx>;
+            pinctrl-0 = <&s72_uart3_rx &s72_uart3_tx>;
             status = "okay";
         };
     };

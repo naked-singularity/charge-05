@@ -11,6 +11,6 @@ stage=$(ssh "$host" 'umask 077; mktemp -d /tmp/charge05-fb-monitor.XXXXXXXX')
 cleanup() { ssh "$host" "rm -rf -- '$stage'" || true; }
 trap cleanup EXIT
 opi="$src/../opi"
-scp "$opi/uart_bridge.py" "$opi/uart_decode.py" "$opi/charge05-fb-monitor.service" \
+scp "$opi/uart_bridge.py" "$opi/uart_decode.py" "$opi/remote_control.py" "$opi/charge05-fb-monitor.service" \
     "$src/install-opi-monitor.sh" "$opi/uart3-rx-pullup.dts" "$host:$stage/"
 ssh -t "$host" "sudo bash '$stage/install-opi-monitor.sh' ${2:-}"

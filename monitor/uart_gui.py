@@ -1,4 +1,4 @@
-"""Unified read-only Qt monitor. One TCP connection; shared reports and parser."""
+"""Unified Qt monitor with supervised remote commands; one TCP connection."""
 import time
 from pathlib import Path
 
@@ -54,6 +54,7 @@ class Receiver:
         self.attempted=False
         self.retry=0.0
         self.started=0.0
+        self.last_ping=0.0
         self.socket.connected.connect(self.on_connected)
 
     def on_connected(self):
@@ -70,6 +71,16 @@ class Receiver:
             for line in self.lines.feed(data):
                 self.state.ingest(line,time.monotonic(),self.raw)
 
+    def command(self,line):
+        row=self.state.row or {}
+        if not row.get('remote_capable') or self.state.health(time.monotonic())!='LIVE':
+            self.state.log('Command unavailable: no fresh RX-capable telemetry','warn')
+            return False
+        if self.socket.write(line.encode('ascii')+b'\n')<0:
+            self.state.log('TCP write failed; MCU lease will expire','warn')
+            return False
+        return True
+
     def tick(self):
         now=time.monotonic()
         st=self.socket.state()
@@ -78,6 +89,9 @@ class Receiver:
             if not self.state.connected:
                 self.on_connected()
             self.drain(now)
+            if now-self.last_ping>=0.4 and (self.state.row or {}).get('remote_capable') and self.state.health(now)=='LIVE':
+                self.socket.write(b'PING\n')
+                self.last_ping=now
         elif st==S.UnconnectedState:
             if self.attempted:
                 if self.state.connected:
@@ -190,6 +204,24 @@ class Dashboard(QtWidgets.QWidget):
         for control in (self.pause,self.snapshots,self.follow,self.smooth,self.window):
             bar.addWidget(control)
         outer.addLayout(bar)
+        control=QtWidgets.QHBoxLayout()
+        self.command_status=QtWidgets.QLabel('Commands unavailable (read only)')
+        self.command_status.setWordWrap(True)
+        control.addWidget(self.command_status,1)
+        self.target_input=QtWidgets.QDoubleSpinBox()
+        self.target_input.setRange(12.0,14.5)
+        self.target_input.setDecimals(1)
+        self.target_input.setSingleStep(0.1)
+        self.target_input.setSuffix(' V')
+        self.target_input.setValue(12.0)
+        control.addWidget(self.target_input)
+        self.set_button=QtWidgets.QPushButton('Set target')
+        self.stop_button=QtWidgets.QPushButton('STOP / IDLE')
+        self.auto_button=QtWidgets.QPushButton('Run autotest')
+        for b in (self.set_button,self.stop_button,self.auto_button):
+            b.setEnabled(False)
+            control.addWidget(b)
+        outer.addLayout(control)
         vertical=QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         outer.addWidget(vertical,1)
         top=QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
@@ -317,11 +349,17 @@ class Dashboard(QtWidgets.QWidget):
         live=health=="LIVE"
         age=s.age(now)
         paused=self.pause.isChecked()
-        set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | READ ONLY"),"warn" if paused or not live else "ok")
+        set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | UART CONTROL" if (s.row or {}).get("remote_capable") else " | READ ONLY"),"warn" if paused or not live else "ok")
         self.status.setToolTip(self.status.text())
+        r=s.row
+        ready=bool(live and r and r.get('remote_capable') and r.get('adc_calibrated') and not r['boot'] and r['fault']=='NONE')
+        running=bool(r and r.get('test_state')=='RUNNING')
+        self.set_button.setEnabled(ready and not running)
+        self.stop_button.setEnabled(ready)
+        self.auto_button.setEnabled(ready and not running and r['mode']=='IDLE' and not r['target_mv'])
+        self.command_status.setText((r or {}).get('remote_status') or ('RX capable' if ready else 'Commands unavailable (read only)'))
         if paused:
             return
-        r=s.row
         def show(key,text,color="text"):
             set_value(self.values[key],text,color if live else "dim")
         if r is not None:
@@ -370,7 +408,21 @@ def run_gui(args,path,raw,hold_log=None):
     state.log("Connecting via existing SSH tunnel")
     window=Dashboard(args,state,path)
     receiver=Receiver(args,state,raw)
+    def send_target(auto=False):
+        mv=round(window.target_input.value()*1000)
+        if auto or mv>13500:
+            answer=QtWidgets.QMessageBox.question(window,'Supervised bench test',
+                f"{'Start autotest up to' if auto else 'Set target to'} {mv/1000:.1f} V? No battery/inverter. Above 13.5 V: no load, monitor DMM; STOP is not a power disconnect.")
+            if answer!=QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+        receiver.command(('AUTO' if auto else 'SET')+f' {mv:05d}')
+    window.set_button.clicked.connect(lambda:send_target(False))
+    window.auto_button.clicked.connect(lambda:send_target(True))
+    window.stop_button.clicked.connect(lambda:receiver.command('STOP'))
     def rotate():
+        if (receiver.state.row or {}).get('test_source')=='opi' and (receiver.state.row or {}).get('test_state')=='RUNNING':
+            QtWidgets.QMessageBox.warning(window,'Autotest running','STOP the OPI autotest before rotating its report.')
+            return
         if receiver.state.tests.raw is not None or (receiver.state.row or {}).get("test_state")=="RUNNING":
             answer=QtWidgets.QMessageBox.question(window,"Autotest running",
                 "Finish the current report as interrupted and start a new session? The MCU test will keep running.")
