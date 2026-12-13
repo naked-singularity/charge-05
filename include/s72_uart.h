@@ -1,8 +1,8 @@
 #ifndef CHARGE05_S72_UART_H
 #define CHARGE05_S72_UART_H
-/* S72 receive-only diagnostic link. TX PB2, NO 5V push-pull.
+/* S72 bidirectional bench link. TX PB2, NO 5V push-pull; RX PB3 inverted C945.
  * ODME + DIR=0 per DS80000956 USART erratum; no internal pullup.
- * A 3.3V pullup at receiver is mandatory. No RX, ISR, heap or busy UART waits.
+ * A 3.3V pullup at receiver is mandatory. RX internal pull-up; bounded polling.
  * 32-byte v2 frame: A5 5B, 29 payload bytes, CRC-8/ATM.
  */
 #define UART_BAUD 9600UL
@@ -15,16 +15,34 @@ static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_ntc=UINT16_MAX,u_current=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
 static uint8_t u_last_fault,u_last_mode=255,u_pending;
-#ifdef S72_AUTOTEST
-static uint8_t u_test_status;
-#endif
+/* 0xa6, command, bitwise complement. No arbitrary PWM or threshold writes.
+ * Remote target code 1..26 = 12.0..14.5V, 0 = passive, ARM=27, STOP=29.
+ * Lease counts fast loops; expiry disarms and returns PWM/target to zero.
+ * Host repeats the requested target, never automatically re-arms. */
+#define REMOTE_MAX ((LAST_MV-FIRST_MV)/100U+1U)
+#define REMOTE_ARM 27U
+#define REMOTE_STOP 29U
+#define REMOTE_LEASE 160U
+static uint8_t u_rx_state, u_command=255, u_lease;
+static inline void uart_rx_byte(uint8_t b)
+{
+    if (b==0xa6U) { u_rx_state=0xa6U; return; }
+    if (u_rx_state==0xa6U && (b<=REMOTE_MAX || b==REMOTE_ARM || b==REMOTE_STOP)) {
+        u_rx_state=b+1U; return;
+    }
+    if (u_rx_state && u_rx_state<=REMOTE_STOP+1U &&
+        (uint8_t)(b+u_rx_state)==0U && u_command!=REMOTE_STOP)
+        u_command=u_rx_state-1U;
+    u_rx_state=0;
+}
 static void uart_init(void)
 {
     USART0.CTRLB=0;
-    PORTB.DIRCLR=PIN2_bm|PIN0_bm; /* TX open drain and ACS input */
+    PORTB.DIRCLR=PIN2_bm|PIN0_bm|PIN3_bm; /* TX OD, ACS input, RX input */
     PORTB.OUTCLR=PIN2_bm;
     PORTB.PIN2CTRL=0; /* no 5 V pull-up, no inversion */
-    PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX unused */
+    PORTB.PIN3CTRL=PORT_PULLUPEN_bm|PORT_INVEN_bm; /* C945 common-emitter RX */
+    PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX */
     PORTA.DIRCLR=PIN5_bm;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc; /* NTC divider, PA5/pin3 */
     /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 remains unassigned. */
@@ -33,10 +51,16 @@ static void uart_init(void)
     USART0.CTRLC=USART_CHSIZE_8BIT_gc; /* async, 8N1 */
     USART0.BAUD=(uint16_t)((4UL*F_CPU+UART_BAUD/2)/UART_BAUD);
     USART0.CTRLB=USART_ODME_bm; /* enable open drain BEFORE enabling TX */
-    USART0.CTRLB=USART_ODME_bm|USART_TXEN_bm; /* RX remains disabled */
+    USART0.CTRLB=USART_ODME_bm|USART_TXEN_bm|USART_RXEN_bm;
 }
 static void uart_poll(void)
 {
+    if (USART0.STATUS&USART_RXCIF_bm) {
+        uint8_t flags=USART0.RXDATAH;
+        uint8_t b=USART0.RXDATAL;
+        if (flags&(USART_FERR_bm|USART_BUFOVF_bm|USART_PERR_bm)) u_rx_state=0;
+        else uart_rx_byte(b);
+    }
     if (u_pos<UART_SIZE && (USART0.STATUS&USART_DREIF_bm))
         USART0.TXDATAL=u_frame[u_pos++];
 }
@@ -82,10 +106,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_vdd); uart_word(28,u_ref);
-    u_frame[30]=ADC_CALIBRATED|24U; /* bit3 ACS sum word16, bit4 NTC sum word14 */
-#ifdef S72_AUTOTEST
-    u_frame[30]|=0x80U|(u_test_status<<1); /* persistent state; old CAL bit unchanged */
-#endif
+    u_frame[30]=ADC_CALIBRATED|56U|(u_lease?64U:0U); /* bits5/6 remote capable/armed */
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;

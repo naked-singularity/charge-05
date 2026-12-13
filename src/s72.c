@@ -9,12 +9,9 @@
 #include <avr/cpufunc.h>
 #include <util/delay.h>
 #include "s72_uart.h"
-#ifdef S72_AUTOTEST
-#include "s72_autotest.h"
-#endif
 static uint8_t u_fault, u_sense_tick, u_sense_select;
 
-#define PWM PIN3_bm
+#define PWM PIN1_bm
 #define LED PIN2_bm
 #define BTN PIN3_bm
 static void init(void)
@@ -29,10 +26,10 @@ static void init(void)
     ccp_write_io((void *)&CLKCTRL.MCLKCTRLB, 0); /* no fuse writes */
     TCA0.SINGLE.CTRLA = 0;
     TCA0.SINGLE.CTRLD = 0; /* normal, not split */
-    PORTMUX.CTRLC |= 0x01; /* alternate WO0 -> PB3 */
+    PORTMUX.CTRLC &= (uint8_t)~0x03U; /* default WO1 -> PB1 */
     TCA0.SINGLE.PER = COUNTS-1;
-    TCA0.SINGLE.CMP0 = 0;
-    TCA0.SINGLE.CTRLB = TCA_SINGLE_CMP0EN_bm |
+    TCA0.SINGLE.CMP1 = 0;
+    TCA0.SINGLE.CTRLB = TCA_SINGLE_CMP1EN_bm |
                          TCA_SINGLE_WGMODE_SINGLESLOPE_gc;
     TCA0.SINGLE.CTRLA = TCA_SINGLE_CLKSEL_DIV1_gc | TCA_SINGLE_ENABLE_bm;
     ADC0.CTRLA = 0;
@@ -46,8 +43,8 @@ static void init(void)
 }
 static void pwm_set(uint16_t d)
 {
-    /* CMP0=0 -> static LOW; CMP0>PER -> static HIGH. */
-    TCA0.SINGLE.CMP0BUF = d > COUNTS ? COUNTS : d;
+    /* CMP1=0 -> static LOW; CMP1>PER -> static HIGH. */
+    TCA0.SINGLE.CMP1BUF = d > COUNTS ? COUNTS : d;
 }
 static uint16_t read_adc(void)
 {
@@ -114,11 +111,7 @@ int main(void)
     uint8_t phase=0, fault=FAULT_NONE, last_mode=255;
     Touch touch={1,0,0,0,0};
     uint8_t ticks=0, groups=0;
-    #ifdef S72_AUTOTEST
-    TestRun test={0};
-    #else
     uint8_t ack=0;
-    #endif
     Control control={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
@@ -136,43 +129,48 @@ int main(void)
         if (!fault) uart_wait();
     }
     PORTA.OUTCLR=LED;
+    u_command=255; u_rx_state=0; /* no command accepted during boot */
     for (;;) {
         uint8_t uart_event=0;
         uint16_t mv=fault ? 0 : read_mv();
         if (!fault) fault=sample_fault(mv,0);
         if (fault) {
             if (!u_fault) {
-#ifdef S72_AUTOTEST
-                if (u_test_status==TEST_RUNNING) { u_test_status=TEST_FAILED; uart_event=128U; }
-#endif
                 u_fault=fault;
                 u_fault_duty=duty;
                 u_fault_target=target;
             }
+            u_lease=0;
             duty=0;
             target=0; control_reset(&control);
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
-            TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP0EN_bm;
+            TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
             pwm_set(0); /* RC still needs time to discharge; PSU remains on */
         } else {
             uint8_t event=touch_update(&touch, button_pressed(PORTA.IN & BTN), 1);
             uart_event=event;
             /* Calibration-only build: report button events, never raise PWM. */
-            if (!ADC_CALIBRATED) event=0;
-#ifdef S72_AUTOTEST
-            if ((event==1 && u_test_status==TEST_READY) ||
-                (event==2 && u_test_status>=TEST_DONE)) {
-                test=(TestRun){1,0,0};
-                u_test_status=TEST_RUNNING; uart_event|=64U;
-                target=FIRST_MV; duty=0; pwm_set(0);
-                ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
-            } else if (event==2 && u_test_status==TEST_RUNNING) {
-                u_test_status=TEST_FAILED; uart_event|=128U;
-                target=0; duty=0; pwm_set(0);
-                ticks=groups=0; early_mv=UINT16_MAX; control_reset(&control);
+            uint8_t cmd=u_command;
+            u_command=255;
+            if (!ADC_CALIBRATED) { event=0; cmd=255; }
+            /* Local button wins. Remote commands need a fresh explicit ARM
+               from idle; stale SET/keepalive cannot re-arm after expiry. */
+            if (u_lease && (event || !--u_lease)) { u_lease=0; event=2; cmd=255; }
+            if (cmd==REMOTE_STOP) { u_lease=0; event=2; }
+            else if (!event && cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
+            else if (!event && u_lease && cmd<=REMOTE_MAX) {
+                u_lease=REMOTE_LEASE;
+                uint16_t requested=cmd ? FIRST_MV+(uint16_t)(cmd-1U)*100U : 0;
+                if (requested!=target) {
+                    if (!requested) {
+                        duty=0; pwm_set(0);
+                    }
+                    target=requested; ticks=groups=0;
+                    early_mv=UINT16_MAX; control_reset(&control);
+                    ack=0;
+                }
             }
-#else
             if (event==2) {
                 duty=0; pwm_set(0);
                 target=0; ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
@@ -186,27 +184,12 @@ int main(void)
                     ack=16; // distinct short on/off acknowledgment
                 } // at maximum, ignore click without losing settled state
             }
-#endif
             /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
             if (++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
                 if (control_due(&control,groups,target,mv,early_mv)) {
                     duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
-#ifdef S72_AUTOTEST
-                    if (u_test_status==TEST_RUNNING) {
-                        uint8_t result=test_tick(&test,target,control.settled,groups);
-                        if (result!=TEST_RUNNING) {
-                            if (result==TEST_ADVANCE)
-                                target=test_next_target(test.stage,target);
-                            else {
-                                u_test_status=result; uart_event|=128U; target=0;
-                            }
-                            control_reset(&control);
-                            if (!target) { duty=0; pwm_set(0); }
-                        }
-                    }
-#endif
                     groups=0;
                 }
                 early_mv=mv;
@@ -214,19 +197,9 @@ int main(void)
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (mode!=last_mode) { phase=0; last_mode=mode; }
-#ifdef S72_AUTOTEST
-        uint8_t display=mode;
-        if (!fault) {
-            if (u_test_status==TEST_RUNNING) display=LED_REGULATING;
-            else if (u_test_status==TEST_DONE) display=LED_STABLE;
-            else if (u_test_status==TEST_FAILED) display=LED_OVERVOLT;
-        }
-        uint8_t on=led_on(display,phase);
-#else
         uint8_t on=led_on(mode,phase);
         if (fault) ack=0;
         else if (ack) { on=ack>8; if (!--ack) phase=0; }
-#endif
         if (on) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (++phase>=200) phase=0;
         if (!fault && ++u_sense_tick>=5) {
