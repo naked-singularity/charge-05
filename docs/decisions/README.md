@@ -101,4 +101,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0053 | [Guarded unloaded dead-zone preload](0053-s72-dead-zone-preload.md) | experimental implementation; physical qualification open |
 
+| ADR-0054 | [Startup preload 2000](0054-s72-preload-2000.md) | experimental implementation; 1500 unloaded pass, new physical qualification open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
