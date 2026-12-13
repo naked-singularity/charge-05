@@ -107,4 +107,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0056 | [Inverse-interpolation regulator replaces v5](0056-s72-inverse-interpolation.md) | implemented on feature only; physical qualification open |
 
+| ADR-0057 | [Map feedforward plus single feedback](0057-s72-map-feedback-simple.md) | isolated implementation; hardware validation open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
