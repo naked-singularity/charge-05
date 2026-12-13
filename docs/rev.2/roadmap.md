@@ -59,3 +59,5 @@
 13.12: user chose upper-range research, external Rlim first. [First-stage plan](lrs100-upper-range-plan.md), not authorization for operation beyond verified envelope. No changes to code or hardware confirmed.
 
 13.12: [ADR-0047](../decisions/0047-s72-host-autotest-uart.md) host autotest and hardware RX. [Physical gate](uart-remote-control.md). Before CC/CV reassess Flash headroom without weakening protection or v5 behavior.
+
+13.12: current FB intermediate checkpoint accepted, see [baseline](fb-intermediate-baseline.md); user wants a separate tuning session before charger logic. No mandatory repeat of accepted tests.

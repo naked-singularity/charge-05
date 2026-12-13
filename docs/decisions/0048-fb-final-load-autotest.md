@@ -15,3 +15,5 @@ First physical guided one-strip test [passed](../measurements/2026-12-13-s72-220
 **Superseded host limits:** [ADR-0049](0049-rev2-105w-10a-envelope.md) replaces6A/100W guard with10A/105W; loaded test ceiling14.2V and all MCU voltage safety limits unchanged. Old-guard stop [recorded](../measurements/2026-12-13-s72-two-strip-6a-stop.md).
 
 [Stage4 accepted](../measurements/2026-12-13-s72-220k-two-strip-power-limit.md): nine two-strip cycles through13.5V complete; one-strip14.2V already passed. Expected power stop at14.2V is not FB fault, not full-cycle pass. Stage5 thermal and stage6 closure remain.
+
+Stages5/6 accepted: [thermal report](../measurements/2026-12-13-s72-220k-thermal-dwell.md) and [intermediate baseline](../rev.2/fb-intermediate-baseline.md); user requests separate future tuning. No claim of measured temperatures or fixed-target hot release, no production qualification.

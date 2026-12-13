@@ -42,3 +42,5 @@ ACS712-20A diagnostic: PB0/pin9 (AIN11), bench-specific current calibration and 
 `./monitor/run --help`, `./monitor/run init`, `./monitor/run --no-tunnel` (существующий туннель), `./monitor/run --terminal` (без Qt). Кнопка **New session** завершает предыдущие отчёты и начинает новую запись без перезапуска/сброса MCU. [CLI и структура](monitor/README.md). Старые логи и venv остаются на прежних местах.
 
 NTC TTC05103 on PA5/pin3 (AIN5), 10k/0.1uF divider, EST temperature replaces VGS in new UART records. Update axon decoder and local monitor before upload. [v5/NTC](docs/rev.2/adaptive-fb-v5.md).
+
+Промежуточный проверенный стенд FB: [базовая версия и результаты](docs/rev.2/fb-intermediate-baseline.md), 13.12.2026. Не финальная зарядная прошивка.

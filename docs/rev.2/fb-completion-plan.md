@@ -32,9 +32,13 @@ At each of 12/13/13.5/14.2V up to selected ceiling: verify unloaded HOLD, connec
 
 ## 5. Dwell/thermal and current channel
 
+**Stage 5 CLOSED (user acceptance):** [manual thermal dwell](../measurements/2026-12-13-s72-220k-thermal-dwell.md),21min11s stable at13V, STOP under load; no direct temperature readings or warm disconnect at fixed target in archive.
+
 Use the integrated two-strip final20min dwell, extend only if necessary and within qualified experimental envelope, until thermal steady state (e.g. temperatures change <2°C over5min), monitor S72, PSU case/hot secondary parts via safe non-invasive measurement, 7805 and connectors; NTC reconnect if needed or independent thermometer, no artificial heating. Stop on abnormal heat, drift, voltage/OVP. No unmeasured thermal thresholds assumed; do not probe open powered PSU. Record cold/warm PWM, drift, repeated HOLD, load release warm. If fan needed, fan design/thresholds separately approved. ACS spikes ±179mA ~1.4% of frames are known; use external current meter now, defer detailed noise filtering/calibration to current-control milestone, but record layout and current-sensing limitations. Do not mark ACS qualified or use diagnostic samples as OCP.
 
 ## 6. Closure
+
+**Stage 6 CLOSED for intermediate milestone:** [baseline](fb-intermediate-baseline.md), checkpoint branch `checkpoint/fb-v5-20261213`. Further algorithm tuning deferred to separate session at user request; production qualification not closed.
 
 Pass unloaded regression, physical fail-safe, load/static/dynamic/thermal and peak criteria at agreed voltage/current envelope; capture evidence, actual Rpar/Rlim/R0 and gate RC, final wiring/pins, DMM and temperatures, scope peaks if available, limits and unresolved items; update ADR, schematic/netlist/BOM and status, preserve known-good firmware/CI and commit/tag final FB bench baseline. If no scope or independent safety test, explicitly limit certification; no claim of absolute ceiling or reliable OVP margin. Then close FB actuator/regulator milestone (not complete charger), move to independent current measurement and CC/CV/Float with current/voltage/power limits, physical disconnect/backfeed/fuse, temperature/fan, separate V_PSU/V_BAT, and battery commissioning review. No firmware or circuit modifications by agent in this planning commit; proposed criteria require measured results and user agreement before any new safety/architecture changes.
 
@@ -49,3 +53,5 @@ User selects 10A, 14.5V maximum PSU target and105W output power; future battery1
 See [ADR-0049](../decisions/0049-rev2-105w-10a-envelope.md), normal limiting clarification. Full 14.2V at two strips may exceed105W; expected host power stop is not a voltage-regulator failure, but incomplete qualification at that point. Propose complete FB at the highest safe verified two-strip voltage (initial ceiling13V, subject to independent limits and measurement), with warm dwell and removal; defer active current/power limiting and high-load14.2V to next stage. One-strip14.2V already passed. This proposal does not close stages4/5 or authorize overload; user agreement and results needed. Existing code and protections unchanged.
 
 Stage4 accepted within measured envelope; see [report](../measurements/2026-12-13-s72-220k-two-strip-power-limit.md). Stage5 still open: recommend existing two-strip Load autotest at13V ceiling, which includes final20min dwell and warm removal; temperature monitoring and independent limits remain necessary. CC/CP at14.2V deferred, no guard changes.
+
+Latest status: stages1–6 accepted, intermediate baseline above supersedes pending-stage statements. No repeat tests requested; preserve all measured limitations.

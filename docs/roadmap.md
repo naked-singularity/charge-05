@@ -10,3 +10,5 @@
 Актуальная детализация оставшихся задач стенда и перехода к CC/CV: [handoff 13.12](rev.2/bench-handoff.md), [ADR-0044](decisions/0044-rev2-current-first-thermal-priorities.md). Исторические пункты не являются требованием повторять уже проведённые тесты.
 
 [План завершения FB](rev.2/fb-completion-plan.md): аппаратный запас около15V, будущая уставка АКБ14.2V, проверка нагрузки/отключения/тепла/отказов. Не означает допуск к АКБ.
+
+FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-baseline.md). Next session optional user-directed FB tuning; then current sensing and CC/CV/CP+Float. Production qualification remains open.

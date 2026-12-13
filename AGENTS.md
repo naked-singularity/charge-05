@@ -40,3 +40,5 @@
 - Latest user decision ADR-0049: project output budget105W, independent current ceiling10A, PSU target ceiling14.5V; battery target14.2V and guided loaded ceiling14.2V unchanged. Supersedes100W/6A host test limits. Do not infer validated continuous105W or modify MCU trip/OVP; no battery permission. Host diagnostic limits not standalone protection.
 
 - Latest FB gate: stage4 accepted after one-strip14.2V and two-strip13.5V tests; expected host106.353W abort at14.2V, not full loaded pass. Stage5 thermal still pending (recommend13V two strips with supervision and independent limits), then stage6. Active CC/CP future. No battery permission.
+
+- Current milestone: FB intermediate baseline accepted by user, stages1–6 closed within tested scope. Read docs/rev.2/fb-intermediate-baseline.md before next tuning session; preserve reference checkpoint/fb-v5-20261213. Thermal manual13V dwell21min11s, fixed PWM, no faults; no measured temperature/hot-load-release proof, no battery permission. Further FB algorithm tuning only in separate session at user direction.
