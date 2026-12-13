@@ -10,7 +10,7 @@
 
     pio run
 
-Основной профиль `s72-uart`: Adaptive FB v4 ([алгоритм и тесты](docs/rev.2/adaptive-fb-v4.md)), active-low кнопка PA3–RET, ADC 6.8k/2.2k/100nF с INTREF, Open Drain UART v2. Остальные варианты удалены из активного дерева, сохранены в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Кнопка и ADC](docs/rev.2/fb-button-adc-stage.md).
+Основной профиль `s72-uart`: Adaptive FB v5 ([алгоритм и тесты](docs/rev.2/adaptive-fb-v5.md)), active-low кнопка PA3–RET, ADC 6.8k/2.2k/100nF с INTREF, Open Drain UART v2. Остальные варианты удалены из активного дерева, сохранены в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Кнопка и ADC](docs/rev.2/fb-button-adc-stage.md).
 
 SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate RC. Не менять fuse. Перед Upload отсоединить прямой UART Orange Pi. [Подключение и мониторинг](docs/rev.2/fb-bench-uart.md), [UART TUI](docs/rev.2/fb-bench-platformio-monitor.md).
 
@@ -40,3 +40,5 @@ UART bridge/SSH обязательны; PlatformIO используется то
 ACS712-20A diagnostic: PB0/pin9 (AIN11), bench-specific current calibration and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).
 
 `./monitor/run --help`, `./monitor/run init`, `./monitor/run --no-tunnel` (существующий туннель), `./monitor/run --terminal` (без Qt). Кнопка **New session** завершает предыдущие отчёты и начинает новую запись без перезапуска/сброса MCU. [CLI и структура](monitor/README.md). Старые логи и venv остаются на прежних местах.
+
+NTC TTC05103 on PA5/pin3 (AIN5), 10k/0.1uF divider, EST temperature replaces VGS in new UART records. Update axon decoder and local monitor before upload. [v5/NTC](docs/rev.2/adaptive-fb-v5.md).

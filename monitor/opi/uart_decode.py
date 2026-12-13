@@ -2,6 +2,7 @@
 """Decode S72 binary UART from stdin; stdout = JSONL with host timestamps."""
 import datetime
 import json
+import math
 import struct
 import sys
 
@@ -67,6 +68,17 @@ def frames(stream):
             return
         yield from parser.feed(chunk)
 
+def ntc_estimate(raw):
+    # 10k fixed to VDD, 10k NTC to RET; TTC05103 nominal B4050, uncalibrated.
+    if raw is None or not 0 < raw < 4092:
+        return None, None
+    resistance = 10000 * raw / (4092 - raw)
+    inv_t = 1 / 298.15 + math.log(resistance / 10000) / 4050
+    if inv_t <= 0:
+        return round(resistance), None
+    temp = 1 / inv_t - 273.15
+    return round(resistance), round(temp * 1000) if -40 <= temp <= 125 else None
+
 def decode(payload):
     seq, tick, mv, target, duty, raw, gate, adj, lo, hi, mode, fault, events, settled = struct.unpack("<10H4B", payload[:24])
     valid = lambda v: None if v == 65535 else v
@@ -81,7 +93,11 @@ def decode(payload):
                   if current_sum is not None and 0 < current_sum < 4092
                   and not fault and not mode & 128 else None)
     power_mw = round(v * current_ma / 1000) if v is not None and current_ma is not None else None
-    return dict(current_adc_sum=current_sum, current_ma=current_ma,
+    ntc = calibrated is not None and bool(calibrated & 16)
+    ntc_sum = valid(gate) if ntc else None
+    ntc_ohm, temp_mc = ntc_estimate(ntc_sum) if not fault and not mode & 128 else (None, None)
+    return dict(ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
+                current_adc_sum=current_sum, current_ma=current_ma,
                 power_mw=power_mw, current_calibrated=True if acs else None,
                 current_calibration_id=ACS_CALIBRATION_ID if acs else None,
                 vdd_mv=valid(vdd), intref_sum=valid(ref),
@@ -95,7 +111,7 @@ def decode(payload):
                 out_mv=v, target_mv=target, error_mv=v-target if v is not None and target else None,
                 pwm_counts=duty, pwm_pct=round(duty * 100 / 4096, 3),
                 effective_pwm_counts=0 if fault else duty,
-                adc_sum=valid(raw), gate_mv=valid(gate), adj_mv=None if acs else valid(adj),
+                adc_sum=valid(raw), gate_mv=None if ntc else valid(gate), adj_mv=None if acs else valid(adj),
                 interval_min_mv=valid(lo), interval_max_mv=valid(hi),
                 settled=settled, frozen=bool(fault))
 

@@ -58,6 +58,19 @@ class UARTTest(unittest.TestCase):
         boot=struct.pack("<10H4BHHB",1,20,12000,12000,2680,9000,1600,2224,11990,12010,0x82,0,0,4,5090,8030,9)
         self.assertIsNone(decode(boot)["current_ma"])
         self.assertIsNone(decode(boot)["power_mw"])
+    def test_ntc_extension(self):
+        for raw, expected in ((2046,25000),(1364,41032),(0,None),(4092,None),(65535,None)):
+            p=struct.pack("<10H4BHHB",1,20,12000,12000,2680,9000,raw,2224,11990,12010,2,0,0,4,5090,8030,25)
+            row=decode(p)
+            self.assertTrue(row["ntc_present"])
+            self.assertIsNone(row["gate_mv"])
+            self.assertEqual(row["current_ma"],2101)
+            if expected is None:
+                self.assertIsNone(row["temp_mc"])
+            else:
+                self.assertAlmostEqual(row["temp_mc"],expected,delta=1)
+        self.assertFalse(decode(p[:-1]+bytes([9]))["ntc_present"])
+        self.assertIsNone(decode(p[:-1]+bytes([9]))["temp_mc"])
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

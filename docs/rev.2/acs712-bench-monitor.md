@@ -49,3 +49,5 @@ Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, 
 [Одновременные DMM измерения](../measurements/2026-12-13-s72-acs712-calibration.md) 2.10/0.45/0.23A. Z=2048, G=83.75 counts/A в decoder, текущая калибровка только установленного ACS712-20A, `current_calibration_id=s72-acs712-20261213`; старые логи не пересчитываются. Независимые точки +26/+11mA, размах ≤48mA на выбранных устойчивых участках; дополнительную цифровую фильтрацию не вводим, существующая EMA графика сохраняется. Тест 0.1A не выполнен, температура/большой ток/защиты не квалифицированы. Обновить только decoder по инструкции выше и проверить ноль и одну нагрузку. Firmware unchanged.
 
 13.12: [dynamic strip log](../measurements/2026-12-13-s72-adaptive-v4-heating-strip.md) confirms calibrated decoder id in all frames, unloaded −12..+12mA; no independent current reference beyond 2.10A calibration. No further static diagnostic test needed before v5 design.
+
+13.12: v5 uses NTC PA5/pin3 in VGS slot with bit4, temperature plot + EST/raw sum/resistance; ACS word16, calibration, raw unchanged. [NTC wiring](adaptive-fb-v5.md).

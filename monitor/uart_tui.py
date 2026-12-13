@@ -48,10 +48,10 @@ def validate(line):
             raise ValueError(key)
         if key != "pwm_pct" and type(value) is not int:
             raise ValueError(key)
-    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw"):
+    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
@@ -454,6 +454,10 @@ def make_colors():
     return colors
 
 
+def temperature_text(value):
+    return "--" if value is None else f"{value/1000:.1f} C EST"
+
+
 def current_text(row):
     value = row.get("current_ma")
     if value is None:
@@ -517,7 +521,7 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
     put(7,2,state.hold.display(),colors["target"] if live else colors["dim"])
     rule(8,"CONTROL VALUES")
     if row is not None:
-        field(9,2,"VGS",voltage(row["gate_mv"]))
+        field(9,2,"TEMP" if row.get("ntc_present") else "VGS",temperature_text(row.get("temp_mc")) if row.get("ntc_present") else voltage(row["gate_mv"]))
         if row.get("current_calibrated") is not None:
             field(9,split,"ACS_SUM",number(row.get("current_adc_sum")))
         else:
@@ -532,10 +536,14 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         put(12,split,f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}",colors["error"] if live and row["frozen"] else colors["dim"])
     rule(13,"ROLLING 5s (ADC samples, not scope)")
     channels=(("OUT","out_mv"),("VGS","gate_mv"),("I","current_ma")) if row and row.get("current_calibrated") is not None else (("OUT","out_mv"),("VGS","gate_mv"),("ADJ","adj_mv"))
+    if row and row.get("ntc_present"):
+        channels=(channels[0],("TEMP","temp_mc"),channels[2])
     for i,(label,key) in enumerate(channels):
         lo,hi=state.bounds(key)
         pp="--" if lo is None else str(hi-lo)
-        if key=="current_ma":
+        if key=="temp_mc":
+            put(14+i,2,f"TEMP  {temperature_text(lo)} .. {temperature_text(hi)}",value_attr)
+        elif key=="current_ma":
             amps=lambda v:"--" if v is None else f"{v/1000:.3f} A"
             put(14+i,2,f"{label:3s}   {amps(lo):>9s} .. {amps(hi):>9s}   PP={pp} mA (EST)",value_attr)
         else:

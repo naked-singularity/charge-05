@@ -116,3 +116,5 @@
 - ACS712 decoder-only two-point calibration: independent physical reference checks at 0.45/0.23A errors +26/+11mA in offline recalculation. New host tests cover zero, signed current, representative values, legacy, rails/sentinel, fault and boot. CI 49106637862 PASS (25 regression + 4 Qt tests, all AVR builds). Actual updated decoder on axon not yet verified.
 
 - Single-strip dynamic 12V run, user log: [measurements](measurements/2026-12-13-s72-adaptive-v4-heating-strip.md); actual calibrated decoder id present, zero plausible, no external reference on this run. Partial physical v4 qualification, not safety or full thermal validation.
+
+- Adaptive v5 + NTC: CI49110435364 PASS, 26 Python +4 Qt, all AVR builds 2434/3918/4076/4076B; [details](rev.2/adaptive-fb-v5.md). B4050 host-only correction after CI, follow-up CI pending. No physical test.

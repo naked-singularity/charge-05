@@ -2,7 +2,7 @@
 
 ## Актуальная рабочая конфигурация
 
-- Основной s72-uart и отдельный s72-autotest, Adaptive FB v4 ([описание](rev.2/adaptive-fb-v4.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
+- Основной s72-uart и отдельный s72-autotest, Adaptive FB v5 ([описание](rev.2/adaptive-fb-v5.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
 - Стенд: R0=10k, Rlim=2.2k, gate RC 10k/10k/10uF, PA3 active-low кнопка, PA1 6.8k/2.2k/100nF, INTREF=2498, gain Q14=16262, offset=-20mV, CAL=1. UART v2, 9600; ACS712-20A diagnostic PB0/pin9 (AIN11) (replaces ADJ slot); ADC, PWM, пороги 8/13.8V и 12–13.5V без изменения; adaptive FB вместо Auto v4.
 - Мониторинг: UART bridge → SSH → ./monitor/run, TO HOLD/REHOLD и sidecar JSONL. Действующая настройка UART0/OPI не требует переустановки.
 - Baseline CI 49044037575 PASS, 3048 B Flash/70 B static SRAM. Adaptive v2 optimized CI 49078511486 PASS, main 3622 B Flash/70 B static SRAM; авто12 3982 B/71 B, авто13.5 4000 B/71 B; v1 CI 49044999983 PASS (3516 B Flash); [проверки](validation.md). Частичная стендовая проверка Adaptive v1 выполнена: [Adaptive v1 — два стендовых прогона](measurements/2026-12-13-s72-adaptive-v1-bench.md).
@@ -129,3 +129,5 @@
 - 13.12: [single heating strip at 12V](measurements/2026-12-13-s72-adaptive-v4-heating-strip.md), calibrated decoder confirmed in telemetry; 278.1s loaded, peak3.296A→warm2.721A, OUT11.615–12.300V, three REHOLD3.224/1.407/2.521s, no fault/gap/boot/LIMIT. Stable warm HOLD, baseline sufficient for v5 design discussion; no firmware change. 13V long HOLD, higher loads/scope/thermal remain open.
 
 - 13.12: user approved v5 development, then requested immediate gentle thermal test using existing v4 before outage. [Protocol](rev.2/adaptive-fb-next-proposal.md). First v5 feature trial e252c98 CI49109166118 failed in new load model on unchanged v4 baseline; revised trial 350d7a8, not integrated, no verified firmware for upload. rev-2 regulator unchanged.
+
+- 13.12: [Adaptive v5 + NTC](rev.2/adaptive-fb-v5.md), ADR-0043. CI49110435364 PASS on firmware 82b30dd; 3918/4076B Flash main/auto. Host B4050 corrected subsequently, CI pending. 144 matched synthetic cases; removal median improvement 10–17%, connection unchanged. NTC PA5/pin3 replaces VGS only, ACS unchanged. No physical v5/temperature verification yet; update decoder/client before upload.

@@ -16,3 +16,5 @@
 - 13.12: по запросу пользователя штатный клиент `uart_tui.py` теперь открывает одно Qt-окно с текущими значениями, журналом и графиками. `--terminal` — запасной режим того же клиента без отдельного окна; отдельный `uart_graphs.py <log>` только просмотр сохранённого лога. Не запускать два активных TCP-клиента. Общие parser/State/отчёты, wire protocol и firmware неизменны.
 
 - Монитор перенесён в корневой `monitor/`, запуск `./monitor/run`, скрипты в `monitor/scripts/`, OPI в `monitor/opi/`, локальные `.venv/` и `charge05-data/` игнорируются Git. New session меняет только клиентскую сессию; не посылает команду MCU. Не переносить старые пользовательские файлы автоматически.
+
+- 13.12: user approved v5 and NTC telemetry on PA5 (SOIC14 pin3/AIN5), replacing VGS diagnostic on PA4 (pin2) with flag bit4, ACS unchanged. TTC05 10k assumed TTC05103 nominal B4050 (verify actual marking); host temperature EST, no protection/production changes. See docs/rev.2/adaptive-fb-v5.md.
