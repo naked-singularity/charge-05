@@ -26,3 +26,5 @@ CI [49044909923](https://github.com/naked-singularity/charge-05/actions/runs/490
 ## Первые физические тесты
 
 [Протокол](../measurements/2026-12-13-s72-adaptive-v1-bench.md): 12V median 11.525s/11.762s без/с нагрузкой. 24.932s outlier consistent with false wrong-sign gain fallback; upper range step cap too slow, 13.5V loaded saturated at 13.449V. Proposed v2 noise recovery and bounded low-response search near target, no implemented change. Need DMM and actual load I/ratings, scope and hardware headroom check separately.
+
+Пользователь подтвердил прежнюю нагрузку 450mA при 12V; [Adaptive v2](adaptive-fb-v2.md) реализует исправления. v1 — исторический baseline.

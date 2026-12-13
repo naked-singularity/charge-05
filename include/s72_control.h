@@ -48,6 +48,10 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #define ADAPT_GAIN_DEFAULT 16U
 #define ADAPT_GAIN_MAX 64U
 #define ADAPT_MAX_STEP 82U
+#define ADAPT_REVERSE_MV 40U /* isolated smaller reverse changes are ambiguous */
+#define ADAPT_UPPER_MV 13000U
+#define ADAPT_UPPER_WINDOW 8U /* accumulated quiet positive counts */
+#define ADAPT_UPPER_BOOST 3U /* 1, 2, 4, 8 counts */
 enum { FAULT_NONE, FAULT_OVERVOLT, FAULT_LOW, FAULT_ADC };
 /* Low voltage is allowed only during the existing startup grace. */
 static uint8_t sample_fault(uint16_t mv, uint8_t startup)
@@ -83,11 +87,11 @@ static uint16_t voltage_error(uint16_t target, uint16_t mv)
 {
     return mv>target ? mv-target : target-mv;
 }
-/* Adaptive FB v1. RAM-only local response, not a plant identification or
+/* Adaptive FB v2. RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
 typedef struct {
     uint16_t prev_duty, prev_mv;
-    uint8_t settled, gain, flat, valid;
+    uint8_t settled, gain, flat, valid, boost;
 } Control;
 
 static inline void control_reset(Control *s)
@@ -104,14 +108,37 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     uint16_t error=voltage_error(target,mv);
     if (!s->gain) s->gain=ADAPT_GAIN_DEFAULT;
 
+    /* Upper-region low response must be demonstrated cumulatively, not
+       inferred from a high PWM or a small error. Separate evidence from
+       single-step slope pairs (valid=1 vs accumulated window valid=2). */
+    uint8_t upper=stable && mv>=ADAPT_UPPER_MV && mv<target &&
+        error>EXIT_MV && error<=250U && duty<COUNTS;
+    if (upper) {
+        s->flat=0;
+        if (s->valid==2U) {
+            uint16_t dv=voltage_error(mv,s->prev_mv);
+            if (dv>ADAPT_NOISE_MV || duty<s->prev_duty) {
+                s->boost=0; s->valid=0;
+            } else if ((uint16_t)(duty-s->prev_duty)>=ADAPT_UPPER_WINDOW) {
+                if (s->boost<ADAPT_UPPER_BOOST) ++s->boost;
+                s->valid=0;
+            }
+        } else {
+            s->boost=0; s->valid=0;
+        }
+    } else {
+        s->boost=0;
+        if (s->valid==2U) s->valid=0;
+    }
+
     /* A pair spans one unchanged-duty interval and must be quiet at both ends.
        Small steps/noisy or contradictory responses are not slope evidence.
        A load change may still contaminate a pair: constrain all commands. */
-    if (stable && s->valid && duty && duty<COUNTS) {
+    if (!upper && stable && s->valid==1U && duty && duty<COUNTS) {
         uint16_t dd=voltage_error(duty,s->prev_duty);
         uint16_t dv=voltage_error(mv,s->prev_mv);
         if (dd>=16U && duty>s->prev_duty && dv<=ADAPT_NOISE_MV) {
-            if (s->flat<2U) ++s->flat;
+            if (s->flat<3U) ++s->flat;
         } else {
             s->flat=0;
             if (dd>=8U && dv>ADAPT_NOISE_MV) {
@@ -122,11 +149,15 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
                     /* Increase immediately; reduce at most 1 per qualified pair. */
                     if (estimate>s->gain) s->gain=(uint8_t)estimate;
                     else if (s->gain>estimate) --s->gain;
-                } else if (s->gain<32U) s->gain=32U;
+                } else if (dv>ADAPT_REVERSE_MV && s->gain<32U) s->gain=32U;
             }
         }
     } else s->flat=0;
-    s->valid=0;
+    if (!upper) s->valid=0;
+    /* Three fresh quiet low-response pairs allow recovery after a false
+       high gain; still only far from target, with the existing 82 cap. */
+    if (mv<target && error>=1600U && s->flat>=3U && s->gain>ADAPT_GAIN_DEFAULT)
+        s->gain=ADAPT_GAIN_DEFAULT;
 
     /* Retain the existing HOLD hysteresis; acquisition also requires quiet VOUT. */
     if (s->settled>=SETTLE_TICKS && error<=EXIT_MV) return duty;
@@ -153,14 +184,20 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     uint16_t step=error/(2U*gain);
     if (!step) step=1;
     if (step>cap) step=cap;
+    if (upper) {
+        uint8_t probe=(uint8_t)(1U<<s->boost);
+        if (step<probe) step=probe;
+    }
     uint16_t next;
     if (mv>target) next=duty>step ? duty-step : 0;
     else next=duty>COUNTS-step ? COUNTS : duty+step;
-    if (stable && next!=duty) {
-        s->prev_duty=duty;
-        s->prev_mv=mv;
-        s->valid=1;
-    }
+    if (stable && next!=duty && next!=COUNTS && next!=0) {
+        if (!upper || s->valid!=2U) {
+            s->prev_duty=duty;
+            s->prev_mv=mv;
+            s->valid=upper ? 2U : 1U;
+        }
+    } else { s->valid=0; s->boost=0; }
     return next;
 }
 

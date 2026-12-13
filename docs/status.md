@@ -2,7 +2,7 @@
 
 ## Актуальная рабочая конфигурация
 
-- Один s72-uart, Adaptive FB v1 ([описание](rev.2/adaptive-fb-v1.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
+- Один s72-uart, Adaptive FB v2 ([описание](rev.2/adaptive-fb-v2.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
 - Стенд: R0=10k, Rlim=2.2k, gate RC 10k/10k/10uF, PA3 active-low кнопка, PA1 6.8k/2.2k/100nF, INTREF=2498, gain Q14=16262, offset=-20mV, CAL=1. UART v2, 9600; ADC, PWM, пороги 8/13.8V и 12–13.5V без изменения; adaptive FB вместо Auto v4.
 - Мониторинг: UART bridge → SSH → uart_tui.py --snapshots, TO HOLD/REHOLD и sidecar JSONL. Действующая настройка UART0/OPI не требует переустановки.
 - Baseline CI 49044037575 PASS, 3048 B Flash/70 B static SRAM. Adaptive CI 49044999983 PASS, 3516 B Flash/70 B static SRAM; [проверки](validation.md). Частичная стендовая проверка Adaptive v1 выполнена: [Adaptive v1 — два стендовых прогона](measurements/2026-12-13-s72-adaptive-v1-bench.md).
@@ -87,3 +87,5 @@
 - 24 synthetic cases: adaptive 10.340–13.630s vs baseline 22.795–47.000s; при tau=50ms, shift=0, noise=0: 10.810 vs 34.545s (~3.20x), оба model peak=11975mV. Максимальный adaptive model peak 12059.8mV (+59.8mV), baseline max 12006.2mV (+6.2mV). Все cases удовлетворяют test cap 12100mV, но на медленной модели tau=500ms adaptive overshoot хуже baseline; критерий «без ухудшения» не установлен. Модель проверяет до первого HOLD, не длительную устойчивость, dynamic load removal, фактический upper range или независимую защиту. Не трактовать 10–14s как физический прогноз или допуск. Нужны реальные 12V traces и сравнение peaks/REHOLD прежде дальнейшего расширения, при необходимости сделать late-window/step policy консервативнее.
 
 - 13.12: [Adaptive v1 — два стендовых прогона](measurements/2026-12-13-s72-adaptive-v1-bench.md): 15787 frames, no faults/gaps/boots; 7/8 12V ramps 11–12s, one 24.93s consistent with wrong-sign noise fallback; 13.4V HOLD loaded 31.295s, 13.5V loaded no HOLD, LIMIT after 262.130s, ~13.449V at 4096 counts. Reset minimum 9.524V loaded from upper saturation. Code/thresholds unchanged, v2 proposal only, hardware headroom and actual load/DMM open.
+
+- 13.12: пользователь подтвердил прежнюю LED нагрузку ~450mA, уточнил изменения C питания; см. [протокол v1](measurements/2026-12-13-s72-adaptive-v1-bench.md). Adaptive v2 реализован (ADR-0037): noise recovery + cumulative upper probe <=8 counts; CI ожидается. Не менялись ADC/fault/thresholds/UART/аппаратная схема, физические тесты v2 открыты. v1 CI/bench сведения выше исторические.

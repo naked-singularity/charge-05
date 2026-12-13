@@ -10,7 +10,7 @@
 
     pio run
 
-Единственный профиль `s72-uart`: Adaptive FB v1 ([алгоритм и тесты](docs/rev.2/adaptive-fb-v1.md)), active-low кнопка PA3–RET, ADC 6.8k/2.2k/100nF с INTREF, Open Drain UART v2. Остальные варианты удалены из активного дерева, сохранены в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Кнопка и ADC](docs/rev.2/fb-button-adc-stage.md).
+Единственный профиль `s72-uart`: Adaptive FB v2 ([алгоритм и тесты](docs/rev.2/adaptive-fb-v2.md)), active-low кнопка PA3–RET, ADC 6.8k/2.2k/100nF с INTREF, Open Drain UART v2. Остальные варианты удалены из активного дерева, сохранены в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). [Кнопка и ADC](docs/rev.2/fb-button-adc-stage.md).
 
 SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate RC. Не менять fuse. Перед Upload отсоединить прямой UART Orange Pi. [Подключение и мониторинг](docs/rev.2/fb-bench-uart.md), [UART TUI](docs/rev.2/fb-bench-platformio-monitor.md).
 

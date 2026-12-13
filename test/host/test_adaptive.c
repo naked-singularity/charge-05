@@ -74,5 +74,31 @@ int main(void)
         assert(auto_next(&s,COUNTS,12000,11000,11000)==COUNTS);
     assert(!s.valid && !s.flat);
     assert(auto_next(&s,COUNTS,12000,12300,12300)<COUNTS);
+    /* Upper synthetic plant: starts from known 13.4V duty; saturates
+       at 13.449V, or reaches 13.5V with deliberately shallow slope.
+       Separate from earlier extrapolated first-order plant. */
+    for (unsigned reach=0;reach<2;reach++) {
+        control_reset(&s);
+        uint16_t duty=2949;
+        unsigned k;
+        double v=13375;
+        for (k=1;k<400;k++) {
+            double eq=13375+(duty-2949)*(reach?0.5:0.3);
+            double ceil=reach?13530:13449;
+            if (eq>ceil) eq=ceil;
+            double early=eq+(v-eq)*exp(-.176/.10);
+            v=eq+(v-eq)*exp(-.235/.10);
+            uint16_t mv=(uint16_t)lround(v);
+            assert(!sample_fault(mv,0));
+            duty=auto_next(&s,duty,13500,mv,(uint16_t)lround(early));
+            if (reach ? s.settled>=SETTLE_TICKS : duty==COUNTS) break;
+        }
+        printf("upper reach=%u ticks=%u time=%.3fs duty=%u V=%.2f settled=%u\\n",
+               reach,k,k*.235,duty,v,s.settled);
+        fflush(stdout);
+        assert(k<400);
+        if (reach) assert(s.settled>=SETTLE_TICKS && v<=13525);
+        else assert(duty==COUNTS && s.settled<SETTLE_TICKS);
+    }
     puts("Adaptive synthetic model regression PASS");
 }

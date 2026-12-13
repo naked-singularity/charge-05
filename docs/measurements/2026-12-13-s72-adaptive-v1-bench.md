@@ -72,3 +72,7 @@ Firmware issue distinct from physical limit: <=100mV error cap=1 count per ~235m
 ## Reset and remaining validation
 
 9 long resets all target=0/PWM=0, no fault; first-second interval min no-load 9678–9779mV, load 9524–9792mV; after ~1s OUT 9903–9940mV. Loaded 13.5 saturation reset produced lowest sample 9.524V, above low fault threshold 8V but notable transient; compare with earlier baseline minima ~9.7–9.8V, different starting targets. Scope needed to bound physical transients. No evidence of overshoot >=13.8V in sampled data, not independent OVP qualification. New load type/current/voltage rating unknown; do not repeat above 12V if LED rating unverified. No battery/inverter, no full-load, temperature, cold/warm, dynamic load removal or 5V-loss qualification. Code/thresholds/hardware unchanged in this measurement commit.
+
+## Уточнение пользователя после разбора
+
+Нагрузка та же, 450mA (прежняя LED, рабочая оценка при 12V; ток при 13.5V отдельно не измерен). Перед этими тестами керамика 100nF возле LM7805 заменена полимерным 10uF low ESR; 100nF между выводами 1/14 МК оставалась. После тестов добавлены 330nF к полимерному и 330nF у МК; TUI теперь ~5.09V. Сторона LM7805 (IN/OUT) явно не указана. Это уточнение не доказывает снижение шума; повторные измерения нужны при новой конфигурации.

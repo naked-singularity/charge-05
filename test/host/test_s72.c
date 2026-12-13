@@ -56,6 +56,33 @@ int main(void)
     assert(d==2048);
     d=auto_next(&s,d,12000,9900,9900);
     assert(!s.flat && s.gain==32 && d<=2081);
+    for (unsigned i=0;i<3;i++) d=auto_next(&s,d,12000,9900,9900);
+    assert(s.gain==ADAPT_GAIN_DEFAULT && s.flat==3 && d>=2200);
+    /* Observed 27mV reverse pair: don't latch high gain. */
+    control_reset(&s);
+    d=auto_next(&s,178,12000,9932,9932); assert(d==226);
+    d=auto_next(&s,d,12000,9905,9905); assert(s.gain==16 && !s.flat);
+    d=auto_next(&s,d,12000,9905,9905);
+    d=auto_next(&s,d,12000,9905,9905); assert(s.flat==2 && s.gain==16);
+    /* Upper plateau: build evidence from small steps, then withdraw on movement. */
+    control_reset(&s); d=2949;
+    for (unsigned i=0;i<8;i++) d=auto_next(&s,d,13500,13449,13449);
+    assert(d==2957 && s.boost==0);
+    d=auto_next(&s,d,13500,13449,13449); assert(d==2959 && s.boost==1);
+    for (unsigned i=0;i<4;i++) d=auto_next(&s,d,13500,13449,13449);
+    assert(s.boost==2);
+    for (unsigned i=0;i<2;i++) d=auto_next(&s,d,13500,13449,13449);
+    assert(s.boost==3);
+    uint16_t old=d; d=auto_next(&s,d,13500,13480,13480);
+    assert(d==old && !s.boost); // within HOLD acquisition, not an extra probe
+    control_reset(&s); d=2949;
+    for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13500,13449,13449);
+    old=d; d=auto_next(&s,d,13500,13449,13400);
+    assert(d==old && !s.boost && !s.valid);
+    control_reset(&s); d=2949;
+    for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13500,13449,13449);
+    old=d; d=auto_next(&s,d,13500,13415,13415);
+    assert(d-old==1 && !s.boost); // disturbance invalidates cumulative evidence
     control_reset(&s);
     for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==1500);
     assert(!s.settled);
