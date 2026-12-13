@@ -450,6 +450,7 @@ class Dashboard(QtWidgets.QWidget):
         set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | UART"),"warn" if paused or not live else "ok")
         self.status.setToolTip(self.status.text())
         r=s.row
+        self.setpoint.setMinimum(10.0 if live and r and r.get('wire_version')==4 else 12.0)
         capable=bool(live and r and r.get('remote_capable') and r.get('adc_calibrated') and not r['boot'] and r['fault']=='NONE')
         remote=(r or {}).get('remote_host','IDLE')
         active=remote in ('ARMING','ACTIVE','STOPPING')
