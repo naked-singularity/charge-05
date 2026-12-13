@@ -112,6 +112,7 @@ int main(void)
     uint8_t fault=FAULT_NONE, button_release=3;
     uint8_t ticks=0, groups=0;
     Control control={0};
+    StartAssist start={0};
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()>1023U) fault=FAULT_ADC; // discard first conversion
@@ -141,6 +142,7 @@ int main(void)
             u_lease=0;
             duty=0;
             target=0; control_reset(&control);
+            start.quiet=start.wait=0;
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
@@ -163,13 +165,29 @@ int main(void)
                 u_lease=REMOTE_LEASE;
                 requested=(uint16_t)cmd*100U;
             }
+            if (!target && !duty) start_idle(&start,mv,u_vdd,u_current);
             if (requested!=target || (!requested && duty)) {
+                /* Only the zero->active transition can preload. Recheck
+                   unloaded current immediately; a failed ADC restore must
+                   not permit an assist. */
+                if (!target && !duty && start_ready(&start,requested,mv,u_vdd,u_current)) {
+                    u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
+                    if (!adc_restore_failed && start_unloaded(u_current)) {
+                        duty=start_begin(&start,u_vdd); pwm_set(duty);
+                    }
+                }
                 target=requested;
-                if (!target) { duty=0; pwm_set(0); }
+                start.quiet=0;
+                if (!target) { start.wait=0; duty=0; pwm_set(0); }
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
             }
             /* Fixed fast sampling; choose command cadence at 5-loop boundaries. */
-            if (++ticks==CONTROL_GROUP_LOOPS) {
+            uint8_t assist=start_wait(&start,target,mv,u_vdd,u_current);
+            if (assist==2) {
+                duty=0; pwm_set(0);
+                ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
+            }
+            if (!assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
                 if (control_due(&control,groups,target,mv,early_mv)) {
