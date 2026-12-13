@@ -326,7 +326,7 @@ class Dashboard(QtWidgets.QWidget):
         stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
         default=self.path.parent.parent/(self.path.parent.name+'-'+stamp+'.zip')
         dest,_=QtWidgets.QFileDialog.getSaveFileName(self,'Export session report',str(default),'ZIP (*.zip)')
-        if not dest:
+        if not dest or self.state.tests.raw is not None or (self.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
             return
         try:
             saved=export_session(self.path,Path(dest).with_suffix('.zip'))

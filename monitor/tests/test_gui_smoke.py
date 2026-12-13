@@ -55,6 +55,8 @@ class GUI(unittest.TestCase):
                     self.assertEqual(w.values["power"].text(),"37.20 W EST")
                     self.assertEqual(w.values["gate"].text(),"25.0 C EST")
                     self.assertEqual(len(s.history.points),1)
+                    self.assertFalse(w.set_button.isEnabled())
+                    self.assertFalse(w.archive.isEnabled())
                     w.pause.setChecked(True)
                     conn.sendall(row(2,ts="2026-12-12T08:55:49.625971+00:00",mode="HOLD",target_mv=12000,test_state="RUNNING",current_ma=2000))
                     wait(lambda:s.total==2)
