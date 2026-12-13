@@ -149,7 +149,7 @@ static const uint8_t map_offsets[46] MAP_STORAGE={
 };
 static inline uint16_t map_pwm_code(uint8_t code)
 {
-    /* Caller uses only validated absolute target commands 100..145. */
+    /* The UART parser already admits only 100..145. */
     return 2501U+MAP_READ(map_offsets+(uint8_t)(code-100U));
 }
 /* 128-count margin at measured5080mV plus 36 counts for worst admitted
@@ -193,40 +193,29 @@ static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint8_t code)
 {
     /* Never exceed 2000 counts, even at lower supply. At higher VDD keep
        commanded gate average <=2000*5.08V/4096 (before divider). */
-    uint16_t duty=adc_div((uint32_t)START_PWM_MAX*5080UL,vdd);
+    /* For vdd>5080, subtract ceil(delta/2), conservatively at least
+       as much as exact 2000-count normalization over 5000..5150mV. */
+    uint16_t duty=START_PWM_MAX;
+    if (vdd>5080U) duty-=(uint16_t)(vdd-5079U)/2U;
     s->quiet=0; s->wait=START_WAIT_LOOPS;
     s->ceiling=map_ceiling(code);
-    return duty>START_PWM_MAX ? START_PWM_MAX : duty;
+    return duty;
 }
-/* One map-guided acquisition stage, not an additional v5 controller.
- * 0: hand off at actual duty, 1: hold, 2: cancel to true zero,
- * 3: bounded map step. No new positive step while VOUT is moving.
- * Once handed off, the map cannot rearm within this target. */
+/* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
+ * All independent ADC/fault/STOP/lease checks run before this helper. */
 static inline uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
                                  uint16_t vdd,uint16_t raw,uint16_t duty)
 {
-    if (!s->ceiling) return 0;
-    uint16_t motion=voltage_error(mv,s->anchor);
-    if (!start_operating_ok(vdd,raw) || target<mv || (uint16_t)(target-mv)<250U ||
-        (duty<=START_PWM_MAX && motion>100U)) {
+    if (!s->wait && !s->ceiling) return 0;
+    uint8_t ok=start_operating_ok(vdd,raw);
+    if (!ok || duty>=s->ceiling || mv>=ADAPT_DEAD_MV) s->ceiling=0;
+    if (!s->wait) return 0;
+    if (!target || target<mv || (uint16_t)(target-mv)<250U ||
+        voltage_error(mv,s->anchor)>100U || !ok) {
         s->ceiling=0; s->wait=0; return 2;
     }
-    if (duty>START_PWM_MAX && motion>ADAPT_NOISE_MV) {
-        s->ceiling=0; s->wait=0; return 0;
-    }
-    if (s->wait) { --s->wait; return 1; }
-    if (motion>ADAPT_NOISE_MV || mv>=ADAPT_DEAD_MV ||
-        (uint16_t)(target-mv)<700U || duty>=s->ceiling) {
-        s->ceiling=0; return 0;
-    }
-    return 3;
-}
-static inline uint16_t start_step(StartAssist *s,uint16_t duty,uint16_t mv)
-{
-    uint16_t room=s->ceiling-duty;
-    s->anchor=mv;
-    s->wait=20U; /* four existing five-loop groups */
-    return duty+(room<ADAPT_MAX_STEP?room:ADAPT_MAX_STEP);
+    --s->wait;
+    return 1;
 }
 
 /* Simplified FB (Adaptive v5 behavior). RAM-only local response, not a plant identification or
@@ -269,8 +258,8 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
            (s->valid==2U && target>=ADAPT_UPPER_MV && error<=250U && s->evidence);
 }
 
-static __attribute__((noinline,unused)) uint16_t auto_next(Control *s, uint16_t duty,
-    uint16_t target, uint16_t mv, uint16_t early_mv)
+static __attribute__((unused)) uint16_t auto_next_mapped(Control *s, uint16_t duty,
+    uint16_t target, uint16_t mv, uint16_t early_mv,uint16_t ceiling)
 {
     if (!target || sample_fault(mv,0)) { control_reset(s); return 0; }
     uint8_t stable=early_mv!=UINT16_MAX &&
@@ -342,12 +331,17 @@ static __attribute__((noinline,unused)) uint16_t auto_next(Control *s, uint16_t 
                  mv>target ? 16U : 48U;
     /* Fast search is earned by two quiet low-response positive steps,
        only far from target and without evidence of a steep local slope. */
-    if (mv<target && error>=1600U && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
-        gain=ADAPT_GAIN_MIN;
-        cap=ADAPT_MAX_STEP;
+    if (mv<target && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
+        if (error>=1600U) { gain=ADAPT_GAIN_MIN; cap=ADAPT_MAX_STEP; }
+        else if (ceiling>=duty+ADAPT_MAX_STEP && error>=700U) {
+            /* Interpolated lower-side bound, same max step as v5.
+               Zero local gain selects the bounded probe, not a division. */
+            cap=ADAPT_MAX_STEP;
+            gain=0;
+        }
     }
     if (!stable && cap>4U) cap=4U;
-    uint16_t step=error/(2U*gain);
+    uint16_t step=gain?error/(2U*gain):cap;
     if (!step) step=1;
     if (step>cap) step=cap;
     if (upper) {
@@ -368,6 +362,13 @@ static __attribute__((noinline,unused)) uint16_t auto_next(Control *s, uint16_t 
         }
     } else { s->valid=s->evidence=0; }
     return next;
+}
+
+/* Frozen v5 entry point for the existing regression suite. */
+static inline uint16_t auto_next(Control *s,uint16_t duty,uint16_t target,
+                                 uint16_t mv,uint16_t early_mv)
+{
+    return auto_next_mapped(s,duty,target,mv,early_mv,0);
 }
 
 /* Stop-only button: accept the first asserted sample, block ARM until
