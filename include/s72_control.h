@@ -38,7 +38,7 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #ifndef TRIP_MV
 #define TRIP_MV 14800U
 #endif
-#define FIRST_MV 12000U
+#define FIRST_MV 10000U
 #ifndef LAST_MV
 #define LAST_MV 14500U
 #endif
