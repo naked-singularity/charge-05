@@ -130,6 +130,7 @@ class Supervisor:
             self.tx(127,now)
 
     def observe(self, row, now):
+        elapsed=now-self.last_frame
         self.latest=row
         self.last_frame=now
         if not row.get("remote_capable"):
@@ -145,7 +146,7 @@ class Supervisor:
                 self.finish("Local button took control; host released",now)
             elif row["boot"] or row["fault"]!="NONE":
                 self.finish("MCU boot or fault; host released",now)
-            elif row.get("seq_gap") or row.get("out_mv") is None or not row.get("adc_calibrated"):
+            elif elapsed>=2 or row.get("seq_gap") or row.get("out_mv") is None or not row.get("adc_calibrated"):
                 self.finish("Invalid or missing telemetry; STOP requested",now,stop=True)
             elif row["mode"]=="LIMIT":
                 self.finish("LIMIT; STOP requested",now,stop=True)

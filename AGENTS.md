@@ -2,7 +2,7 @@
 
 - Активная ветка rev-2. main и rev-1 — завершённая исходная Rev.1, rev-1.1 — прекращённая незавершённая модернизация; не сливать её в main. Перед работой проверять HEAD, рабочее дерево, remote, docs/status.md, docs/decisions/README.md и профильные документы.
 - Источник истины — целевая ветка. Позднее явное решение пользователя имеет приоритет; конфликты отмечать, не угадывать. ADR — решение, статус, причины, альтернативы и критерии проверки.
-- Не смешивать основную Rev.2 и стенд S72. Стендовая карта PB3 PWM, PA1 ADC, PA2 LED, PA3 touch, PB2 open-drain TX, PA4/PA5 диагностика не является основной картой ADR-0021. PA0 UPDI сохранить. Не менять топологию, пины, уставки, калибровку, алгоритм или защиты без согласования. Не переносить уставки Rev.1.
+- Не смешивать основную Rev.2 и стенд S72. Стендовая карта PB1 PWM, PB3 RX (C945), PA1 ADC, PA2 LED, PA3 touch, PB2 open-drain TX, PA5 диагностика не является основной картой ADR-0021. PA0 UPDI сохранить. Не менять топологию, пины, уставки, калибровку, алгоритм или защиты без согласования. Не переносить уставки Rev.1.
 - Корень — PlatformIO ATtiny404, bare metal C. Единственный активный профиль s72-uart, не зарядное устройство. OLED исключён. Не запускать upload/reset/fuse или аппаратное испытание без разрешения и безопасного стенда. Без АКБ и инвертора; физическое ограничение и безопасные уровни UART обязательны.
 - Согласованно менять код, контракт, тесты и документацию. Не коммитить логи, бэкапы, секреты, build-артефакты. Сохранять измерения, схемы и технические решения. Различать расчёт, host test, AVR build и физическую верификацию.
 - Смысловые коммиты, чистое дерево, push в rev-2 разрешён, без force push. Feature-ветки от rev-2 допустимы. Merge в main только по явному согласованию завершения и после физической верификации; CI сам по себе недостаточен. GitHub API допустим при отсутствии локального Git. Обновлять status/validation; сообщать SHA, проверки, блокеры.
@@ -11,7 +11,7 @@
 
 - 13.12 пользователь явно запросил отдельную прошивку автоматических испытаний: разрешён один дополнительный профиль s72-autotest, общий регулятор с s72-uart; не вводить другие варианты без согласования. Автотест только наблюдаемый стенд, по умолчанию 13.5V по последнему указанию пользователя от 13.12; при смене нагрузки снизить S72_TEST_MAX_MV до допустимого напряжения, верхний диапазон лишь с подтверждённой нагрузкой/без неё.
 
-- 13.12: в инструкциях по подключению ATtiny404 всегда указывать имя порта и физический номер ножки SOIC-14, при необходимости ADC/mux. Стенд ACS712-20A перенесён на PB0 (ножка 9/AIN11), PA7 (5) больше не используется для тока; PB1 (8) без назначенной функции в firmware. Это не изменение production pinout ADR-0021/0022. I²C на текущем стенде не требуется.
+- 13.12: в инструкциях по подключению ATtiny404 всегда указывать имя порта и физический номер ножки SOIC-14, при необходимости ADC/mux. Стенд ACS712-20A перенесён на PB0 (ножка 9/AIN11), PA7 (5) больше не используется для тока; PB1 (8) PWM WO1 после ADR-0047. Это не изменение production pinout ADR-0021/0022. I²C на текущем стенде не требуется.
 
 - 13.12: по запросу пользователя штатный клиент `uart_tui.py` теперь открывает одно Qt-окно с текущими значениями, журналом и графиками. `--terminal` — запасной режим того же клиента без отдельного окна; отдельный `uart_graphs.py <log>` только просмотр сохранённого лога. Не запускать два активных TCP-клиента. Общие parser/State/отчёты, wire protocol и firmware неизменны.
 
@@ -22,3 +22,5 @@
 - 13.12: user prioritizes current-first CC/CV+Float, simplicity without significant loss of function, preventing heating with planned managed fan. Treat S72 heating as abnormal disturbance; no automatic temperature compensation, new thresholds, fan circuit or upper-range resistor changes without agreement. Resume via docs/rev.2/bench-handoff.md. Preserve physically tested v5 baseline and evidence; keep ACS as new diagnostic current source with calibration limits.
 
 - 13.12: ADR-0046 supersedes the 13.5V default for current supervised no-load upper-range trial: target14.5V, trip14.8V, Rlim470 selected, existing Rpar1030k retained. NTC disconnected with pullup retained. No loaded upper-range operation or future Rpar220k installation assumed; no bypass of PSU OVP.
+
+- 13.12: ADR-0047 supersedes all prior bench pinmap/MCU autotest instructions: only s72-uart, PWM PB1(8), inverted RX PB3(6) via C945, OD TX PB2(7). Both UART wires off and move PWM before upload; host test axon, one Qt client. Preserve MCU lease/local button/faults; no arbitrary input, automatic restore, battery/inverter. Physical RX pending.

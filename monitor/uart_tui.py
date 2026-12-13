@@ -51,11 +51,13 @@ def validate(line):
     for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated", "ntc_present"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_active"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
         raise ValueError("current_adc_sum")
+    if row.get("test_source") not in (None, "opi") or (row.get("remote_status") is not None and (not isinstance(row["remote_status"], str) or len(row["remote_status"])>256)):
+        raise ValueError("remote metadata")
     if row.get("test_state") not in (None, "READY", "RUNNING", "DONE", "FAILED"):
         raise ValueError("test_state")
     if row["mode"] not in MODES or row["fault"] not in FAULTS:

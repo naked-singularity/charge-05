@@ -4,7 +4,7 @@
 
 > Актуальный стенд — упрощённый Adaptive FB v5, проверенный на стенде; эталон v5 сохранён неизменным. [Измерения](measurements/2026-12-13-s72-fb-simplified-regression.md), CI49117956890 PASS, Flash3876/4046 B. Не зарядное устройство.
 
-- Основной s72-uart и отдельный s72-autotest, упрощённый Adaptive FB v5 ([описание](rev.2/adaptive-fb-v5.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
+- Основной s72-uart (автотест на axon по ADR-0047), упрощённый Adaptive FB v5 ([описание](rev.2/adaptive-fb-v5.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
 - Стенд: R0=10k, Rlim=470Ω (user-selected trial; physical output pending), gate RC 10k/10k/10uF, PA3 (13) active-low кнопка, PA1 (11) 6.8k/2.2k/0.1uF, INTREF=2498, gain Q14=16262, offset=-20mV, CAL=1. UART v2, 9600; ACS712-20A diagnostic PB0/pin9 (AIN11) (replaces ADJ slot); NTC disconnected, PA5/pin3 pull-up retained; ADC/PWM unchanged, trial limits 8/14.8V and 12–14.5V; adaptive FB вместо Auto v4.
 - Мониторинг: UART bridge → SSH → ./monitor/run, TO HOLD/REHOLD и sidecar JSONL. Действующая настройка UART0/OPI не требует переустановки.
 - Baseline CI 49044037575 PASS, 3048 B Flash/70 B static SRAM. Adaptive v2 optimized CI 49078511486 PASS, main 3622 B Flash/70 B static SRAM; авто12 3982 B/71 B, авто13.5 4000 B/71 B; v1 CI 49044999983 PASS (3516 B Flash); [проверки](validation.md). Частичная стендовая проверка Adaptive v1 выполнена: [Adaptive v1 — два стендовых прогона](measurements/2026-12-13-s72-adaptive-v1-bench.md).
@@ -163,3 +163,5 @@
 - 13.12: [ADR-0046](decisions/0046-s72-upper-range-145.md): user selects Rlim470, NTC disconnected, Rpar1030k retained, 82Ω not seen/recalled. Trial target14.5V, trip14.8V, auto14.5V; software CI and physical tests pending. Future Rpar220k not installed. Prior physical qualification applies only to prior range.
 
 - 13.12: [Rlim470 first 14.5V unloaded trial](measurements/2026-12-13-s72-470r-145v-unloaded.md): CI49129074256 PASS; 1568 frames, 0 fault/LIMIT/gaps, 14.5V HOLD29.805s at mean14.476V, constant PWM3084. Partial physical validation only; DMM reference/full-on ceiling/loaded upper-range open. Rpar1030k retained, no firmware changes.
+
+- 13.12: [ADR-0047](decisions/0047-s72-host-autotest-uart.md): PWM PB1 + RX PB3 via C945, Qt commands and host tests. CI49132200354 PASS4088/4096 Flash, 75B SRAM; physical rewire/upload/RX and lease unverified. Prior132f08b preserved. Latest auto14.5 logs mentioned but not attached; no new physical conclusions.

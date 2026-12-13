@@ -89,4 +89,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0046 | [S72: experimental target 14.5V](0046-s72-upper-range-145.md) | implemented; CI PASS, partial unloaded physical verification |
 
+| ADR-0047 | [S72: host autotest + hardware RX](0047-s72-host-autotest-uart.md) | implemented, CI PASS, physical qualification pending |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

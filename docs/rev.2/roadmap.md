@@ -57,3 +57,5 @@
 13.12: [Упрощение FB](fb-simplification.md) и [стендовая регрессия](../measurements/2026-12-13-s72-fb-simplified-regression.md) завершены в согласованном диагностическом объёме. [ADR-0045](../decisions/0045-s72-shared-evidence.md). Следующий этап — отдельное согласование верхнего диапазона либо current-first контракта; не менять уставки/пины автоматически.
 
 13.12: user chose upper-range research, external Rlim first. [First-stage plan](lrs100-upper-range-plan.md), not authorization for operation beyond verified envelope. No changes to code or hardware confirmed.
+
+13.12: [ADR-0047](../decisions/0047-s72-host-autotest-uart.md) host autotest and hardware RX. [Physical gate](uart-remote-control.md). Before CC/CV resolve 8B Flash headroom without weakening protection or v5 behavior.

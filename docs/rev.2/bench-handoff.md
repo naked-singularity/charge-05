@@ -43,3 +43,7 @@ User selected upper-range research; [calculation and first-stage plan](lrs100-up
 Current trial supersedes earlier bench ceilings: [ADR-0046](../decisions/0046-s72-upper-range-145.md), Rlim470, Rpar1030k retained, common82 not observed/recalled, NTC disconnected/pull-up retained. Default auto14.5V only supervised unloaded; no-load manual DMM steps first. Do not infer actual 14.5V capability or use battery. CI pending.
 
 First 470Ω trial [measured](../measurements/2026-12-13-s72-470r-145v-unloaded.md): CI PASS, unloaded14.5V HOLD achieved mean14.476V at PWM3084, 29.8s stable. Full-on ceiling/absolute DMM accuracy not measured. Current stage optional supervised unloaded auto with DMM; Rpar unchanged until separate review. No battery/inverter.
+
+## UART migration
+
+[ADR-0047](../decisions/0047-s72-host-autotest-uart.md) supersedes prior UART map and MCU autotest. [Current wiring/setup/physical gate](uart-remote-control.md). PWM PB1(8), RX PB3(6) via C945/10k, OD TX PB2(7). Host test and Qt commands. CI49132200354 PASS4088/75B, actual wiring/upload/lease pending. Before CC/CV resolve resource limits. Rollback132f08b requires PWM back to PB3 and C945 disconnected.
