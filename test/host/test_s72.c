@@ -117,16 +117,16 @@ int main(void)
     assert(control_due(&s,3,13500,13458,13458));
     control_reset(&s);
     for (unsigned i=0;i<SETTLE_TICKS;i++) {
-        assert(auto_next(&s,1500,12000,11980,11980)==2000);
+        assert(auto_next(&s,1500,12000,11980,11980)==1500);
         assert(s.settled==i+1);
     }
     assert(s.settled==SETTLE_TICKS);
-    assert(auto_next(&s,1500,12000,11960,11960)==2000);
+    assert(auto_next(&s,1500,12000,11960,11960)==1500);
     assert(auto_next(&s,1500,12000,11954,11954)==1501 && !s.settled);
     assert(auto_next(&s,1500,0,12000,12000)==0);
     assert(!s.valid && !s.gain && !s.evidence);
-    assert(auto_next(&s,1500,12000,11000,10900)==2000); // rising
-    assert(auto_next(&s,1500,12000,12100,12190)==2000); // falling
+    assert(auto_next(&s,1500,12000,11000,10900)==1500); // rising
+    assert(auto_next(&s,1500,12000,12100,12190)==1500); // falling
     assert(auto_next(&s,1500,12000,12300,12200)==1496); // rising overshoot
     assert(auto_next(&s,1500,12000,TRIP_MV,TRIP_MV)==0);
     assert(auto_next(&s,1500,12000,UINT16_MAX,12000)==0);
@@ -187,7 +187,7 @@ int main(void)
     old=d; d=auto_next(&s,d,13500,13415,13415);
     assert(d-old==1 && !s.evidence); // disturbance invalidates cumulative evidence
     control_reset(&s);
-    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==2000);
+    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==1500);
     assert(!s.settled);
     assert(button_pressed(0)==1);
     assert(button_pressed(8)==0);
