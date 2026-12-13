@@ -2,7 +2,7 @@ import unittest
 import tempfile
 import zipfile
 from pathlib import Path
-from uart_remote import Remote, LoadTest, packet, ARM, STOP, target_code
+from uart_remote import Remote, LoadTest, packet, ARM, STOP, target_code, load_guard
 from report_zip import export_session, snapshot_session
 
 
@@ -175,7 +175,7 @@ class RemoteTest(unittest.TestCase):
             self.assertEqual(l.observe(sample(179,12000,"HOLD"),1+n*.2),(None,None,False))
         self.assertEqual(l.phase,"CONNECT")
         self.assertIsNotNone(l.observe(sample(0,12000,"HOLD"),122)[1])
-        self.assertIsNotNone(l.observe(sample(6500,12000,"HOLD"),2)[1])
+        self.assertIsNotNone(l.observe(sample(8751,12000,"HOLD"),2)[1])
         self.assertIsNotNone(l.observe(sample(2000,12000,"HOLD",interval_max_mv=14700),2)[1])
         l.enter("LOADED",0)
         self.assertIsNotNone(l.observe(row(12000,True,"HOLD"),1)[1])
@@ -198,6 +198,25 @@ class RemoteTest(unittest.TestCase):
         r.disconnect(self.a,.3)
         self.assertEqual(r.auto_state,"FAILED")
         self.assertIsNone(r.load)
+        self.assertEqual(self.sent[-1],packet(STOP))
+
+    def test_load_power_first_envelope(self):
+        def sample(mv,ma):
+            return row(mv,True,"HOLD",current_calibrated=True,
+                       current_adc_sum=2048+int(ma/12),current_ma=ma,out_mv=mv)
+        for mv,ma in ((11916,6878),(12000,8750),(10500,10000),(14000,7500)):
+            self.assertIsNone(load_guard(sample(mv,ma)))
+        for mv,ma in ((12000,8751),(14200,7400),(14000,7501)):
+            self.assertIn("Power limit",load_guard(sample(mv,ma)))
+        self.assertIn("Current limit",load_guard(sample(10182,10001)))
+        self.assertIn("Voltage excursion",load_guard(sample(14700,0)))
+        r=self.r
+        r.observe(sample(10182,0)|dict(target_mv=0,pwm_counts=0,remote_armed=False,mode="IDLE"),.1)
+        r.command(self.a,b"LOAD 14200 2",.1)
+        r.observe(sample(10182,0)|dict(target_mv=0,pwm_counts=0,mode="IDLE"),.2)
+        r.observe(sample(12000,9000),.3)
+        self.assertEqual(r.auto_state,"FAILED")
+        self.assertIn("Power limit",r.note)
         self.assertEqual(self.sent[-1],packet(STOP))
 
     def test_load_write_failure(self):

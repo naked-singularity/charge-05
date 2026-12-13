@@ -18,7 +18,8 @@ def packet(code):
 
 
 # Diagnostic host guards, NOT independent hardware protection.
-LOAD_MAX_MV, LOAD_MAX_MA = 14200, 6000
+LOAD_MAX_MV, LOAD_MAX_MA = 14200, 10000
+LOAD_MAX_POWER_MV_MA = 105_000_000  # 105 W, 1 mV*mA = 1 uW
 LOAD_ON_MA, LOAD_OFF_MA, DEBOUNCE = 500, 300, .6
 LOAD_WAIT, LOAD_SETTLE = 120., 65.
 
@@ -28,6 +29,22 @@ def load_current_valid(row):
             and type(row.get("current_ma")) is int
             and type(row.get("current_adc_sum")) is int
             and 0 < row["current_adc_sum"] < 4092)
+
+
+def load_guard(row):
+    """Shared diagnostic envelope, including pre-ACK samples."""
+    if not load_current_valid(row) or row.get("out_mv") is None:
+        return "Invalid current/voltage measurement"
+    i,v=row["current_ma"],row["out_mv"]
+    if i>LOAD_MAX_MA or i < -LOAD_ON_MA:
+        return f"Current limit: {i} mA"
+    if v*i>LOAD_MAX_POWER_MV_MA:
+        return f"Power limit: {v*i/1000000:.3f} W"
+    if v>=14700 or (row.get("interval_max_mv") or 0)>=14700:
+        return "Voltage excursion: stop load test"
+    if row.get("remote_rx_error") or row.get("seq_gap") or row["mode"]=="LIMIT":
+        return "UART error or actuator LIMIT"
+    return None
 
 
 class LoadTest:
@@ -84,16 +101,10 @@ class LoadTest:
 
     def observe(self,row,now):
         """Return (new target or None, failure reason or None, completed)."""
-        if not load_current_valid(row) or row.get("out_mv") is None:
-            return None,"Invalid current/voltage measurement",False
-        i,v=row["current_ma"],row["out_mv"]
-        peak=row.get("interval_max_mv")
-        if i>LOAD_MAX_MA or i < -LOAD_ON_MA or v*i>100000000:
-            return None,"Estimated current/power outside test envelope",False
-        if v>=14700 or (peak is not None and peak>=14700):
-            return None,"Voltage excursion: stop load test",False
-        if row.get("remote_rx_error") or row.get("seq_gap") or row["mode"]=="LIMIT":
-            return None,"UART error or actuator LIMIT",False
+        reason=load_guard(row)
+        if reason:
+            return None,reason,False
+        i=row["current_ma"]
         off,on=abs(i)<=LOAD_OFF_MA,i>=LOAD_ON_MA
         hold=(row["target_mv"]==self.target and row["mode"]=="HOLD"
               and row.get("error_mv") is not None and abs(row["error_mv"])<=45)
@@ -322,13 +333,9 @@ class Remote:
                 elif self.load is not None:
                     # Guard even before target acknowledgment; never wait out
                     # an invalid or excessive current while sending keepalives.
-                    if not load_current_valid(row) or row.get("out_mv") is None:
-                        self.finish("Invalid current/voltage measurement",now)
-                    elif (row["current_ma"]>LOAD_MAX_MA or row["current_ma"] < -LOAD_ON_MA
-                          or row["out_mv"]*row["current_ma"]>100000000
-                          or row["out_mv"]>=14700 or (row.get("interval_max_mv") or 0)>=14700
-                          or row.get("remote_rx_error") or row["mode"]=="LIMIT"):
-                        self.finish("Load test envelope/communication violation",now)
+                    reason=load_guard(row)
+                    if reason:
+                        self.finish(reason,now)
                     elif self.acked:
                         old_stage=self.load.phase
                         target,reason,done=self.load.observe(row,now)

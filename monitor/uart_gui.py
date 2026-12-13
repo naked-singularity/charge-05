@@ -348,7 +348,7 @@ class Dashboard(QtWidgets.QWidget):
         ceiling.setCurrentIndex(3)
         layout.addRow("Load",strips)
         layout.addRow("Maximum voltage",ceiling)
-        warning=QtWidgets.QLabel("Supervised heating strips only. No battery, inverter or LED strip. Confirm ratings, external fuse/current limit <=6 A, <=100 W, cooling and safe DC switching. Above 13.8 V is experimental. Three cycles per voltage; two-strip test includes a 20-minute final thermal dwell. Watch DMM and temperature. STOP returns PWM to zero, not power off.")
+        warning=QtWidgets.QLabel("Supervised heating strips only. No battery, inverter or LED strip. Confirm ratings, external fuse/current limit <=10 A, independent power limit <=105 W, cooling and safe DC switching. Above 13.8 V is experimental. Three cycles per voltage; two-strip test includes a 20-minute final thermal dwell. Watch DMM and temperature. STOP returns PWM to zero, not power off.")
         warning.setWordWrap(True)
         warning.setMaximumWidth(480)
         layout.addRow(warning)
