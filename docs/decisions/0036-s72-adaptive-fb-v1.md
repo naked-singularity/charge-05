@@ -5,3 +5,5 @@
 Выбрана RAM-only адаптация локального response gain/flat evidence, с bounded search, late-window settling и прежними fault thresholds/ADC/GPIO/UART. [Алгоритм и критерии](../rev.2/adaptive-fb-v1.md). Не создаём новые environments; Auto v4 сохранён в Git и в host-only comparison. Отложены карта feedforward, VDD-нормализация duty, EEPROM, CC/CV и PID: нет достаточной статической характеристики и датчика тока на стенде. Не менять аппаратную конфигурацию. Уточняет ADR-0035 в части алгоритма, не заменяет аппаратные решения.
 
 Критерии: software regression/AVR build, сравнение с baseline, контролируемые 12V bench tests; температура, нагрузка, переходы и независимые защиты отдельно. Не допуск к АКБ.
+
+CI 49044999983 PASS на 72747d9; synthetic peak в медленной модели до +59.8mV, хуже Auto v4, аппаратное сравнение обязательно. [Подробности](../rev.2/adaptive-fb-v1.md). Статус остаётся implemented, не hardware-qualified.

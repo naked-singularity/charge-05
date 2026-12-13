@@ -67,6 +67,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0035 | [S72: единый baseline и TUI](0035-s72-single-baseline-tui.md) | accepted/implemented; CI PASS, физическая проверка отдельно |
 
-| ADR-0036 | [S72: адаптивный FB v1](0036-s72-adaptive-fb-v1.md) | implemented; software/physical qualification отдельно |
+| ADR-0036 | [S72: адаптивный FB v1](0036-s72-adaptive-fb-v1.md) | implemented; CI PASS, physical qualification открыта |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
