@@ -16,6 +16,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install platformio
+      - name: Compare isolated simplification trials (host + AVR)
+        run: python test/host/simplify_trials.py
       - name: S72 host regression (current hardware)
         run: |
           for v in 4500 5000 5500; do

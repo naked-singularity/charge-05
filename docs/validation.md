@@ -126,3 +126,5 @@
 - [Stage 1 CI 49116234983](https://github.com/naked-singularity/charge-05/actions/runs/49116234983) on 8ca862b: host C/UBSan/exact 100k trace/ramp/upper/144 load cases, Python/Qt/links, all four AVR builds PASS; 2442/3898/4052/4052 B Flash, static 70/70/71/71 B. Overall FAIL in new resource audit (missing manual ELF after PIO config change). Fix retains both build artifacts immediately after build; follow-up CI pending. No runtime or physical verification.
 
 - [Stage 1 repeat CI49116384943](https://github.com/naked-singularity/charge-05/actions/runs/49116384943) PASS incl both AVR audit artifacts and all host comparisons. Stage 2 intentionally changes gain response; matched model gates replace exact comparison for this candidate. CI pending.
+
+- CI49116953626 all tests PASS; stage2 Flash3948/4096, SRAM70/71; rejected versus stage1, exact stage1 restored. Trial sweep pending.

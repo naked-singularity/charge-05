@@ -143,3 +143,5 @@
 - Stage 1 candidate CI 49116234983: all functional/host tests and AVR builds PASS; manual 3898 B (−20), auto 4052 B (−24), SRAM unchanged. Overall CI failed in resource collection after PIO removed earlier ELF; CI-only fix committed, no firmware change. Not integrated or physically verified.
 
 - Feature stage 1 final CI49116384943 PASS incl static resource artifact. Stage 2 discrete gain trial (16/32/64) and matched v5/wider models committed; no integration, no upload, CI pending.
+
+- Stage 2 CI PASS but rejected for size (3948/4096 B). Feature header restored to stage 1; isolated host/AVR trials started, no new profiles or physical work.
