@@ -66,7 +66,11 @@ static Result simulate(unsigned mode,double tau,int shift,int load,unsigned nois
 }
 int main(void)
 {
+    #ifdef S72_STOP_ONLY_UI
+    uint8_t release=3; assert(button_blocked(&release,0)); assert(led_healthy(LED_IDLE));
+    #else
     Touch t={0}; assert(!touch_update(&t,0,0)); assert(led_on(LED_IDLE,0));
+    #endif
     const double taus[]={.05,.10,.20,.50};
     for(unsigned i=0;i<4;i++) for(int shift=-200;shift<=200;shift+=200)
     for(unsigned noise=0;noise<=6;noise+=6) {
