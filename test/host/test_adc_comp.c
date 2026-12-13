@@ -30,6 +30,16 @@ int main(void)
     /* Independent third-point raw replay: DMM 11050mV, observed MCU 11065mV. */
     assert(compensated_out(8796,intref_vdd(8048))==11065);
     assert(compensated_out(0,5080)==0);
+    /* ADC range across supported VDD, using current gain/offset.
+       Verify reachability and monotonic fault transition around the new trip. */
+    for (uint16_t supply=4500; supply<=5500; supply+=100) {
+        uint16_t raw=0;
+        while (raw<16367U && compensated_out(raw,supply)<TRIP_MV) ++raw;
+        assert(raw>0 && raw<16367U);
+        assert(sample_fault(compensated_out(raw-1U,supply),0)==FAULT_NONE);
+        assert(sample_fault(compensated_out(raw,supply),0)==FAULT_OVERVOLT);
+        assert(compensated_out(raw,supply)<=TRIP_MV+2U);
+    }
     /* Verify signed offset, monotonicity and corrected threshold across all codes. */
     uint16_t prev=0;
     for (uint16_t sum=0;sum<16368;++sum) {

@@ -40,3 +40,7 @@ ACS712 diagnostics shared with manual (ADR-0042), update decoder before flash; r
 Единое Qt окно по умолчанию; `--graphs` совместим, `--terminal` запасной режим. Имена и форматы отчётов без изменений. См. [монитор](fb-bench-platformio-monitor.md).
 
 New session during RUNNING requires confirmation; old report finalized as session reset, no MCU abort; a complete new report needs next TEST_START.
+
+## Current ceiling — ADR-0046
+
+Default `S72_TEST_MAX_MV=14500U`, 28 nonzero stages, supervised no-load trial only after manual verification. Prior 13.5V defaults above historical. Software trip14.8V; reduce ceiling to12/13.5V for appropriate rated load, no loaded upper-range qualification. [ADR-0046](../decisions/0046-s72-upper-range-145.md).

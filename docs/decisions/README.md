@@ -87,4 +87,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0045 | [S72: shared evidence, retain v5 behavior](0045-s72-shared-evidence.md) | implemented, CI PASS, partial physical regression |
 
+| ADR-0046 | [S72: experimental target 14.5V](0046-s72-upper-range-145.md) | implemented; CI/physical validation pending |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

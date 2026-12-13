@@ -2,12 +2,12 @@
 #define CHARGE05_S72_AUTOTEST_H
 #include "s72_control.h"
 #ifndef S72_TEST_MAX_MV
-#define S72_TEST_MAX_MV 13500U
+#define S72_TEST_MAX_MV LAST_MV
 #endif
 #if S72_TEST_MAX_MV < FIRST_MV || S72_TEST_MAX_MV > LAST_MV || S72_TEST_MAX_MV % 100
 #error "Invalid automatic test range"
 #endif
-/* Default is 13.5V per user; reduce ceiling for a lower-rated load.
+/* Default is 14.5V (no-load upper-range trial); reduce ceiling for a lower-rated load.
  * Three ramps; intermediate/final idle, then optional 100mV staircase.
  * Durations in elapsed five-fast-loop groups, independent of cadence. */
 enum { TEST_READY, TEST_RUNNING, TEST_DONE, TEST_FAILED, TEST_ADVANCE }; /* ADVANCE internal only */

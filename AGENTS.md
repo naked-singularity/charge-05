@@ -20,3 +20,5 @@
 - 13.12: user approved v5 and NTC telemetry on PA5 (SOIC14 pin3/AIN5), replacing VGS diagnostic on PA4 (pin2) with flag bit4, ACS unchanged. TTC05 10k assumed TTC05103 nominal B4050 (verify actual marking); host temperature EST, no protection/production changes. See docs/rev.2/adaptive-fb-v5.md.
 
 - 13.12: user prioritizes current-first CC/CV+Float, simplicity without significant loss of function, preventing heating with planned managed fan. Treat S72 heating as abnormal disturbance; no automatic temperature compensation, new thresholds, fan circuit or upper-range resistor changes without agreement. Resume via docs/rev.2/bench-handoff.md. Preserve physically tested v5 baseline and evidence; keep ACS as new diagnostic current source with calibration limits.
+
+- 13.12: ADR-0046 supersedes the 13.5V default for current supervised no-load upper-range trial: target14.5V, trip14.8V, Rlim470 selected, existing Rpar1030k retained. NTC disconnected with pullup retained. No loaded upper-range operation or future Rpar220k installation assumed; no bypass of PSU OVP.

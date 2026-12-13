@@ -9,9 +9,9 @@
 - Позднее пользователь планирует расширение верхнего напряжения подбором резистора; этап ещё не начат, номинал и новый диапазон не утверждены. Rlim=2.2k текущий, R0=10k стендовый (production ADR-0028 первоначально 4.7k). Паспорт LRS 10.2–13.8V, 16V выходные конденсаторы и OVP 13.8–16.2V — обязательные ограничения для отдельного анализа. Не менять OVP, не подбирать номинал без оценки статического диапазона, допусков и безопасных пределов; при отсутствии подтверждения повышенного диапазона нужен подходящий источник.
 
 ## Фактическая конфигурация
-- R0=10k, passive output ~9.92V (below rated LRS minimum; only existing bench data), Rlim=2.2k, gate RC=10k/10k/10uF; no RV1.
+- R0=10k, passive output ~9.92V (below rated LRS minimum; only existing bench data), Rlim=470Ω selected for current trial, gate RC=10k/10k/10uF; no RV1.
 - ATtiny404 SOIC14: VDD1, GND14; PWM PB3(6); UART OD TX PB2(7), 3.3V pullup at axon; PA1(11) VOUT ADC 6.8k/2.2k/0.1uF; PA2(12) LED; PA3(13) button; PA0(10) UPDI; PB0(9/AIN11) ACS712; PA5(3/AIN5) NTC 10k divider to shared VDD, 0.1uF; PA4(2) former VGS diagnostics no longer sampled, PB1(8) unassigned. PA6(4)/PA7(5) unused on bench. Production pinout ADR-0021 distinct.
-- ADC calibration INTREF=2498mV, gain Q14=16262, offset=-20mV, CAL=1. VOUT target12–13.5V, OVP>=13.8V, LOW<8V outside boot grace. Direct FB fault duty=0 is not physical disconnect.
+- ADC calibration INTREF=2498mV, gain Q14=16262, offset=-20mV, CAL=1. VOUT target12–14.5V, software OVP>=14.8V, LOW<8V outside boot grace. Direct FB fault duty=0 is not physical disconnect.
 - ACS712-20A bench Z=2048, G=83.75 sum counts/A. Host signed current; independently checked at .45/.23A after fit at2.10A, +26/+11mA. >2.1A extrapolated; user prefers ACS values in new reports, preserve earlier DMM historical.
 - TTC05103 assumed 10k B4050, raw/ohms/temp_mc on axon, estimate of case temperature; no individual calibration or temperature control. NTC replaces VGS word14 (flag bit4); ACS sum word16 (bit3), frame32B 9600 unchanged.
 - Main s72-uart 3876/4096B Flash; autotest 4046/4096B; CI49117956890 PASS, static stack estimate only; actual cycle/stack high-water unmeasured. Keep these two profiles only. monitor/run single Qt client, SSH to axon, recording and New session. No Grafana. Do not upload without disconnecting UART PB2(7); no fuse edits. See README for commands.
@@ -39,3 +39,5 @@ New chat in Charge-05 project: "Продолжаем Charge-05, rev-2. Проч�
 ## Current next stage
 
 User selected upper-range research; [calculation and first-stage plan](lrs100-upper-range-plan.md) supersedes only the earlier sequencing. No changed nominal confirmed; current firmware/OVP intact. Four output caps are documented replaced with 35V, remaining ratings/thermal/ripple not fully qualified. Verify common82 and Rlim step before internal Rpar modification. NTC optional for short no-load characterization, required thermal instrumentation for later loaded qualification.
+
+Current trial supersedes earlier bench ceilings: [ADR-0046](../decisions/0046-s72-upper-range-145.md), Rlim470, Rpar1030k retained, common82 not observed/recalled, NTC disconnected/pull-up retained. Default auto14.5V only supervised unloaded; no-load manual DMM steps first. Do not infer actual 14.5V capability or use battery. CI pending.

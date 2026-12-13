@@ -32,16 +32,16 @@ jobs:
           /tmp/s72-adc-cal-test
       - name: Automatic sequence host regression
         run: |
-          for max in 12000 13500; do
+          for max in 12000 13500 14500; do
             gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DS72_TEST_MAX_MV=${max}U test/host/test_autotest.c -o /tmp/s72-autotest
             /tmp/s72-autotest
           done
       - name: Adaptive FB synthetic model comparison
         run: |
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude test/host/test_adaptive.c -lm -o /tmp/s72-adaptive-test
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude -DTRIP_MV=13800U -DLAST_MV=13500U test/host/test_adaptive.c -lm -o /tmp/s72-adaptive-test
           /tmp/s72-adaptive-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Itest/host/baseline-v4 test/host/test_load_response.c -lm -o /tmp/s72-load-v4
-          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude test/host/test_load_response.c -lm -o /tmp/s72-load-v5
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude -DTRIP_MV=13800U -DLAST_MV=13500U test/host/test_load_response.c -lm -o /tmp/s72-load-v5
           /tmp/s72-load-v4 > /tmp/load-v4.csv
           /tmp/s72-load-v5 > /tmp/load-v5.csv
           python test/host/compare_load_response.py /tmp/load-v4.csv /tmp/load-v5.csv
@@ -51,9 +51,10 @@ jobs:
           /tmp/s72-v5-unit
           for variant in baseline current; do
             inc=include
-            if [ "$variant" = baseline ]; then inc=test/host/baseline-v5; fi
+            limits='-DTRIP_MV=13800U -DLAST_MV=13500U'
+            if [ "$variant" = baseline ]; then inc=test/host/baseline-v5; limits=''; fi
             for test in test_v5_trace test_adaptive test_load_response test_steep_response test_sequence_response; do
-              gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -I"$inc" "test/host/$test.c" -lm -o "/tmp/$test-$variant"
+              gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -I"$inc" $limits "test/host/$test.c" -lm -o "/tmp/$test-$variant"
               "/tmp/$test-$variant" > "/tmp/$test-$variant.out"
             done
           done
@@ -95,7 +96,7 @@ jobs:
         run: pio run -e s72-autotest
       - name: AVR build (s72-autotest 12V ceiling)
         run: |
-          sed -i 's/-DS72_TEST_MAX_MV=13500U/-DS72_TEST_MAX_MV=12000U/' platformio.ini
+          sed -i 's/-DS72_TEST_MAX_MV=14500U/-DS72_TEST_MAX_MV=12000U/' platformio.ini
           pio run -e s72-autotest
           git restore platformio.ini
           pio run -e s72-autotest

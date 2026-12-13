@@ -3,7 +3,7 @@
 /* S72 direct gate PWM, isolated Charge-05 Rev.2 bench. NOT charger.
  * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-low
  * tactile switch with internal pull-up; PA0/pin10 UPDI; PB0/pin9 ACS712, PB1/pin8 free.
- * R0 10k, Rlim 2.2k, no RV1; 10k series, 10k pull-down, 10uF gate RC.
+ * R0 10k, Rlim 470R (upper-range trial), no RV1; 10k series, 10k pull-down, 10uF gate RC.
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
  */
@@ -34,9 +34,17 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #endif
 #define COUNTS 4096U
 #define MIN_MV 8000U
-#define TRIP_MV 13800U
+/* Default extended bench range. Override only for matched historical host tests. */
+#ifndef TRIP_MV
+#define TRIP_MV 14800U
+#endif
 #define FIRST_MV 12000U
-#define LAST_MV 13500U
+#ifndef LAST_MV
+#define LAST_MV 14500U
+#endif
+#if LAST_MV < FIRST_MV || (LAST_MV-FIRST_MV)%100U || TRIP_MV < LAST_MV+300U
+#error "Invalid bench voltage limits"
+#endif
 #define ENTER_MV 25U /* acquisition window */
 #define EXIT_MV 45U /* hold hysteresis */
 #define SETTLE_TICKS 4U /* 45 fast loops from first to fourth qualified sample, v2: 40 */

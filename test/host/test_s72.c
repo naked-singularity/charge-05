@@ -20,7 +20,7 @@ int main(void)
         prev=mv;
     }
     for (uint16_t d=0;d<=COUNTS;++d) {
-        for (uint16_t m=8000;m<=13800;++m) {
+        for (uint16_t m=8000;m<=TRIP_MV;++m) {
             uint16_t n=next(d,12000,m);
             assert(n<=COUNTS);
             if (m>=TRIP_MV) assert(n==0);
@@ -75,7 +75,7 @@ int main(void)
     assert(auto_next(&s,1500,12000,11000,10900)==1500); // rising
     assert(auto_next(&s,1500,12000,12100,12190)==1500); // falling
     assert(auto_next(&s,1500,12000,12300,12200)==1496); // rising overshoot
-    assert(auto_next(&s,1500,12000,13800,13800)==0);
+    assert(auto_next(&s,1500,12000,TRIP_MV,TRIP_MV)==0);
     assert(auto_next(&s,1500,12000,UINT16_MAX,12000)==0);
     assert(!s.valid && !s.gain && !s.evidence);
     uint16_t d=auto_next(&s,0,12000,9900,9900);
@@ -207,5 +207,18 @@ int main(void)
         assert(next(1000,t,t-ENTER_MV-1)>1000);
         assert(next(1000,t,t+ENTER_MV+1)<1000);
     }
+    /* Actual extended range, including unreachable ceiling and latched-fault command. */
+    assert(LAST_MV==14500U && TRIP_MV==14800U);
+    control_reset(&s);
+    for (unsigned i=0;i<SETTLE_TICKS;i++)
+        assert(auto_next(&s,4000,LAST_MV,14480,14480)==4000);
+    assert(s.settled==SETTLE_TICKS);
+    assert(auto_next(&s,4000,LAST_MV,14544,14544)==4000);
+    assert(auto_next(&s,4000,LAST_MV,14546,14546)<4000);
+    control_reset(&s);
+    assert(auto_next(&s,COUNTS,LAST_MV,14450,14450)==COUNTS);
+    assert(auto_led_mode(0,LAST_MV,14450,COUNTS,0)==LED_LIMIT);
+    assert(auto_next(&s,COUNTS,LAST_MV,TRIP_MV,TRIP_MV)==0);
+    assert(!s.settled && !s.valid && !s.gain);
     puts("S72 host tests PASS");
 }

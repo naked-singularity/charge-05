@@ -33,7 +33,7 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 
 UART bridge/SSH обязательны; PlatformIO используется только для сборки и UPDI. TUI создаёт отдельную папку `monitor/charge05-data/s72-<timestamp>/` для каждого запуска и сохраняет raw JSONL, HOLD и все автотесты внутри. [Инструкция](docs/rev.2/fb-bench-platformio-monitor.md).
 
-Отдельный явно запрошенный профиль `s72-autotest`: автоматические испытания, кнопка, LED и отчёты TUI. [Инструкция](docs/rev.2/fb-autotest.md). По умолчанию до 13.5V; для нагрузки на 12V изменить S72_TEST_MAX_MV=12000U в platformio.ini перед сборкой.
+Отдельный явно запрошенный профиль `s72-autotest`: автоматические испытания, кнопка, LED и отчёты TUI. [Инструкция](docs/rev.2/fb-autotest.md). По умолчанию до 14.5V (только контролируемый эксперимент без нагрузки; [ADR-0046](docs/decisions/0046-s72-upper-range-145.md)); для нагрузки на 12V изменить S72_TEST_MAX_MV=12000U в platformio.ini перед сборкой.
 
 Единое Qt-окно: значения, графики 2×2, управление отображением и журнал. `--terminal` — текстовый запасной режим без графиков, `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
 
