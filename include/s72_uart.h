@@ -37,7 +37,7 @@ static void uart_init(void)
     PORTB.DIRCLR=PIN2_bm|PIN3_bm|PIN0_bm; /* TX open drain, RX, ACS */
     PORTB.OUTCLR=PIN2_bm;
     PORTB.PIN2CTRL=0; /* no 5 V pull-up, no inversion */
-    PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX */
+    PORTMUX.CTRLB = 0; /* USART0 default: PB2 TX, PB3 RX; no SPI/TWI */
     PORTB.PIN3CTRL=PORT_PULLUPEN_bm|PORT_INVEN_bm; /* inverted collector */
     PORTA.DIRCLR=PIN5_bm;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc; /* NTC divider, PA5/pin3 */

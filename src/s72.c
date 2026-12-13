@@ -29,7 +29,7 @@ static void init(void)
     ccp_write_io((void *)&CLKCTRL.MCLKCTRLB, 0); /* no fuse writes */
     TCA0.SINGLE.CTRLA = 0;
     TCA0.SINGLE.CTRLD = 0; /* normal, not split */
-    PORTMUX.CTRLC &= (uint8_t)~0x02; /* default WO1 -> PB1 */
+    PORTMUX.CTRLC = 0; /* default WO1 -> PB1; no other TCA routes used */
     TCA0.SINGLE.PER = COUNTS-1;
     TCA0.SINGLE.CMP1 = 0;
     TCA0.SINGLE.CTRLB = TCA_SINGLE_CMP1EN_bm |
