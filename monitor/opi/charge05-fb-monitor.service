@@ -1,5 +1,5 @@
 [Unit]
-Description=Charge-05 FB bench receive-only UART monitor
+Description=Charge-05 FB bench UART monitor and supervised remote test coordinator
 After=network.target
 
 [Service]

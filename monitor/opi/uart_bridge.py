@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only Linux UART to localhost TCP JSONL; use SSH forwarding."""
+"""Linux UART to localhost TCP JSONL + bounded commands; use SSH forwarding."""
 import argparse
 import fcntl
 import os
@@ -8,8 +8,11 @@ import socket
 import sys
 import termios
 import tty
+import json
+import time
 
 from uart_decode import FrameParser, RecordEncoder
+from uart_remote import Remote
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -17,7 +20,7 @@ MAX_CLIENTS = 8
 
 
 def open_uart(device):
-    fd = os.open(device, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
+    fd = os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
         fcntl.ioctl(fd, termios.TIOCEXCL)
         tty.setraw(fd)
@@ -52,6 +55,13 @@ def listen(port):
 def serve(fd, server, stop=None):
     parser, encoder = FrameParser(), RecordEncoder()
     clients = set()
+    buffers = {}
+    def transmit(packet):
+        try:
+            os.write(fd, packet) # bounded packet; partial writes resync on next sync
+        except BlockingIOError:
+            pass
+    remote = Remote(transmit)
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")
         sel.register(server, selectors.EVENT_READ, "listen")
@@ -59,6 +69,8 @@ def serve(fd, server, stop=None):
         def drop(conn):
             sel.unregister(conn)
             clients.discard(conn)
+            buffers.pop(conn, None)
+            remote.disconnect(conn, time.monotonic())
             conn.close()
 
         try:
@@ -74,6 +86,7 @@ def serve(fd, server, stop=None):
                             continue
                         conn.setblocking(False)
                         clients.add(conn)
+                        buffers[conn] = bytearray()
                         sel.register(conn, selectors.EVENT_READ, "client")
                     elif key.data == "uart":
                         try:
@@ -83,7 +96,8 @@ def serve(fd, server, stop=None):
                         if not chunk:
                             raise OSError("UART disconnected")
                         for payload in parser.feed(chunk):
-                            line = (encoder.encode(payload) + "\n").encode("ascii")
+                            row = remote.observe(json.loads(encoder.encode(payload)), time.monotonic())
+                            line = (json.dumps(row, separators=(",", ":")) + "\n").encode("ascii")
                             for conn in tuple(clients):
                                 try:
                                     conn.sendall(line)
@@ -103,7 +117,17 @@ def serve(fd, server, stop=None):
                             continue
                         if not data:
                             drop(conn)
-                        # All client input is discarded, never sent to MCU.
+                            continue
+                        buf = buffers[conn]
+                        buf.extend(data)
+                        if len(buf) > 256:
+                            drop(conn)
+                            continue
+                        while b"\n" in buf:
+                            line, _, rest = buf.partition(b"\n")
+                            buf[:] = rest
+                            remote.command(conn, bytes(line), time.monotonic())
+                remote.poll(time.monotonic())
         finally:
             for conn in tuple(clients):
                 drop(conn)

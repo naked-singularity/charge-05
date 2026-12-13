@@ -102,6 +102,8 @@ def decode(payload):
                 current_calibration_id=ACS_CALIBRATION_ID if acs else None,
                 vdd_mv=valid(vdd), intref_sum=valid(ref),
                 adc_calibrated=None if calibrated is None else bool(calibrated & 1),
+                remote_capable=bool(calibrated is not None and calibrated & 32 and not calibrated & 128),
+                remote_armed=bool(calibrated is not None and calibrated & 64 and not calibrated & 128),
                 test_state=("READY", "RUNNING", "DONE", "FAILED")[(calibrated >> 1) & 3]
                     if calibrated is not None and calibrated & 128 else None,
                 seq=seq, loop=tick, boot=bool(mode & 128),
