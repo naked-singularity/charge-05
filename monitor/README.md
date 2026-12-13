@@ -17,3 +17,5 @@ Guided **Load autotest** (update OPI bridge and local client together): select o
 Latest [ADR-0049](../docs/decisions/0049-rev2-105w-10a-envelope.md): Load autotest diagnostic limits10A/105W, loaded ceiling14.2V unchanged. New abort reasons distinguish current/power/voltage/communication. Update bridge+GUI together, no AVR upload. Independent limits and supervision required.
 
 Autotest result: dedicated persistent result label below load instructions, logs reason and terminal sample (stage/cycle, target/output voltage, current/power, fault). Retained until next witnessed test or new recording session; interruptions distinguished from controller-reported failure. Summary JSON includes reason and last_sample. Local monitor change only.
+
+Experimental UART v4: [10–14.5V range and deployment](../docs/rev.2/fb-lower-range-v4.md). Install the new bridge on axon and restart the service before flashing v4; new bridge still supports v2/v3. GUI reads the actual wire version, AUTO starts at10V on v4; guided load test remains12–14.2V. No change to safety limits.
