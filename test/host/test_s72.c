@@ -1,4 +1,4 @@
-#include "s72_interp.h"
+#include "s72_map.h"
 #include <assert.h>
 #include <stdio.h>
 #ifndef TEST_VDD_MV
@@ -75,13 +75,13 @@ typedef struct {
     int32_t q;
     uint8_t groups, faults;
     Control v5;
-    InterpControl interp;
+    MapControl map;
 } Model;
 static void model_reset(Model *m,uint8_t seed)
 {
     control_reset(&m->v5);
-    interp_reset(&m->interp);
-    m->interp.seed=seed;
+    map_reset(&m->map);
+    (void)seed;
     m->groups=0;
     m->early=UINT16_MAX;
 }
@@ -96,9 +96,9 @@ static unsigned model_acquire(Model *m,uint16_t target,int shift,uint8_t lag,
         if ((uint16_t)(m->q/256)>m->peak) m->peak=(uint16_t)(m->q/256);
         if (sample_fault(mv,0)) { m->faults++; return 0; }
         ++m->groups;
-        if (candidate?interp_due(&m->interp,m->groups,target,mv,m->early):
+        if (candidate?map_due(&m->map,m->groups,target,mv,m->early):
                      control_due(&m->v5,m->groups,target,mv,m->early)) {
-            uint16_t next=candidate?interp_next(&m->interp,m->duty,target,mv,m->early):
+            uint16_t next=candidate?map_next(&m->map,m->duty,target,mv,m->early):
                               auto_next(&m->v5,m->duty,target,mv,m->early);
             assert(next<=COUNTS);
             if (m->early==UINT16_MAX || voltage_error(mv,m->early)>ADAPT_STABLE_MV)
@@ -106,38 +106,50 @@ static unsigned model_acquire(Model *m,uint16_t target,int shift,uint8_t lag,
             changed|=next!=m->duty;
             m->duty=next;
             m->groups=0;
-            if ((candidate?m->interp.settled:m->v5.settled)>=SETTLE_TICKS &&
+            if ((candidate?m->map.settled:m->v5.settled)>=SETTLE_TICKS &&
                 voltage_error(mv,target)<=EXIT_MV && (!require_change || changed)) return n;
         }
         m->early=mv;
     }
     return 0;
 }
-static void test_interp(void)
+static void test_map_feedback(void)
 {
     const uint8_t x[]={0,5,10,20,30,45},y[]={0,48,84,137,177,234};
     uint8_t k=1;
     for (uint8_t i=0;i<46;++i) {
         while(i>x[k]) ++k;
-        assert(interp_offset(10000U+(uint16_t)i*100U)==y[k-1]+
+        assert(map_offset(10000U+(uint16_t)i*100U)==y[k-1]+
             (uint16_t)(i-x[k-1])*(y[k]-y[k-1])/(x[k]-x[k-1]));
     }
-    assert(interp_offset(0)==0 && interp_offset(UINT16_MAX)==234);
-    InterpControl s={0};
+    assert(map_offset(0)==0 && map_offset(UINT16_MAX)==234);
+    MapControl s={0};
     for (uint8_t i=0;i<SETTLE_TICKS;++i)
-        assert(interp_next(&s,2501,10000,9981,9981)==2501);
+        assert(map_next(&s,2501,10000,9981,9981)==2501);
     assert(s.settled==SETTLE_TICKS);
-    assert(interp_next(&s,2501,10000,10044,10044)==2501);
-    assert(interp_next(&s,2501,10000,10046,10046)<2501);
-    assert(interp_next(&s,2501,0,10000,10000)==0);
-    assert(interp_next(&s,2501,10000,TRIP_MV,TRIP_MV)==0);
-    assert(interp_next(&s,2501,10000,UINT16_MAX,10000)==0);
-    s=(InterpControl){.prev_duty=2000,.prev_mv=8933,.seed=1};
-    assert(interp_next(&s,2032,10000,8933,8933)==2114);
-    s=(InterpControl){.prev_duty=2280,.prev_mv=8933,.seed=1};
-    assert(interp_next(&s,2312,10000,8933,8933)<=2360);
-    s=(InterpControl){0};
-    assert(interp_next(&s,2600,12000,11000,10900)==2600);
+    assert(map_next(&s,2501,10000,10044,10044)==2501);
+    assert(map_next(&s,2501,10000,10046,10046)<2501);
+    assert(map_next(&s,2501,0,10000,10000)==0);
+    assert(map_next(&s,2501,10000,TRIP_MV,TRIP_MV)==0);
+    assert(map_next(&s,2501,10000,UINT16_MAX,10000)==0);
+    s=(MapControl){0};
+    for (uint8_t n=0;n<99;++n) map_idle(&s,8933,5080,2048);
+    assert(!map_ready(&s,10000,8933));
+    map_idle(&s,8933,5080,2048);
+    assert(map_ready(&s,10000,8933));
+    assert(!map_ready(&s,0,8933));
+    assert(map_begin(&s,10000)==2301);
+    assert(map_wait(&s,10000,9800,5080,2048)==2);
+    assert(!s.qual);
+    assert(map_begin(&s,14500)==2535);
+    for(uint8_t n=0;n<40;++n) assert(map_wait(&s,14500,11000,5080,2048)==1);
+    assert(map_wait(&s,14500,11000,5080,2048)==0);
+    map_begin(&s,10000);
+    assert(map_wait(&s,10000,9300,5151,2048)==2);
+    map_begin(&s,10000);
+    assert(map_wait(&s,10000,9300,5080,2100)==2);
+    map_reset(&s);
+    assert(map_next(&s,2600,12000,11000,10900)==2600);
     /* Test the actual new feedback on three full-range targets, three
        synthetic duty shifts, three lags, and two noise levels. */
     const uint16_t targets[]={10000,12000,14500};
@@ -147,7 +159,19 @@ static void test_interp(void)
         Model base={.duty=2000,.q=8933L*256};
         Model map=base;
         model_reset(&base,0); model_reset(&map,1);
-        /* Equal idealized settled preload, not wall-clock firmware timing. */
+        map.duty=map_begin(&map.map,targets[i]);
+        /* Model actual initial wait: same eight five-loop groups for both.
+           Initial seed cancellation is modeled at every group. */
+        for (uint8_t z=0;z<8;++z) {
+            base.q+=((int32_t)plant((int)base.duty-shift)*256-base.q)/lag;
+            map.q+=((int32_t)plant((int)map.duty-shift)*256-map.q)/lag;
+            uint16_t vm=(uint16_t)(map.q/256);
+            assert(!sample_fault(vm,0));
+            for (uint8_t k2=0;k2<5;++k2) {
+                if(map_wait(&map.map,targets[i],vm,5080,2048)==2) map.duty=0;
+            }
+        }
+        map_reset(&map.map);
         unsigned v=model_acquire(&base,targets[i],shift,lag,noise,0,0);
         unsigned t=model_acquire(&map,targets[i],shift,lag,noise,1,0);
         printf("INTERP start %u shift=%d lag=%u noise=%u v5=%u/%u/%u new=%u/%u/%u\n",
@@ -160,7 +184,7 @@ static void test_interp(void)
     /* Whole staircase in both directions, using actual preceding PWM,
        not replacing it with the predicted absolute map value. */
     for (uint8_t lag=2;lag<=8;lag*=2) {
-        Model m={.duty=2000,.q=8933L*256};
+        Model m={.duty=2301,.q=8933L*256};
         model_reset(&m,1);
         unsigned sum=0;
         for (uint16_t t=10000;t<=14500;t+=100) {
@@ -195,7 +219,7 @@ static void test_interp(void)
 int main(void)
 {
     test_start_assist();
-    test_interp();
+    test_map_feedback();
     uint16_t prev=0;
     for (uint16_t sum=0;sum<=16368;++sum) {
         assert(measured_mv_at(sum,TEST_VDD_MV)==((uint64_t)sum*TEST_VDD_MV*45+90024)/180048);
