@@ -142,7 +142,7 @@ int main(void)
             u_lease=0;
             duty=0;
             target=0; control_reset(&control);
-            start.quiet=start.wait=0;
+            start.quiet=start.wait=0; start.ceiling=0;
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
@@ -170,10 +170,11 @@ int main(void)
                 /* Only the zero->active transition can preload. Recheck
                    unloaded current immediately; a failed ADC restore must
                    not permit an assist. */
+                start.ceiling=0;
                 if (!target && !duty && start_ready(&start,requested,mv)) {
                     u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
                     if (!adc_restore_failed && start_unloaded(u_current)) {
-                        duty=start_begin(&start,u_vdd); pwm_set(duty);
+                        duty=start_begin(&start,u_vdd,requested); pwm_set(duty);
                     }
                 }
                 target=requested;
@@ -187,11 +188,13 @@ int main(void)
                 duty=0; pwm_set(0);
                 ticks=groups=0; control_reset(&control); early_mv=UINT16_MAX;
             }
+            if (start.ceiling && (!start_operating_ok(u_vdd,u_current) ||
+                duty>=start.ceiling || mv>=ADAPT_DEAD_MV)) start.ceiling=0;
             if (!assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
                 if (control_due(&control,groups,target,mv,early_mv)) {
-                    duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
+                    duty=auto_next_mapped(&control,duty,target,mv,early_mv,start.ceiling); pwm_set(duty);
                     groups=0;
                 }
                 early_mv=mv;
