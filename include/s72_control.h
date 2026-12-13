@@ -128,24 +128,34 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 #define START_WAIT_LOOPS 40U
 typedef struct { uint16_t anchor, ceiling; uint8_t quiet, wait; } StartAssist;
 /* Six measured unloaded HOLD knots, normalized to VDD=5080mV.
- * Input is an admitted 100mV target; clamp rather than extrapolate.
- * Return an integer floor interpolant (not an actuator command). */
-static __attribute__((noinline)) uint16_t map_pwm(uint16_t mv)
+ * Target is the admitted absolute decivolt command (100..145).
+ * Store offsets, not uint16_t voltage/PWM pairs. */
+#ifdef __AVR__
+#include <avr/pgmspace.h>
+#define MAP_STORAGE PROGMEM
+#define MAP_READ(p) pgm_read_byte(p)
+#else
+#define MAP_STORAGE
+#define MAP_READ(p) (*(p))
+#endif
+static const uint8_t map_x[] MAP_STORAGE={0,5,10,20,30,45};
+static const uint8_t map_y[] MAP_STORAGE={0,48,84,137,177,234};
+static __attribute__((noinline)) uint16_t map_pwm_code(uint8_t code)
 {
-    uint8_t x=(uint8_t)(mv<=10000U?0U:mv>=14500U?45U:(mv-10000U)/100U);
-    if (x<=5U) return 2501U+(uint16_t)x*48U/5U;
-    if (x<=10U) return 2549U+(uint16_t)(x-5U)*36U/5U;
-    if (x<=20U) return 2585U+(uint16_t)(x-10U)*53U/10U;
-    if (x<=30U) return 2638U+(uint16_t)(x-20U)*40U/10U;
-    return 2678U+(uint16_t)(x-30U)*57U/15U;
+    uint8_t x=code<=100U?0U:code>=145U?45U:code-100U;
+    uint8_t i=1;
+    while(x>MAP_READ(map_x+i)) ++i;
+    uint8_t x0=MAP_READ(map_x+i-1), y0=MAP_READ(map_y+i-1);
+    return 2501U+y0+(uint16_t)(x-x0)*(MAP_READ(map_y+i)-y0)/
+                              (MAP_READ(map_x+i)-x0);
 }
-#define MAP_MARGIN 128U
-static inline uint16_t map_ceiling(uint16_t target,uint16_t vdd)
+/* 128-count margin at measured5080mV plus 36 counts for worst admitted
+ * 5150mV. (p-164)*5150 <= (p-128)*5080 for every measured p<=2735.
+ * No runtime division for supply normalization of this approach bound. */
+#define MAP_MARGIN 164U
+static inline uint16_t map_ceiling(uint8_t code)
 {
-    /* A lower-side approach bound, not a blind jump to a HOLD value.
-       Never increase the reference command for low VDD. */
-    if (vdd<5080U) vdd=5080U;
-    return adc_div((uint32_t)(map_pwm(target)-MAP_MARGIN)*5080UL,vdd);
+    return map_pwm_code(code)-MAP_MARGIN;
 }
 static inline uint8_t start_unloaded(uint16_t raw)
 {
@@ -176,13 +186,13 @@ static inline uint8_t start_ready(const StartAssist *s,uint16_t target,uint16_t 
     return s->quiet>=START_QUIET_LOOPS && target>=mv &&
            (uint16_t)(target-mv)>=700U;
 }
-static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint16_t target)
+static inline uint16_t start_begin(StartAssist *s,uint16_t vdd,uint8_t code)
 {
     /* Never exceed 2000 counts, even at lower supply. At higher VDD keep
        commanded gate average <=2000*5.08V/4096 (before divider). */
     uint16_t duty=adc_div((uint32_t)START_PWM_MAX*5080UL,vdd);
     s->quiet=0; s->wait=START_WAIT_LOOPS;
-    s->ceiling=map_ceiling(target,vdd);
+    s->ceiling=map_ceiling(code);
     return duty>START_PWM_MAX ? START_PWM_MAX : duty;
 }
 /* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
@@ -312,23 +322,20 @@ static __attribute__((unused)) uint16_t auto_next_mapped(Control *s, uint16_t du
                  mv>target ? 16U : 48U;
     /* Fast search is earned by two quiet low-response positive steps,
        only far from target and without evidence of a steep local slope. */
-    if (mv<target && error>=1600U && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
-        gain=ADAPT_GAIN_MIN;
-        cap=ADAPT_MAX_STEP;
+    if (mv<target && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
+        if (error>=1600U) { gain=ADAPT_GAIN_MIN; cap=ADAPT_MAX_STEP; }
+        else if (ceiling>duty && stable && mv<ADAPT_DEAD_MV && error>=700U) {
+            /* Interpolated lower-side bound, same max step as v5.
+               Zero local gain selects the bounded probe, not a division. */
+            uint16_t room=ceiling-duty;
+            cap=room<ADAPT_MAX_STEP?(uint8_t)room:ADAPT_MAX_STEP;
+            gain=0;
+        }
     }
     if (!stable && cap>4U) cap=4U;
-    uint16_t step=error/(2U*gain);
+    uint16_t step=gain?error/(2U*gain):cap;
     if (!step) step=1;
     if (step>cap) step=cap;
-    /* Map-assisted low-region acquisition only after earned quiet positive
-       steps. Do not stack commands into an unsettled response, extrapolate
-       the measured map, or use its absolute HOLD value as a command. */
-    if (ceiling>duty && stable && mv<ADAPT_DEAD_MV && mv<target &&
-        error>=700U && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
-        uint16_t room=ceiling-duty;
-        uint16_t probe=room<ADAPT_MAX_STEP?room:ADAPT_MAX_STEP;
-        if (step<probe) step=probe;
-    }
     if (upper) {
         uint8_t probe=(uint8_t)(1U<<s->evidence);
         /* Acquisition gap: keep earned low-response acceleration, but cap
