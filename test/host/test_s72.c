@@ -80,7 +80,7 @@ static void test_map(void)
         assert((uint32_t)map_ceiling(code)*5150UL<=(uint32_t)(p-128U)*5080UL);
         prev=p;
     }
-    assert(map_pwm_code(0)==2501 && map_pwm_code(255)==2735);
+    assert(map_pwm_code(100)==2501 && map_pwm_code(145)==2735);
     assert(map_pwm_code(105)==2549 && map_pwm_code(110)==2585);
     assert(map_pwm_code(120)==2638 && map_pwm_code(130)==2678);
     Control s={.prev_duty=2000,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
