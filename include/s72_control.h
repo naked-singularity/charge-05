@@ -119,6 +119,61 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 {
     return mv>target ? mv-target : target-mv;
 }
+/* Experimental unloaded startup assist, current 14.9k/220k/470R bench only.
+ * Not a validated hot/load dead-zone bound and not a minimum PWM.
+ * ACS raw window uses the existing bench zero=2048, ~0.30A either way.
+ * Qualify actual passive output for >=100 fast loops before ONE preload. */
+#define START_PWM_MAX 1500U
+#define START_QUIET_LOOPS 100U
+#define START_WAIT_LOOPS 40U
+typedef struct { uint16_t anchor; uint8_t quiet, wait; } StartAssist;
+static inline uint8_t start_unloaded(uint16_t raw)
+{
+    return raw>=2023U && raw<=2073U;
+}
+static inline uint8_t start_supply_ok(uint16_t vdd)
+{
+    return vdd>=5000U && vdd<=5150U;
+}
+static inline void start_idle(StartAssist *s,uint16_t mv,uint16_t vdd,uint16_t raw)
+{
+    if (mv<8800U || mv>9050U || !start_supply_ok(vdd) || !start_unloaded(raw)) {
+        s->quiet=0; return;
+    }
+    if (!s->quiet || voltage_error(mv,s->anchor)>24U) {
+        s->anchor=mv; s->quiet=1;
+    } else if (s->quiet<START_QUIET_LOOPS) ++s->quiet;
+}
+static inline uint8_t start_ready(const StartAssist *s,uint16_t target,uint16_t mv,
+                                  uint16_t vdd,uint16_t raw)
+{
+    return s->quiet>=START_QUIET_LOOPS && target>=mv && target-mv>=700U &&
+           mv>=8800U && mv<=9050U && voltage_error(mv,s->anchor)<=24U &&
+           start_supply_ok(vdd) && start_unloaded(raw);
+}
+static inline uint16_t start_begin(StartAssist *s,uint16_t vdd)
+{
+    /* Never exceed 1500 counts, even at lower supply. At higher VDD keep
+       commanded gate average <=1500*5.08V/4096 (before divider). */
+    uint16_t duty=adc_div(1500UL*5080UL,vdd);
+    s->quiet=0; s->wait=START_WAIT_LOOPS;
+    return duty>START_PWM_MAX ? START_PWM_MAX : duty;
+}
+/* 0 normal, 1 hold the preload, 2 abort assist to real zero and use v5.
+ * All independent ADC/fault/STOP/lease checks run before this helper. */
+static inline uint8_t start_wait(StartAssist *s,uint16_t target,uint16_t mv,
+                                 uint16_t vdd,uint16_t raw)
+{
+    if (!s->wait) return 0;
+    if (!target || target<mv || target-mv<250U ||
+        voltage_error(mv,s->anchor)>100U || !start_supply_ok(vdd) ||
+        !start_unloaded(raw)) {
+        s->wait=0; return 2;
+    }
+    --s->wait;
+    return 1;
+}
+
 /* Simplified FB (Adaptive v5 behavior). RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
 #define S72_SHARED_EVIDENCE 1 /* host regression adapter; no runtime cost */
