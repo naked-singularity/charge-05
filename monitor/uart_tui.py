@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Charge-05 read-only FB bench monitor; Qt by default, --terminal fallback."""
+"""Charge-05 FB bench monitor; Qt control, --terminal read-only fallback."""
 import argparse
 from collections import deque
 import curses
@@ -51,7 +51,7 @@ def validate(line):
     for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated", "ntc_present"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
@@ -177,7 +177,7 @@ class HoldTiming:
         changed = old is not None and old["target_mv"] != row["target_mv"]
         # The first frame may be a genuine accepted button event. A plain
         # first ADJUST/HOLD sample is not evidence of when adjustment began.
-        explicit_start = old is None and "TARGET" in event and ("TOUCH_SHORT" in event or "TEST_START" in event)
+        explicit_start = old is None and "TARGET" in event and ("TOUCH_SHORT" in event or "TEST_START" in event or row.get("remote_armed"))
         if changed or explicit_start:
             self.finish(stamp, "superseded")
             self.primary = self.rehold = None

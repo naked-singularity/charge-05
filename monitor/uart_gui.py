@@ -1,4 +1,4 @@
-"""Unified read-only Qt monitor. One TCP connection; shared reports and parser."""
+"""Unified Qt monitor. One TCP connection; shared reports, control and parser."""
 import time
 from pathlib import Path
 
@@ -8,6 +8,7 @@ import pyqtgraph as pg
 
 from uart_tui import State, Lines, voltage, signed, number, current_text, temperature_text, value_styles, session_path
 from uart_graphs import History, create_plots, render_plots
+from report_zip import export_session
 
 COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
               warn="#ffaf5f", error="#d78787", event="#87afd7", info="#bcbcbc",
@@ -54,11 +55,17 @@ class Receiver:
         self.attempted=False
         self.retry=0.0
         self.started=0.0
+        self.last_ping=0.0
         self.socket.connected.connect(self.on_connected)
 
     def on_connected(self):
         self.lines=Lines()
         self.state.link(True,"TCP connected; waiting for data")
+
+    def command(self, text):
+        if self.socket.state()!=QtNetwork.QAbstractSocket.SocketState.ConnectedState:
+            return False
+        return self.socket.write((text+'\n').encode('ascii'))>=0
 
     def drain(self,now):
         for _ in range(32):
@@ -78,6 +85,9 @@ class Receiver:
             if not self.state.connected:
                 self.on_connected()
             self.drain(now)
+            if now-self.last_ping>=0.5:
+                self.command('PING')
+                self.last_ping=now
         elif st==S.UnconnectedState:
             if self.attempted:
                 if self.state.connected:
@@ -261,6 +271,24 @@ class Dashboard(QtWidgets.QWidget):
         vertical.setStretchFactor(0,1)
         vertical.setStretchFactor(1,0)
         vertical.setSizes([560,130])
+        control=QtWidgets.QHBoxLayout()
+        self.setpoint=QtWidgets.QDoubleSpinBox()
+        self.setpoint.setDecimals(1)
+        self.setpoint.setRange(12.0,14.5)
+        self.setpoint.setSingleStep(0.1)
+        self.setpoint.setSuffix(' V')
+        self.setpoint.setValue(12.0)
+        control.addWidget(self.setpoint)
+        self.set_button=QtWidgets.QPushButton('Set voltage')
+        self.auto_button=QtWidgets.QPushButton('Run autotest')
+        self.stop_button=QtWidgets.QPushButton('STOP / PWM 0')
+        for button in (self.set_button,self.auto_button,self.stop_button):
+            button.setEnabled(False)
+            control.addWidget(button)
+        self.remote_status=QtWidgets.QLabel('Read only')
+        self.remote_status.setWordWrap(True)
+        control.addWidget(self.remote_status,1)
+        outer.addLayout(control)
         footer=QtWidgets.QHBoxLayout()
         self.session=QtWidgets.QLabel()
         self.session.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -274,6 +302,10 @@ class Dashboard(QtWidgets.QWidget):
         self.folder.setEnabled(path is not None)
         self.folder.clicked.connect(self.open_folder)
         footer.addWidget(self.folder)
+        self.archive=QtWidgets.QPushButton('Export ZIP')
+        self.archive.setEnabled(path is not None)
+        self.archive.clicked.connect(self.save_archive)
+        footer.addWidget(self.archive)
         outer.addLayout(footer)
         self.smooth.toggled.connect(lambda _:self.invalidate_plot())
         self.follow.toggled.connect(lambda _:self.invalidate_plot())
@@ -288,6 +320,21 @@ class Dashboard(QtWidgets.QWidget):
         if self.path is not None:
             QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.path.parent.resolve())))
 
+    def save_archive(self):
+        if self.path is None or self.state.tests.raw is not None or (self.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
+            return
+        stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
+        default=self.path.parent.parent/(self.path.parent.name+'-'+stamp+'.zip')
+        dest,_=QtWidgets.QFileDialog.getSaveFileName(self,'Export session report',str(default),'ZIP (*.zip)')
+        if not dest:
+            return
+        try:
+            saved=export_session(self.path,Path(dest).with_suffix('.zip'))
+            self.state.log('ZIP: '+str(saved),'event')
+            QtWidgets.QMessageBox.information(self,'Report ready',str(saved))
+        except (OSError,ValueError) as exc:
+            QtWidgets.QMessageBox.critical(self,'Cannot export ZIP',str(exc))
+
     def replace_session(self,state,path):
         self.state,self.path=state,path
         self.last_event=0
@@ -299,6 +346,7 @@ class Dashboard(QtWidgets.QWidget):
         for label in self.values.values():
             set_value(label,'--','dim')
         self.folder.setEnabled(path is not None)
+        self.archive.setEnabled(path is not None)
         self.axis.setXRange(0,self.window.currentData(),padding=0)
         self.render()
 
@@ -317,11 +365,21 @@ class Dashboard(QtWidgets.QWidget):
         live=health=="LIVE"
         age=s.age(now)
         paused=self.pause.isChecked()
-        set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | READ ONLY"),"warn" if paused or not live else "ok")
+        set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | UART"),"warn" if paused or not live else "ok")
         self.status.setToolTip(self.status.text())
+        r=s.row
+        capable=bool(live and r and r.get('remote_capable') and r.get('adc_calibrated') and not r['boot'] and r['fault']=='NONE')
+        remote=(r or {}).get('remote_host','IDLE')
+        active=remote in ('ARMING','ACTIVE','STOPPING')
+        running=(r or {}).get('test_state')=='RUNNING'
+        idle=bool(r and not r['target_mv'] and not r['pwm_counts'] and not r.get('remote_armed'))
+        self.set_button.setEnabled(capable and not running and (idle and not active or remote=='ACTIVE'))
+        self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
+        self.stop_button.setEnabled(capable)
+        self.archive.setEnabled(self.path is not None and not active and not running and s.tests.raw is None)
+        self.remote_status.setText((r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready'))
         if paused:
             return
-        r=s.row
         def show(key,text,color="text"):
             set_value(self.values[key],text,color if live else "dim")
         if r is not None:
@@ -370,10 +428,27 @@ def run_gui(args,path,raw,hold_log=None):
     state.log("Connecting via existing SSH tunnel")
     window=Dashboard(args,state,path)
     receiver=Receiver(args,state,raw)
+    def send(kind):
+        value=round(window.setpoint.value()*1000)
+        if kind!='STOP':
+            question=f'{kind} {value/1000:.1f} V? Supervised bench only, no battery/inverter. Confirm load rating; above 13.8 V unloaded only.'
+            if QtWidgets.QMessageBox.question(window,'Confirm bench command',question)!=QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+        text=kind if kind=='STOP' else f'{kind} {value}'
+        if not receiver.command(text):
+            QtWidgets.QMessageBox.warning(window,'Command not sent','UART bridge is disconnected')
+        else:
+            receiver.state.log('Requested: '+text,'event')
+    window.set_button.clicked.connect(lambda:send('SET'))
+    window.auto_button.clicked.connect(lambda:send('AUTO'))
+    window.stop_button.clicked.connect(lambda:send('STOP'))
     def rotate():
+        if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
+            QtWidgets.QMessageBox.warning(window,'Remote active','Stop remote control before rotating session.')
+            return
         if receiver.state.tests.raw is not None or (receiver.state.row or {}).get("test_state")=="RUNNING":
             answer=QtWidgets.QMessageBox.question(window,"Autotest running",
-                "Finish the current report as interrupted and start a new session? The MCU test will keep running.")
+                "Finish the current report as interrupted and start a new session? The legacy MCU test will keep running.")
             if answer!=QtWidgets.QMessageBox.StandardButton.Yes:
                 return
         try:

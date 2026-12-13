@@ -1,0 +1,112 @@
+import unittest
+import tempfile
+import zipfile
+from pathlib import Path
+from uart_remote import Remote, packet, ARM, STOP, target_code
+from report_zip import export_session
+
+
+def row(target=0, armed=False, mode="IDLE", **kw):
+    r=dict(remote_capable=True, remote_armed=armed, adc_calibrated=True,
+           boot=False, fault="NONE", seq_gap=0, event=[], target_mv=target,
+           pwm_counts=100 if target else 0, mode=mode)
+    r.update(kw)
+    return r
+
+
+class RemoteTest(unittest.TestCase):
+    def setUp(self):
+        self.sent=[]
+        self.r=Remote(self.sent.append)
+        self.a=object()
+        self.r.observe(row(),0)
+
+    def test_command_and_owner(self):
+        r=self.r
+        r.command(self.a,b"SET 14500",0)
+        self.assertEqual(self.sent[-1],packet(ARM))
+        r.observe(row(armed=True),.1)
+        self.assertEqual(self.sent[-1],packet(26))
+        r.command(object(),b"STOP",.2)
+        self.assertEqual(self.sent[-1],packet(26))
+        r.observe(row(14500,True,"HOLD"),.3)
+        r.command(self.a,b"SET 13000",.4)
+        r.poll(.4)
+        self.assertEqual(self.sent[-1],packet(11))
+        r.disconnect(self.a,.5)
+        self.assertEqual(self.sent[-1],packet(STOP))
+        self.assertIsNone(r.owner)
+        r.observe(row(),.6)
+        r.poll(.7)
+        self.assertEqual(self.sent[-1],packet(STOP))
+
+    def test_local_button_and_stale(self):
+        r=self.r
+        r.command(self.a,b"SET 12000",0)
+        r.observe(row(armed=True),.1)
+        r.observe(row(event=["TOUCH_LONG"]),.2)
+        self.assertIsNone(r.owner)
+        r.poll(.8)
+        self.assertEqual(self.sent[-1],packet(1))
+        r.observe(row(),.9)
+        r.command(self.a,b"SET 12000",.9)
+        r.observe(row(armed=True),1)
+        r.poll(2)
+        self.assertEqual(self.sent[-1],packet(STOP))
+
+    def test_auto_sequence(self):
+        r=self.r
+        r.command(self.a,b"AUTO 12100",0)
+        start=r.observe(row(armed=True),.1)
+        self.assertIn("TEST_START",start["event"])
+        self.assertEqual(start["test_source"],"opi")
+        stages=[12000,0,12000,0,12000,12100,0]
+        now=.1
+        for target in stages:
+            self.assertEqual(self.sent[-1],packet(target_code(target)))
+            duration=10 if target else 3
+            for _ in range(duration*5):
+                now+=.2
+                r.command(self.a,b"PING",now)
+                last=r.observe(row(target,True,"HOLD" if target else "IDLE"),now)
+                if r.desired!=target or r.phase=="STOPPING":
+                    break
+                r.poll(now)
+        self.assertEqual(last["test_state"],"DONE")
+        self.assertIn("TEST_END",last["event"])
+        self.assertEqual(self.sent[-1],packet(STOP))
+
+    def test_reject_invalid_and_legacy(self):
+        r=self.r
+        for line in (b"SET 15000",b"SET 11900",b"SET 12001",b"SET 00000",b"\xa6\x01\xfe",b"AUTO 20000"):
+            r.command(self.a,line,0)
+        self.assertEqual(self.sent,[])
+        r.observe(row(remote_capable=False),.1)
+        r.command(self.a,b"SET 12000",.2)
+        self.assertEqual(self.sent,[])
+        r.observe(row(),.3)
+        r.command(self.a,b"AUTO 14500",.4)
+        r.observe(row(armed=True),.5)
+        end=r.observe(row(12000,True,"LIMIT"),.6)
+        self.assertEqual(end["test_state"],"FAILED")
+        self.assertEqual(self.sent[-1],packet(STOP))
+
+    def test_zip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            folder=root/"session"
+            folder.mkdir()
+            log=folder/"run.jsonl"
+            log.write_text("{}\n")
+            (folder/"run-hold.jsonl").write_text("{}\n")
+            (folder/"run-auto.summary.json").write_text("{}\n")
+            (folder/"secret.txt").write_text("ignored")
+            (folder/"alias.jsonl").symlink_to(root/"missing")
+            out=export_session(log,root/"report.zip")
+            with zipfile.ZipFile(out) as archive:
+                self.assertEqual(set(archive.namelist()),{"run.jsonl","run-hold.jsonl","run-auto.summary.json"})
+                self.assertEqual(archive.testzip(),None)
+            with self.assertRaises(FileExistsError):
+                export_session(log,out)
+            with self.assertRaises(ValueError):
+                export_session(log,folder/"bad.zip")
