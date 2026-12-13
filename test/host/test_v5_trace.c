@@ -39,8 +39,17 @@ int main(void)
             groups=0;
         }
         early=mv;
+        /* Only the evidence tagged by valid can affect future commands.
+         * At saturation the simplified controller clears inactive evidence. */
+#ifdef S72_SHARED_EVIDENCE
+        uint8_t flat=s.valid==1U ? s.evidence : 0;
+        uint8_t boost=s.valid==2U ? s.evidence : 0;
+#else
+        uint8_t flat=s.valid==1U ? s.flat : 0;
+        uint8_t boost=s.valid==2U ? s.boost : 0;
+#endif
         printf("%u,%u,%u,%u,%u,%u,%u,%u,%u,%u\n",
             due,duty,groups,s.prev_duty,s.prev_mv,s.settled,
-            s.gain,s.flat,s.valid,s.boost);
+            s.gain,flat,s.valid,boost);
     }
 }

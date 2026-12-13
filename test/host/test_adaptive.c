@@ -84,7 +84,11 @@ int main(void)
     }
     Control s={0};
     for(unsigned i=0;i<10;i++) assert(auto_next(&s,COUNTS,12000,11000,11000)==COUNTS);
+#ifdef S72_SHARED_EVIDENCE
+    assert(!s.valid && !s.evidence);
+#else
     assert(!s.valid && !s.flat);
+#endif
     assert(auto_next(&s,COUNTS,12000,12300,12300)<COUNTS);
     for(unsigned mode=1;mode<=2;mode++) for(unsigned scenario=0;scenario<3;scenario++) {
         control_reset(&s); uint8_t settled=0;

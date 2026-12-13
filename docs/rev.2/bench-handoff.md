@@ -33,3 +33,7 @@
 
 ## Resume instructions
 New chat in Charge-05 project: "Продолжаем Charge-05, rev-2. Прочитай AGENTS.md, docs/status.md и docs/rev.2/bench-handoff.md. Следующая задача — упрощение регулятора без существенной потери работоспособности, сохрани v5 baseline." Verify remote HEAD; if user chooses upper-range stage instead, consult ADR-0025/0028 and measurements, do not modify before agreeing conditions. Read current source/test/CI before code changes. Save any new measurements and accepted decisions in repo; do not rely on long chat memory alone. Local uncommitted changes on user's computer not checked by connector. No raw logs copied into repo.
+
+## Feature candidate after resource audit
+
+See [FB simplification](fb-simplification.md) for rejected alternatives, selected shared evidence/common dv and physical regression. `rev-2` remains v5 until candidate physical checks; feature branch only, no automatic upload. 3.5KiB target not achieved without behavioral regressions; retain adaptive slope and variable cadence. Next action after final CI is user-operated bench regression, then assess integration and current-first contract separately.

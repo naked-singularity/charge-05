@@ -132,3 +132,5 @@
 - CI49117139432 PASS for stage1; isolated candidate results in simplification note, three probe variants compile-failed (signedness), no physical tests. Expanded matched sequence tests pending. Stage1 disassembly reviewed, estimated normal call chain 46/50 B stack, not measured.
 
 - CI49117415951 PASS stage1; trial failures reported (not silently accepted), see simplification note. Frozen v5 78/96 synthetic full staircases; no model faults. Fixed/discrete gains and scheduler rejected; preserve gain and cadence. Exact-state trials pending.
+
+- CI49117688343 PASS, isolated variants recorded in simplification note. Selected shared evidence + common dv (trial3876/4046 B), final exact trace/model comparison and AVR builds pending; frozen original v5 unit tests preserved. No physical qualification.

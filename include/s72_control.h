@@ -97,11 +97,15 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 {
     return mv>target ? mv-target : target-mv;
 }
-/* Adaptive FB v5. RAM-only local response, not a plant identification or
+/* Simplified FB (Adaptive v5 behavior). RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
+#define S72_SHARED_EVIDENCE 1 /* host regression adapter; no runtime cost */
+/* valid=1: evidence counts quiet positive pairs; valid=2: evidence
+ * is the upper probe exponent. valid=0: inactive. These modes never
+ * coexist; the next valid observation overwrites inactive evidence. */
 typedef struct {
     uint16_t prev_duty, prev_mv;
-    uint8_t settled, gain, flat, valid, boost;
+    uint8_t settled, gain, evidence, valid;
 } Control;
 
 static __attribute__((noinline,unused)) void control_reset(Control *s)
@@ -128,9 +132,9 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
     uint16_t error=target-mv;
     if (error<=ENTER_MV || !s->valid || motion>ADAPT_NOISE_MV ||
         voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) return 0;
-    return (mv<ADAPT_DEAD_MV && error>=1600U && s->flat>=2U &&
+    return (s->valid==1U && mv<ADAPT_DEAD_MV && error>=1600U && s->evidence>=2U &&
             s->gain<=ADAPT_GAIN_DEFAULT) ||
-           (target>=ADAPT_UPPER_MV && error<=250U && s->boost);
+           (s->valid==2U && target>=ADAPT_UPPER_MV && error<=250U && s->evidence);
 }
 
 static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
@@ -143,36 +147,34 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     if (!s->gain) s->gain=ADAPT_GAIN_DEFAULT;
     /* Acquired HOLD has no usable command pair. Clear evidence as in v3. */
     if (s->settled>=SETTLE_TICKS && error<=EXIT_MV) {
-        s->flat=s->valid=s->boost=0;
+        s->evidence=s->valid=0;
         return duty;
     }
 
     /* Upper-region low response must be demonstrated cumulatively, not
-       inferred from a high PWM or a small error. Separate evidence from
-       single-step slope pairs (valid=1 vs accumulated window valid=2). */
+       inferred from a high PWM or a small error. Reuse the mutually
+       exclusive evidence byte, tagged by valid=1 or valid=2. */
     uint8_t upper=stable && target>=ADAPT_UPPER_MV && mv<target &&
         error>ENTER_MV && error<=250U && duty<COUNTS;
+    uint16_t dv=voltage_error(mv,s->prev_mv);
     if (upper) {
-        s->flat=0;
         if (s->valid!=2U || duty<s->prev_duty ||
-            voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) {
-            s->boost=0;
+            dv>ADAPT_NOISE_MV) {
+            s->evidence=0;
             s->valid=0;
         } else if ((uint16_t)(duty-s->prev_duty)>=ADAPT_UPPER_WINDOW) {
-            if (s->boost<ADAPT_UPPER_BOOST) ++s->boost;
+            if (s->evidence<ADAPT_UPPER_BOOST) ++s->evidence;
             s->valid=0;
         }
     } else {
-        s->boost=0;
         /* One unchanged-duty interval, quiet at both ends. A load change
            may still contaminate the pair: keep all command bounds. */
         if (stable && s->valid==1U && duty && duty<COUNTS) {
             uint16_t dd=voltage_error(duty,s->prev_duty);
-            uint16_t dv=voltage_error(mv,s->prev_mv);
             if (dd>=16U && duty>s->prev_duty && dv<=ADAPT_NOISE_MV) {
-                if (s->flat<3U) ++s->flat;
+                if (s->evidence<3U) ++s->evidence;
             } else {
-                s->flat=0;
+                s->evidence=0;
                 if (dd>=8U && dv>ADAPT_NOISE_MV) {
                     if ((duty>s->prev_duty)==(mv>s->prev_mv)) {
                         uint16_t estimate=(dv+dd-1U)/dd;
@@ -184,12 +186,12 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
                     } else if (dv>ADAPT_REVERSE_MV && s->gain<32U) s->gain=32U;
                 }
             }
-        } else s->flat=0;
+        } else s->evidence=0;
         s->valid=0;
     }
     /* Three fresh quiet low-response pairs allow recovery after a false
        high gain; still only far from target, with the existing 82 cap. */
-    if (mv<target && error>=1600U && s->flat>=3U && s->gain>ADAPT_GAIN_DEFAULT)
+    if (mv<target && error>=1600U && s->evidence>=3U && s->gain>ADAPT_GAIN_DEFAULT)
         s->gain=ADAPT_GAIN_DEFAULT;
 
     /* Retain the existing HOLD hysteresis; acquisition also requires quiet VOUT. */
@@ -208,7 +210,7 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
                  mv>target ? 16U : 48U;
     /* Fast search is earned by two quiet low-response positive steps,
        only far from target and without evidence of a steep local slope. */
-    if (mv<target && error>=1600U && s->flat>=2U && gain<=ADAPT_GAIN_DEFAULT) {
+    if (mv<target && error>=1600U && s->evidence>=2U && gain<=ADAPT_GAIN_DEFAULT) {
         gain=ADAPT_GAIN_MIN;
         cap=ADAPT_MAX_STEP;
     }
@@ -217,7 +219,7 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     if (!step) step=1;
     if (step>cap) step=cap;
     if (upper) {
-        uint8_t probe=(uint8_t)(1U<<s->boost);
+        uint8_t probe=(uint8_t)(1U<<s->evidence);
         /* Acquisition gap: keep earned low-response acceleration, but cap
            at four counts near target. Already-HOLD remains unchanged. */
         if (error<=EXIT_MV && probe>4U) probe=4U;
@@ -232,7 +234,7 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
             s->prev_mv=mv;
             s->valid=upper ? 2U : 1U;
         }
-    } else { s->valid=0; s->boost=0; }
+    } else { s->valid=s->evidence=0; }
     return next;
 }
 

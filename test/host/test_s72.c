@@ -36,7 +36,7 @@ int main(void)
     assert(!control_due(&s,1,12000,9900,UINT16_MAX));
     assert(!control_due(&s,2,12000,9900,9900));
     assert(control_due(&s,3,12000,9900,9900));
-    s.flat=2; s.gain=16; s.valid=1; s.prev_mv=9900;
+    s.evidence=2; s.gain=16; s.valid=1; s.prev_mv=9900;
     assert(control_due(&s,2,12000,9900,9900));
     assert(!control_due(&s,2,12000,9930,9900));
     assert(!control_due(&s,2,12000,10100,10090));
@@ -53,7 +53,7 @@ int main(void)
     assert(!control_due(&s,2,12000,11700,11800));
     assert(!control_due(&s,2,12000,11980,11980));
     control_reset(&s);
-    s.valid=2; s.boost=2; s.prev_mv=13458;
+    s.valid=2; s.evidence=2; s.prev_mv=13458;
     assert(control_due(&s,2,13500,13458,13458));
     assert(!control_due(&s,2,13500,13480,13480));
     s.settled=1;
@@ -71,68 +71,68 @@ int main(void)
     assert(auto_next(&s,1500,12000,11960,11960)==1500);
     assert(auto_next(&s,1500,12000,11954,11954)==1501 && !s.settled);
     assert(auto_next(&s,1500,0,12000,12000)==0);
-    assert(!s.valid && !s.gain && !s.flat);
+    assert(!s.valid && !s.gain && !s.evidence);
     assert(auto_next(&s,1500,12000,11000,10900)==1500); // rising
     assert(auto_next(&s,1500,12000,12100,12190)==1500); // falling
     assert(auto_next(&s,1500,12000,12300,12200)==1496); // rising overshoot
     assert(auto_next(&s,1500,12000,13800,13800)==0);
     assert(auto_next(&s,1500,12000,UINT16_MAX,12000)==0);
-    assert(!s.valid && !s.gain && !s.flat);
+    assert(!s.valid && !s.gain && !s.evidence);
     uint16_t d=auto_next(&s,0,12000,9900,9900);
     assert(d==48);
-    d=auto_next(&s,d,12000,9904,9904); assert(s.flat==1 && d==96);
-    d=auto_next(&s,d,12000,9900,9900); assert(s.flat==2 && d==178);
+    d=auto_next(&s,d,12000,9904,9904); assert(s.evidence==1 && d==96);
+    d=auto_next(&s,d,12000,9900,9900); assert(s.evidence==2 && d==178);
     d=auto_next(&s,d,12000,11500,11500);
-    assert(!s.flat && s.gain>=19 && d<=191);
+    assert(!s.evidence && s.gain>=19 && d<=191);
     control_reset(&s);
     d=auto_next(&s,2000,12000,10000,10000);
     assert(d==2048);
     d=auto_next(&s,d,12000,9900,9900);
-    assert(!s.flat && s.gain==32 && d<=2081);
+    assert(!s.evidence && s.gain==32 && d<=2081);
     for (unsigned i=0;i<3;i++) d=auto_next(&s,d,12000,9900,9900);
-    assert(s.gain==ADAPT_GAIN_DEFAULT && s.flat==3 && d>=2200);
+    assert(s.gain==ADAPT_GAIN_DEFAULT && s.evidence==3 && d>=2200);
     /* Observed 27mV reverse pair: don't latch high gain. */
     control_reset(&s);
     d=auto_next(&s,178,12000,9932,9932); assert(d==226);
-    d=auto_next(&s,d,12000,9905,9905); assert(s.gain==16 && !s.flat);
+    d=auto_next(&s,d,12000,9905,9905); assert(s.gain==16 && !s.evidence);
     d=auto_next(&s,d,12000,9905,9905);
-    d=auto_next(&s,d,12000,9905,9905); assert(s.flat==2 && s.gain==16);
+    d=auto_next(&s,d,12000,9905,9905); assert(s.evidence==2 && s.gain==16);
     /* Upper plateau: build evidence from small steps, then withdraw on movement. */
     control_reset(&s); d=2949;
     for (unsigned i=0;i<8;i++) d=auto_next(&s,d,13500,13449,13449);
-    assert(d==2957 && s.boost==0);
-    d=auto_next(&s,d,13500,13449,13449); assert(d==2959 && s.boost==1);
+    assert(d==2957 && s.evidence==0);
+    d=auto_next(&s,d,13500,13449,13449); assert(d==2959 && s.evidence==1);
     for (unsigned i=0;i<4;i++) d=auto_next(&s,d,13500,13449,13449);
-    assert(s.boost==2);
+    assert(s.evidence==2);
     for (unsigned i=0;i<2;i++) d=auto_next(&s,d,13500,13449,13449);
-    assert(s.boost==3);
+    assert(s.evidence==3);
     uint16_t old=d; d=auto_next(&s,d,13500,13480,13480);
-    assert(d==old && !s.boost); // within HOLD acquisition, not an extra probe
+    assert(d==old && !s.evidence); // within HOLD acquisition, not an extra probe
     /* At 13V setpoint, low response below 13V may also earn a probe. */
     control_reset(&s); d=2744;
     for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13000,12949,12949);
-    assert(s.boost>=2 && control_due(&s,2,13000,12949,12949));
+    assert(s.evidence>=2 && control_due(&s,2,13000,12949,12949));
     /* 26–45mV gap: carry earned evidence, bounded to four counts. */
     control_reset(&s); d=3100;
     for (unsigned i=0;i<16;i++) d=auto_next(&s,d,13500,13458,13458);
-    assert(s.boost>=2);
+    assert(s.evidence>=2);
     old=d; d=auto_next(&s,d,13500,13458,13458);
     assert(d-old==4);
     old=d; d=auto_next(&s,d,13500,13458,13400);
-    assert(d==old && !s.boost && !s.valid);
+    assert(d==old && !s.evidence && !s.valid);
     control_reset(&s);
     for (unsigned i=0;i<SETTLE_TICKS;i++) assert(auto_next(&s,3100,13500,13480,13480)==3100);
     assert(s.settled==SETTLE_TICKS);
     for (unsigned i=0;i<20;i++) assert(auto_next(&s,3100,13500,13458,13458)==3100);
-    assert(s.settled==SETTLE_TICKS && !s.boost);
+    assert(s.settled==SETTLE_TICKS && !s.evidence);
     control_reset(&s); d=2949;
     for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13500,13449,13449);
     old=d; d=auto_next(&s,d,13500,13449,13400);
-    assert(d==old && !s.boost && !s.valid);
+    assert(d==old && !s.evidence && !s.valid);
     control_reset(&s); d=2949;
     for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13500,13449,13449);
     old=d; d=auto_next(&s,d,13500,13415,13415);
-    assert(d-old==1 && !s.boost); // disturbance invalidates cumulative evidence
+    assert(d-old==1 && !s.evidence); // disturbance invalidates cumulative evidence
     control_reset(&s);
     for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==1500);
     assert(!s.settled);

@@ -2,6 +2,8 @@
 
 ## Актуальная рабочая конфигурация
 
+> На feature/fb-simplify — выбран кандидат упрощения v5 (общая evidence и общий dv), [результаты и физический gate](rev.2/fb-simplification.md). rev-2 остаётся физически проверенным v5; финальный CI кандидата и стенд ещё открыты. Данные ниже относятся к v5 baseline, не к новому образу.
+
 - Основной s72-uart и отдельный s72-autotest, Adaptive FB v5 ([описание](rev.2/adaptive-fb-v5.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
 - Стенд: R0=10k, Rlim=2.2k, gate RC 10k/10k/10uF, PA3 (13) active-low кнопка, PA1 (11) 6.8k/2.2k/0.1uF, INTREF=2498, gain Q14=16262, offset=-20mV, CAL=1. UART v2, 9600; ACS712-20A diagnostic PB0/pin9 (AIN11) (replaces ADJ slot); NTC TTC05103 EST PA5/pin3 (AIN5), replaces VGS slot; ADC, PWM, пороги 8/13.8V и 12–13.5V без изменения; adaptive FB вместо Auto v4.
 - Мониторинг: UART bridge → SSH → ./monitor/run, TO HOLD/REHOLD и sidecar JSONL. Действующая настройка UART0/OPI не требует переустановки.
@@ -149,3 +151,5 @@
 - Isolated trial CI49117139432: fixed gain 3716/3850 B passes existing models; alternate variants and failed probe compilation documented. Expanded sequence/steep knee/300s drift comparison before final choice; stage1 firmware remains feature header.
 
 - Wider CI49117415951: fixed/discrete/two-state gain and simplified cadence rejected on steep-knee/drift gate; stage1 remains working candidate. Shared-state and exact arithmetic trials started. No physical tests.
+
+- Selected shared evidence + common dv after CI49117688343 isolated trial 3876/4046 B, exact v5 tests and full final CI pending. Candidate branch only; rev-2 preserved. No upload.

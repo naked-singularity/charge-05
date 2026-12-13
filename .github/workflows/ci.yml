@@ -16,8 +16,6 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install platformio
-      - name: Compare isolated simplification trials (host + AVR)
-        run: python test/host/simplify_trials.py
       - name: S72 host regression (current hardware)
         run: |
           for v in 4500 5000 5500; do
@@ -47,18 +45,25 @@ jobs:
           /tmp/s72-load-v4 > /tmp/load-v4.csv
           /tmp/s72-load-v5 > /tmp/load-v5.csv
           python test/host/compare_load_response.py /tmp/load-v4.csv /tmp/load-v5.csv
-      - name: Frozen v5 matched models and wider load comparison
+      - name: Frozen v5 exact command and model comparison
         run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -Itest/host/baseline-v5 test/host/baseline-v5/test_s72.c -o /tmp/s72-v5-unit
+          /tmp/s72-v5-unit
           for variant in baseline current; do
             inc=include
             if [ "$variant" = baseline ]; then inc=test/host/baseline-v5; fi
-            for test in test_adaptive test_load_response test_steep_response; do
+            for test in test_v5_trace test_adaptive test_load_response test_steep_response test_sequence_response; do
               gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -I"$inc" "test/host/$test.c" -lm -o "/tmp/$test-$variant"
               "/tmp/$test-$variant" > "/tmp/$test-$variant.out"
             done
           done
           python test/host/compare_load_response.py /tmp/test_load_response-baseline.out /tmp/test_load_response-current.out
           python test/host/compare_simplified.py /tmp/test_adaptive-baseline.out /tmp/test_adaptive-current.out /tmp/test_steep_response-baseline.out /tmp/test_steep_response-current.out
+          python test/host/compare_sequence.py /tmp/test_sequence_response-baseline.out /tmp/test_sequence_response-current.out
+          for test in test_v5_trace test_adaptive test_load_response test_steep_response test_sequence_response; do
+            cmp "/tmp/$test-baseline.out" "/tmp/$test-current.out"
+          done
+          echo "Exact normalized v5 command/state trace and all matched model outputs PASS"
       - name: UART decoder, bridge and TUI regression
         run: |
           export PYTHONPATH=monitor:monitor/opi
