@@ -88,3 +88,7 @@ Updated [FB completion plan](fb-completion-plan.md), [ADR-0048](../decisions/004
 Guided load-test implementation candidate be4363f: update OPI bridge and Qt together only after passing CI; no AVR upload. One strip first, then two parallel. Follow persistent prompts; no manual ACK. Thermal dwell integrated into second run. Actual 220k installation and clean post-change unloaded auto remain pending.
 
 Load autotest software: [CI49148948257](https://github.com/naked-singularity/charge-05/actions/runs/49148948257) PASS on be4363f (39 Python, 5 Qt, C, exact v5 traces/models, AVR 3916/4096 B Flash and 75/256 B SRAM, unchanged firmware). Expanded four-voltage one/two-strip full-sequence test 8156796 [CI49149120185](https://github.com/naked-singularity/charge-05/actions/runs/49149120185): Python regression step PASS, remaining CI pending at documentation time. No physical load-test verification. Update OPI bridge and GUI together; no MCU reflash. Rpar220k installation and post-change auto14.5V still pending.
+
+## Current gate
+
+[Post-220k successful auto](../measurements/2026-12-13-s72-220k-145v-autotest.md): stages1/2 CLOSED; no repeat needed. Next fail-safe at12V unloaded, then guided one/two-strip load tests, thermal dwell. No firmware change.

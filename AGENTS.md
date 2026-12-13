@@ -32,3 +32,5 @@
 - Routine upload clarification (13.12): on the current known pin map with stable power at both ends, UART need not be physically disconnected for SerialUPDI updates; STOP and end remote control first. Disconnect for unknown firmware, pin-map change, power-off or OPI reboot. See docs/rev.2/uart-remote-control.md.
 
 - 13.12 latest user direction ADR-0048: Rpar220k selected, installation not confirmed; stage1 user confirmation, stage2 post-change clean supervised14.5V auto. Guided host load autotest only previously used self-reducing-current heating strips, one then two parallel, no LED/extra load; max experimental test ceiling14.2V, AVR14.5/14.8 unchanged. No new production safety decision.
+
+- Latest ADR-0048 status: user confirmed Rpar220k installed, clean post-change auto14.5V passed, stages1/2 closed. Next stage3 fail-safe before guided loads; no change to firmware, OVP or battery permission.
