@@ -22,6 +22,43 @@ class RemoteTest(unittest.TestCase):
         self.a=object()
         self.r.observe(row(),0)
 
+    def test_distinct_timeouts_and_ping_diagnostics(self):
+        r=self.r
+        r.observe(row(wire_version=4),.1)
+        r.command(self.a,b"AUTO 14500",.1)
+        r.observe(row(armed=True,wire_version=4),.2)
+        for n in range(1,11):
+            now=.2+n*.1
+            r.observe(row(10000,True,"ADJUST",wire_version=4),now)
+            r.command(self.a,b"PING",now)
+            r.poll(now)
+        self.assertEqual(r.ping_count,10)
+        self.assertEqual(r.phase,"ACTIVE")
+        r.observe(row(10000,True,"ADJUST",wire_version=4),2.8)
+        # A gap is independently caught by observe; use a new controller
+        # for continuous telemetry with no client heartbeat.
+        r=Remote(self.sent.append)
+        r.observe(row(wire_version=4),0)
+        r.command(self.a,b"AUTO 14500",0)
+        r.observe(row(armed=True,wire_version=4),.1)
+        for n in range(2,17):
+            now=n*.1
+            r.observe(row(10000,True,"ADJUST",wire_version=4),now)
+            r.poll(now)
+        self.assertEqual(r.note,"Client PING timeout")
+        self.assertEqual(r.timeout_detail["ping_count"],0)
+        self.assertGreaterEqual(r.timeout_detail["client_age_s"],1.5)
+        self.assertLess(r.timeout_detail["telemetry_age_s"],.75)
+        self.assertEqual(self.sent[-1],packet(STOP,4))
+        r=Remote(self.sent.append)
+        r.observe(row(wire_version=4),0)
+        r.command(self.a,b"AUTO 14500",0)
+        r.observe(row(armed=True,wire_version=4),.1)
+        r.command(self.a,b"PING",.9)
+        r.poll(.9)
+        self.assertEqual(r.note,"MCU telemetry timeout")
+        self.assertEqual(r.timeout_detail["ping_count"],1)
+
     def test_v4_range_and_version_isolation(self):
         r=self.r
         r.observe(row(wire_version=4),.1)
