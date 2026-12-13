@@ -111,4 +111,4 @@
 
 - Unified Qt monitor: offscreen smoke test for 1000×600, real loopback TCP, current/power values, pause still records, HOLD/autotest summary, disconnect, invalid-record graph gap. Initial CI 49098027712 failed on missing libEGL.so.1, stdlib tests PASS; added headless Qt system libraries. Retest [49098151545](https://github.com/naked-singularity/charge-05/actions/runs/49098151545) PASS, all 25 regression + 2 Qt smoke tests and all AVR builds. Native Wayland appearance and physical bench pending.
 
-- Monitor CLI migration and new-session rotation: test coverage for old/new files, partial JSONL boundary, interrupted autotest, no-log; CI pending. No MCU/bridge changes.
+- Monitor CLI migration and new-session rotation: test coverage for old/new files, partial JSONL boundary, interrupted autotest, no-log; CI 49098966324 PASS (25 Python regression + 4 Qt smoke tests; all AVR builds). No MCU/bridge changes. Actual SSH setup on user's host and native Wayland not tested.

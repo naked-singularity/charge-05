@@ -118,4 +118,4 @@
 
 - 13.12: unified Qt dashboard replaces separate TUI and graphics windows, shared validated telemetry and reports, optional text-only fallback `--terminal`. No changes to firmware/decoder. CI 49098151545 PASS (25 Python regression + 2 Qt offscreen smoke tests and AVR builds). Local Wayland appearance open.
 
-- 13.12: монитор в корневом `monitor/`, CLI с локальным venv и собственным SSH-туннелем, New session закрывает отчёты и создаёт новую папку без разрыва соединения; firmware/OPI config unchanged. CI pending.
+- 13.12: монитор в корневом `monitor/`, CLI с локальным venv и собственным SSH-туннелем, New session закрывает отчёты и создаёт новую папку без разрыва соединения; firmware/OPI config unchanged. CI 49098966324 PASS (25 Python regression + 4 Qt smoke tests; all AVR builds).
