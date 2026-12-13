@@ -95,4 +95,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0049 | [105W, 10A, 14.5V project envelope](0049-rev2-105w-10a-envelope.md) | accepted; host implementation checks and physical power-stop evidence; active CC/CP pending |
 
+| ADR-0050 | [R0 15k, lower initial target and lean UART](0050-fb-lower-target-lean-telemetry.md) | accepted hardware observation and optimization direction; exact lower target/implementation pending |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
