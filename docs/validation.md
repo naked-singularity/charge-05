@@ -93,3 +93,6 @@
 - 13.12: [Adaptive v2 — физические прогоны и анализ интервала PWM](measurements/2026-12-13-s72-adaptive-v2-bench.md); partial manual Adaptive v2 qualification only, exact HEX not established; no TEST_START/END in logs. Interval proposal only, no new build.
 
 - Adaptive v3: host timing/upper gap and 15-loop models updated; CI pending. No physical validation.
+
+- CI [49079860595](https://github.com/naked-singularity/charge-05/actions/runs/49079860595) on 31054f7 PASS: C regressions, 24+3 synthetic cases, 17 Python tests, links/shell, AVR. 12V synthetic 7.931–11.809s, max peak12093.1mV (v2 12059.8, larger overshoot in slow model). Upper limit 26.614s, reachable 7.050s, acquisition gap 16.744s. Main 3656B Flash/70B static SRAM, CAL LOCK 2394/70, auto12 4000/71, auto13.5 4018/71. [Artifact](https://github.com/naked-singularity/charge-05/actions/runs/49079860595/artifacts/16661582443) default auto12 at that historical commit. Initial CI 49079790826 failed host-only unsigned exponent, fixed without changing firmware. Stack not measured.
+- [v3 physical autotest](measurements/2026-12-13-s72-adaptive-v3-autotest.md) partial physical validation: both DONE; 18 targets each, no sampled faults/gaps. New default config only, CI pending; summary/sidecars, transient and high-load qualification open.

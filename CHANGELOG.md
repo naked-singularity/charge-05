@@ -20,3 +20,5 @@
 - S72 autotest explicit additional env; ADC accumulator shared, exact ADC ratio and shared helpers, automatic per-run TUI logs, documented actual supply caps.
 
 - Adaptive v3: 15-loop control cadence, preserve qualification/dwell durations, bounded upper acquisition gap acceleration; no hardware or protocol changes.
+
+- Default autotest ceiling 13.5V (user request); retain 12V override, test both builds and publish default; record two physical v3 automatic runs and final CI.

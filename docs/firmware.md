@@ -13,3 +13,5 @@
 Optimized build CI 49078511486 PASS: main 3622B Flash/70B static SRAM, auto12 3982B/71B, auto13.5 4000B/71B. [Timing proposal and physical manual data](measurements/2026-12-13-s72-adaptive-v2-bench.md); no change to timing yet.
 
 [Adaptive v3](rev.2/adaptive-fb-v3.md): active manual/auto firmware, 15-loop cadence; four acquisition samples, no protocol change, test durations rescaled. CI pending.
+
+Adaptive v3 CI 49079860595 PASS (3656B main, 4000B auto12, 4018B auto13.5); default auto13.5 per ADR-0040, reduce S72_TEST_MAX_MV for lower-rated load. [Physical runs](measurements/2026-12-13-s72-adaptive-v3-autotest.md).

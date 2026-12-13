@@ -55,9 +55,9 @@ jobs:
         run: pio run -e s72-uart
       - name: AVR build (s72-autotest)
         run: pio run -e s72-autotest
-      - name: AVR build (s72-autotest upper range)
+      - name: AVR build (s72-autotest 12V ceiling)
         run: |
-          sed -i 's/-DS72_TEST_MAX_MV=12000U/-DS72_TEST_MAX_MV=13500U/' platformio.ini
+          sed -i 's/-DS72_TEST_MAX_MV=13500U/-DS72_TEST_MAX_MV=12000U/' platformio.ini
           pio run -e s72-autotest
           git restore platformio.ini
           pio run -e s72-autotest

@@ -33,3 +33,5 @@
 13.12: optimized manual/auto CI PASS (49078511486); [manual v2 logs and timing](../measurements/2026-12-13-s72-adaptive-v2-bench.md), next agree faster control interval and upper acquisition gap separately; autotest actual OPI integration/bench unverified.
 
 13.12: [Adaptive v3](adaptive-fb-v3.md) fixed 15-loop interval and acquisition gap implemented; next CI and physical autotest. Variable cadence deferred.
+
+13.12: [Adaptive v3 two successful automatic runs](../measurements/2026-12-13-s72-adaptive-v3-autotest.md); CI PASS 49079860595, default ceiling changed to 13.5V on user request. Dynamic wait not implemented; high-load/thermal/transients open.
