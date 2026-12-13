@@ -33,7 +33,7 @@ SerialUPDI: /dev/ttyUSB0, 57600; проверить порт, F_CPU, VDD и gate
 
 UART bridge/SSH обязательны; PlatformIO используется только для сборки и UPDI. TUI создаёт отдельную папку `monitor/charge05-data/s72-<timestamp>/` для каждого запуска и сохраняет raw JSONL, HOLD и все автотесты внутри. [Инструкция](docs/rev.2/fb-bench-platformio-monitor.md).
 
-Автотесты выполняются на axon из Qt-монитора: Set voltage, Run autotest, STOP / PWM 0, Export ZIP. Обновить OPI bridge и проверить RX после прошивки. По умолчанию 12.0V; верхний диапазон только без нагрузки. [ADR-0047](docs/decisions/0047-s72-host-autotest.md).
+Автотесты выполняются на axon из Qt-монитора: Set voltage, Run autotest, STOP / PWM 0, Export ZIP. Обновить OPI bridge и проверить RX после прошивки. По умолчанию 10.0V для UART v4 (12.0V для старых версий); верхний диапазон только без нагрузки. [ADR-0047](docs/decisions/0047-s72-host-autotest.md).
 
 Единое Qt-окно: значения, графики 2×2, управление отображением и журнал. `--terminal` — текстовый запасной режим без графиков, `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
 
