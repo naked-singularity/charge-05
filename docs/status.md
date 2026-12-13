@@ -108,4 +108,6 @@
 
 - 13.12: [план дальнейшей квалификации Adaptive FB](rev.2/adaptive-fb-next-proposal.md) (proposal): manual load steps at 12/13V, progressive loads, prolonged HOLD, startup, then consider asymmetric downward response, compact controller and conservative feed-forward. No new implementation or physical tests.
 
-- 13.12: [load steps and shutdown](measurements/2026-12-13-s72-adaptive-v4-load-steps.md): 12V/2.25A min11.760/max12.225V REHOLD median2.933/2.288s; 13V/2.8A min12.670/max13.377V REHOLD8.684/4.224s. No operational fault/LIMIT; intentional shutdown LOW twice, boot recovered after first. Further v5 proposal, no code change to MCU. TUI session folder per invocation, CI pending.
+- 13.12: [load steps and shutdown](measurements/2026-12-13-s72-adaptive-v4-load-steps.md): 12V/2.25A min11.760/max12.225V REHOLD median2.933/2.288s; 13V/2.8A min12.670/max13.377V REHOLD8.684/4.224s. No operational fault/LIMIT; intentional shutdown LOW twice, boot recovered after first. Further v5 proposal, no code change to MCU. TUI session folder per invocation, CI 49090882469 PASS.
+
+- 13.12: user measured cold strip 3.1A@12V (37.2W), MAXHOME panel underreads current ~30%; [paired DMM data](measurements/2026-12-13-s72-adaptive-v4-load-steps.md). ACS712 diagnostic acquisition on PA7 proposed, not implemented; prior load-step currents unchanged.

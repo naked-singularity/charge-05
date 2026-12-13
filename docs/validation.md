@@ -103,4 +103,4 @@
 
 - TUI CI [49086043436](https://github.com/naked-singularity/charge-05/actions/runs/49086043436) on 352d72e PASS, 21 Python tests (4 added), mock 8/256-color and layouts, graph timestamp window/continuity, naming, all prior host regressions/AVR builds. Flash unchanged 3906/4060B, static SRAM unchanged. Real terminal/GPU rendering at user's font sizes not verified. No firmware or OPI updates required.
 
-- [Physical v4 load steps / normal shutdown](measurements/2026-12-13-s72-adaptive-v4-load-steps.md), partial qualification only. TUI session directory isolation/--log/--no-log tests added, CI pending. No firmware changes.
+- [Physical v4 load steps / normal shutdown](measurements/2026-12-13-s72-adaptive-v4-load-steps.md), partial qualification only. TUI session directory isolation/--log/--no-log tests added, CI 49090882469 PASS. No firmware changes.
