@@ -159,9 +159,9 @@ int main(void)
                 u_lease=0;
                 requested=0;
             } else if (cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
-            else if (u_lease && cmd<=REMOTE_MAX) {
+            else if (u_lease && (!cmd || (cmd>=REMOTE_MIN && cmd<=REMOTE_MAX))) {
                 u_lease=REMOTE_LEASE;
-                requested=cmd ? FIRST_MV+(uint16_t)(cmd-1U)*100U : 0;
+                requested=(uint16_t)cmd*100U;
             }
             if (requested!=target || (!requested && duty)) {
                 target=requested;
