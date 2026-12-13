@@ -28,22 +28,22 @@ static void test_start_assist(void)
         assert(!start_ready(&s,10000,invalid[i][0]));
     }
     s=good;
-    assert(start_begin(&s,5080,100)==2000);
+    assert(start_begin(&s,5080)==2000);
     assert(!start_ready(&s,10000,8933));
     for (uint8_t i=0;i<START_WAIT_LOOPS;++i)
-        assert(start_wait(&s,10000,8933,5080,2048,2000)==1);
-    assert(start_wait(&s,10000,8933,5080,2048,2000)==0);
-    assert(start_begin(&s,5000,100)==2000);
-    assert(start_wait(&s,0,8933,5080,2048,2000)==2);
+        assert(start_wait(&s,10000,8933,5080,2048)==1);
+    assert(start_wait(&s,10000,8933,5080,2048)==0);
+    assert(start_begin(&s,5000)==2000);
+    assert(start_wait(&s,0,8933,5080,2048)==2);
     assert(!s.wait);
-    assert(start_begin(&s,5150,100)==1965);
-    assert(start_wait(&s,10000,9040,5080,2048,2000)==2);
-    start_begin(&s,5080,100);
-    assert(start_wait(&s,10000,8933,5080,2100,2000)==2);
-    start_begin(&s,5080,100);
-    assert(start_wait(&s,10000,8933,5151,2048,2000)==2);
-    start_begin(&s,5080,100);
-    assert(start_wait(&s,9000,8933,5080,2048,2000)==2);
+    assert(start_begin(&s,5150)==1972);
+    assert(start_wait(&s,10000,9040,5080,2048)==2);
+    start_begin(&s,5080);
+    assert(start_wait(&s,10000,8933,5080,2100)==2);
+    start_begin(&s,5080);
+    assert(start_wait(&s,10000,8933,5151,2048)==2);
+    start_begin(&s,5080);
+    assert(start_wait(&s,9000,8933,5080,2048)==2);
     s=good;
     start_idle(&s,8960,5080,2048);
     assert(s.quiet==1 && s.anchor==8960);
@@ -54,122 +54,14 @@ static void test_start_assist(void)
     start_idle(&s,9100,5080,2048);
     assert(!s.quiet);
     for (uint16_t v=5000;v<=5150;++v) {
-        uint16_t duty=start_begin(&s,v,100);
+        uint16_t duty=start_begin(&s,v);
         assert(duty<=2000 && (uint32_t)duty*v<=2000UL*5080UL);
     }
-}
-
-/* New candidate checks, independent of frozen v5 equivalence. */
-static void test_map(void)
-{
-    const uint16_t measured[]={2501,2512,2522,2532,2541,2549,2557,2565,2572,
-        2579,2585,2592,2598,2604,2609,2614,2620,2625,2629,2634,2638,2643,
-        2647,2651,2655,2659,2663,2667,2671,2674,2678,2681,2685,2688,2692,
-        2695,2699,2702,2706,2709,2713,2716,2720,2724,2729,2735};
-    const uint8_t x[]={0,5,10,20,30,45}, y[]={0,48,84,137,177,234};
-    uint8_t k=1;
-    uint16_t prev=0;
-    for (uint8_t i=0;i<46;++i) {
-        uint16_t target=10000U+(uint16_t)i*100U;
-        uint8_t code=(uint8_t)(target/100U);
-        uint16_t p=map_pwm_code(code);
-        while(i>x[k]) ++k;
-        assert(p==2501U+y[k-1]+(uint16_t)(i-x[k-1])*(y[k]-y[k-1])/(x[k]-x[k-1]));
-        assert(p>=prev && voltage_error(p,measured[i])<=5U);
-        assert(map_ceiling(code)==p-MAP_MARGIN);
-        assert((uint32_t)map_ceiling(code)*5150UL<=(uint32_t)(p-128U)*5080UL);
-        prev=p;
-    }
-    assert(map_pwm_code(100)==2501 && map_pwm_code(145)==2735);
-    assert(map_pwm_code(105)==2549 && map_pwm_code(110)==2585);
-    assert(map_pwm_code(120)==2638 && map_pwm_code(130)==2678);
-    Control s={.prev_duty=2000,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
-    Control baseline=s;
-    assert(auto_next(&baseline,2033,10000,8933,8933)==2066);
-    assert(auto_next_mapped(&s,2033,10000,8933,8933,2373)==2115);
-    s=(Control){.prev_duty=2280,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
-    assert(auto_next_mapped(&s,2313,10000,8933,8933,2373)==2346);
-    s=(Control){.prev_duty=2000,.prev_mv=8933,.gain=16,.evidence=1,.valid=1};
-    assert(auto_next_mapped(&s,2033,10000,8933,9000,2373)==2033);
-    s=(Control){0};
-    assert(auto_next_mapped(&s,2033,10000,TRIP_MV,TRIP_MV,2373)==0);
-    assert(auto_next_mapped(&s,2033,0,8933,8933,2373)==0);
-}
-
-/* Synthetic plant: current-board HOLD knots plus deliberately approximate
- * lower-region dynamics. NOT a measured equilibrium curve or hardware proof.
- * Compare mapped and ordinary v5 with identical 2000 preload/dwell. */
-static uint16_t map_plant(int duty)
-{
-    const uint16_t x[]={0,2000,2100,2200,2300,2400,2501,2549,2585,2638,2678,2735,4096};
-    const uint16_t y[]={8933,8935,8955,9000,9100,9320,9981,10480,10980,11980,12980,14480,15100};
-    if (duty<=0) return y[0];
-    for (uint8_t i=1;i<sizeof(x)/sizeof(x[0]);++i)
-        if (duty<=x[i])
-            return y[i-1]+(uint16_t)(((uint32_t)(y[i]-y[i-1])*(duty-x[i-1]))/(x[i]-x[i-1]));
-    return y[sizeof(y)/sizeof(y[0])-1];
-}
-typedef struct { uint16_t groups, peak; uint8_t faults; } MapResult;
-static MapResult map_model(uint16_t target,int shift,uint8_t lag,uint8_t noise,uint8_t mapped)
-{
-    Control s={0};
-    StartAssist a={.anchor=8933,.quiet=START_QUIET_LOOPS};
-    uint16_t d=start_begin(&a,5080,(uint8_t)(target/100U));
-    uint16_t early=UINT16_MAX;
-    uint8_t groups=0;
-    int32_t q=8933L*256;
-    MapResult r={0,8933,0};
-    for (uint16_t n=1;n<=1100U;++n) {
-        q+=((int32_t)map_plant((int)d-shift)*256-q)/lag;
-        uint16_t mv=(uint16_t)((q+128)/256+(n%3==0?noise:n%3==1?-(int)noise:0));
-        if ((uint16_t)(q/256)>r.peak) r.peak=(uint16_t)(q/256);
-        if (sample_fault(mv,0)) { r.faults=1; return r; }
-        uint8_t wait=0;
-        for (uint8_t i=0;i<5U && a.wait;++i)
-            wait=start_wait(&a,target,mv,5080,2048,d);
-        if (wait==2) { d=0; a.ceiling=0; control_reset(&s); groups=0; early=UINT16_MAX; }
-        if (!a.wait && !wait) (void)start_wait(&a,target,mv,5080,2048,d);
-        if (!wait) {
-            if (control_due(&s,++groups,target,mv,early)) {
-                uint16_t next=auto_next_mapped(&s,d,target,mv,early,mapped?a.ceiling:0);
-                assert(next<=COUNTS);
-                if (early==UINT16_MAX || voltage_error(mv,early)>ADAPT_STABLE_MV)
-                    assert(next<=d);
-                d=next; groups=0;
-                if (s.settled>=SETTLE_TICKS && voltage_error(mv,target)<=EXIT_MV) {
-                    r.groups=n; return r;
-                }
-            }
-            early=mv;
-        }
-    }
-    return r;
-}
-static void test_map_model(void)
-{
-    const uint16_t targets[]={10000,12000,14500};
-    unsigned improved=0;
-    for (uint8_t i=0;i<3;++i) for (int shift=-86;shift<=86;shift+=86)
-    for (uint8_t lag=2;lag<=8;lag*=2) for (uint8_t noise=0;noise<=6;noise+=6) {
-        MapResult base=map_model(targets[i],shift,lag,noise,0);
-        MapResult map=map_model(targets[i],shift,lag,noise,1);
-        printf("MAP model %u shift=%d lag=%u noise=%u base=%u/%u/%u map=%u/%u/%u\\n",
-            targets[i],shift,lag,noise,base.groups,base.peak,base.faults,
-            map.groups,map.peak,map.faults);
-        /* No new model fault where baseline did not fault; require completion
-         * wherever ordinary v5 completes. Compare peak separately in report. */
-        assert(!map.faults || base.faults);
-        if (base.groups) assert(map.groups);
-        if (map.groups && base.groups && map.groups<base.groups) ++improved;
-    }
-    assert(improved);
 }
 
 int main(void)
 {
     test_start_assist();
-    test_map();
-    test_map_model();
     uint16_t prev=0;
     for (uint16_t sum=0;sum<=16368;++sum) {
         assert(measured_mv_at(sum,TEST_VDD_MV)==((uint64_t)sum*TEST_VDD_MV*45+90024)/180048);
