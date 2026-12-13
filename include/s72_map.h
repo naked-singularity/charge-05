@@ -74,6 +74,18 @@ static inline uint8_t map_due(const MapControl *s,uint8_t groups,
         return mv>target && (uint16_t)(mv-target)>100U;
     return s->settled || mv>=target || voltage_error(mv,early)<=ADAPT_STABLE_MV;
 }
+/* For a small setpoint change from qualified unloaded HOLD, reuse the
+ * actual PWM offset instead of restarting feedback from the old duty.
+ * No new state. All other changes use the original bounded correction. */
+static inline uint16_t map_retarget(const MapControl *s,uint16_t duty,
+    uint16_t old,uint16_t target,uint16_t mv,uint16_t early)
+{
+    if (s->settled<SETTLE_TICKS || old<FIRST_MV || target<FIRST_MV ||
+        voltage_error(old,target)!=100U || voltage_error(mv,old)>ENTER_MV ||
+        voltage_error(mv,early)>ADAPT_STABLE_MV) return duty;
+    int16_t next=(int16_t)duty+(int16_t)map_offset(target)-(int16_t)map_offset(old);
+    return next<0?0:next>COUNTS?COUNTS:(uint16_t)next;
+}
 /* One damped relative inverse-map correction. A common PWM shift from
  * temperature/load is naturally retained in actual duty; no temperature
  * prediction or automatic rewriting of the map. Outside its lower domain,
