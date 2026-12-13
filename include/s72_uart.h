@@ -27,7 +27,7 @@ static uint8_t u_last_fault,u_last_mode=255,u_pending;
 #if REMOTE_MAX != 26U
 #error "Update host command range together with bench limits"
 #endif
-static uint8_t u_rx_state, u_rx_age, u_command=255, u_lease;
+static uint8_t u_rx_state, u_rx_age, u_command=255, u_lease, u_rx_bad;
 static inline void uart_rx_byte(uint8_t b)
 {
     u_rx_age=0;
@@ -50,7 +50,7 @@ static void uart_init(void)
     PORTMUX.CTRLB = 0; /* default USART0 PB2 TX / PB3 RX; no SPI/TWI */
     PORTA.DIRCLR=PIN5_bm;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc; /* NTC divider, PA5/pin3 */
-    /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 remains unassigned. */
+    /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 is PWM WO1. */
     PORTB.PIN0CTRL=PORT_ISC_INPUT_DISABLE_gc;
     USART0.CTRLA=0;
     USART0.CTRLC=USART_CHSIZE_8BIT_gc; /* async, 8N1 */
@@ -58,14 +58,20 @@ static void uart_init(void)
     USART0.CTRLB=USART_ODME_bm; /* enable open drain BEFORE enabling TX */
     USART0.CTRLB=USART_ODME_bm|USART_TXEN_bm|USART_RXEN_bm;
 }
-static void uart_poll(void)
+/* Drain RX during ADC bursts too: the peripheral has finite buffering.
+ * Keep the TX scheduler and nominal fast-loop delay unchanged. */
+static void uart_rx_poll(void)
 {
     if (USART0.STATUS&USART_RXCIF_bm) {
         uint8_t flags=USART0.RXDATAH;
         uint8_t b=USART0.RXDATAL;
-        if (flags&(USART_FERR_bm|USART_BUFOVF_bm|USART_PERR_bm)) u_rx_state=0;
+        if (flags&(USART_FERR_bm|USART_BUFOVF_bm|USART_PERR_bm)) { u_rx_state=0; u_rx_bad=4U; }
         else uart_rx_byte(b);
     }
+}
+static void uart_poll(void)
+{
+    uart_rx_poll();
     if (u_pos<UART_SIZE && (USART0.STATUS&USART_DREIF_bm))
         USART0.TXDATAL=u_frame[u_pos++];
 }
@@ -114,7 +120,8 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_vdd); uart_word(28,u_ref);
-    u_frame[30]=ADC_CALIBRATED|58U|(u_lease?64U:0U); /* bit1 ARM protocol, bits5/6 capable/armed */
+    u_frame[30]=ADC_CALIBRATED|58U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
+    u_rx_bad=0;
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;

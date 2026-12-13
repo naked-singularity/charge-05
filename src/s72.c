@@ -48,6 +48,7 @@ static void pwm_set(uint16_t d)
 }
 static uint16_t read_adc(void)
 {
+    uart_rx_poll(); /* bounded, once per conversion; do not wait for serial */
     ADC0.INTFLAGS = ADC_RESRDY_bm;
     ADC0.COMMAND = ADC_STCONV_bm;
     // ADC normally completes in tens of microseconds. Bound a stuck peripheral.

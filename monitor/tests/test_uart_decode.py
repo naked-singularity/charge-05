@@ -71,6 +71,12 @@ class UARTTest(unittest.TestCase):
                 self.assertAlmostEqual(row["temp_mc"],expected,delta=1)
         self.assertFalse(decode(p[:-1]+bytes([9]))["ntc_present"])
         self.assertIsNone(decode(p[:-1]+bytes([9]))["temp_mc"])
+    def test_remote_rx_error_flag(self):
+        p=struct.pack("<10H4BHHB",1,20,12000,0,0,9000,4092,2048,11990,12010,0,0,0,0,5080,8048,63)
+        self.assertTrue(decode(p)["remote_rx_error"])
+        self.assertTrue(decode(p)["remote_capable"])
+        self.assertFalse(decode(p[:-1]+bytes([59]))["remote_rx_error"])
+        self.assertFalse(decode(p[:-1]+bytes([0x9f]))["remote_rx_error"])
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

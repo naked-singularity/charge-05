@@ -92,6 +92,25 @@ class RemoteTest(unittest.TestCase):
         self.assertEqual(end["test_state"],"FAILED")
         self.assertEqual(self.sent[-1],packet(STOP))
 
+    def test_write_failure_and_rearm_after_stop(self):
+        r=self.r
+        r.send=lambda packet: False
+        r.command(self.a,b"SET 12000",0)
+        out=r.observe(row(),.1)
+        self.assertEqual((out["remote_tx_count"],out["remote_tx_errors"],out["remote_last_code"]),(1,1,ARM))
+        r.command(self.a,b"STOP",.2)
+        r.observe(row(),.3)
+        self.assertEqual(r.phase,"IDLE")
+        r.send=self.sent.append
+        r.command(self.a,b"SET 12000",.4)
+        self.assertEqual(self.sent[-1],packet(ARM))
+        r.observe(row(armed=True),.5)
+        self.assertEqual(self.sent[-1],packet(1))
+        r.observe(row(12000,True,"HOLD"),.6)
+        r.command(self.a,b"STOP",.7)
+        r.observe(row(),.8)
+        r.command(self.a,b"SET 13000",.9)
+        self.assertEqual(self.sent[-1],packet(ARM))
     def test_zip(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

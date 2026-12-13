@@ -58,9 +58,9 @@ def serve(fd, server, stop=None):
     buffers = {}
     def transmit(packet):
         try:
-            os.write(fd, packet) # bounded packet; partial writes resync on next sync
+            return os.write(fd, packet)==len(packet)
         except OSError:
-            pass # no renewal on the MCU if the link is gone
+            return False # no renewal on the MCU if the link is gone
     remote = Remote(transmit)
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")

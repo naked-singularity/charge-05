@@ -26,6 +26,8 @@ class Remote:
         self.events, self.note = [], ""
         self.stop_deadline = 0.
         self.acked = False
+        self.tx_count = self.tx_errors = 0
+        self.last_code = None
 
     def fresh(self, now):
         r = self.last
@@ -34,7 +36,10 @@ class Remote:
                 and not r["boot"] and r["fault"] == "NONE" and r.get("out_mv") is not None)
 
     def tx(self, code, now):
-        self.send(packet(code))
+        self.tx_count += 1
+        self.last_code = code
+        if self.send(packet(code)) is False:
+            self.tx_errors += 1
         self.last_tx = now
 
     def finish(self, reason, now, *, done=False, transmit=True):
@@ -164,6 +169,7 @@ class Remote:
                                 self.tx(target_code(self.desired),now)
         if row.get("remote_capable"):
             row["remote_host"],row["remote_note"]=self.phase,self.note
+            row["remote_tx_count"],row["remote_tx_errors"],row["remote_last_code"]=self.tx_count,self.tx_errors,self.last_code
             if self.auto_state is not None:
                 row["test_state"],row["test_source"]=self.auto_state,"opi"
                 row["event"]=row["event"]+self.events

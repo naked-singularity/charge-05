@@ -52,6 +52,10 @@ int main(void) {
     uart_rx_byte(0xa6); uart_rx_byte(1);
     USART0.STATUS=0; uart_wait(); uart_wait();
     uart_rx_byte(254); assert(u_command==255);
+    USART0.STATUS=USART_RXCIF_bm; USART0.RXDATAH=USART_BUFOVF_bm;
+    USART0.RXDATAL=0xa6; uart_rx_poll();
+    assert(u_rx_bad==4U && u_rx_state==0 && u_command==255);
+    USART0.STATUS=0; USART0.RXDATAH=0;
     uint8_t crc=0; const char *vector="123456789";
     for(unsigned i=0;i<9;i++) crc=uart_crc(crc,(uint8_t)vector[i]);
     assert(crc==0xf4); // CRC-8/ATM check vector
@@ -63,7 +67,8 @@ int main(void) {
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));
     crc=0; for(unsigned i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[UART_SIZE-1]);
-    assert(word(26)==5075 && word(28)==8063 && u_frame[30]==58U && word(14)==2046);
+    assert(word(26)==5075 && word(28)==8063 && u_frame[30]==62U && word(14)==2046);
+    assert(u_rx_bad==0);
     assert(word(16)==2300 && PORTB.PIN0CTRL==PORT_ISC_INPUT_DISABLE_gc);
     u_mv=11900; uart_capture(12000,1235,1,0,2,0,0);
     assert(word(10)==1234); // do not overwrite in-flight packet

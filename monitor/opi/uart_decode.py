@@ -103,6 +103,7 @@ def decode(payload):
                 vdd_mv=valid(vdd), intref_sum=valid(ref),
                 adc_calibrated=None if calibrated is None else bool(calibrated & 1),
                 remote_capable=bool(calibrated is not None and calibrated & 32 and calibrated & 2 and not calibrated & 128),
+                remote_rx_error=bool(calibrated is not None and calibrated & 32 and calibrated & 2 and calibrated & 4 and not calibrated & 128),
                 remote_armed=bool(calibrated is not None and calibrated & 64 and calibrated & 32 and calibrated & 2 and not calibrated & 128),
                 test_state=("READY", "RUNNING", "DONE", "FAILED")[(calibrated >> 1) & 3]
                     if calibrated is not None and calibrated & 128 else None,
