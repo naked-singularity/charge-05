@@ -45,7 +45,8 @@ int main(void)
     assert(!control_due(&s,3,12000,11800,11700));
     assert(control_due(&s,3,12000,12100,12000));
     assert(!control_due(&s,2,12000,12300,12000));
-    assert(control_due(&s,2,12000,12300,12200));
+    assert(!control_due(&s,2,12000,12300,12200));
+    assert(control_due(&s,2,12000,12300,12280));
     assert(!control_due(&s,2,12000,12300,12400));
     s.settled=SETTLE_TICKS;
     assert(control_due(&s,2,12000,11700,11720));

@@ -120,15 +120,9 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
     uint16_t motion=voltage_error(mv,early);
     /* A disturbance outside HOLD can earn an earlier decision. Do not
        shorten HOLD acquisition, or issue rising steps into unsettled VOUT. */
-    if (s->settled || mv>=target) {
-        if (groups==CONTROL_NORMAL) return 1;
-        if (early==UINT16_MAX) return 0;
-        if (mv>target)
-            return (uint16_t)(mv-target)>100U && early>target+EXIT_MV &&
-                   (mv>=early || motion<=ADAPT_STABLE_MV);
-        return s->settled>=SETTLE_TICKS && (uint16_t)(target-mv)>100U &&
-               early<target-EXIT_MV && motion<=ADAPT_STABLE_MV;
-    }
+    if (s->settled || mv>=target)
+        return groups==CONTROL_NORMAL ||
+            (target && motion<=ADAPT_STABLE_MV && voltage_error(mv,target)>100U);
     if (groups==CONTROL_NORMAL)
         return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) && motion<=12U;
     uint16_t error=target-mv;

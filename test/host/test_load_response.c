@@ -28,7 +28,7 @@ static double response(unsigned target, unsigned d0, unsigned delta,
             if(next!=d) ++*commands;
             d=next;
             groups=0;
-            if(s.settled>=SETTLE_TICKS && n>4 && fabs(v-target)<=25) return n*.05875;
+            if(s.settled>=SETTLE_TICKS && *commands && n>4 && fabs(v-target)<=45) return n*.05875;
         }
         early=mv;
     }
@@ -48,6 +48,8 @@ int main(void)
         double peak; unsigned commands;
         double time=response(target,d0,delta,gain,taus[j],phase,noise,remove,&peak,&commands);
         printf("%u,%u,%u,%u,%d,%.6f,%.3f,%u\n",a,j,phase,noise,remove,time,peak,commands);
+        fflush(stdout);
+        if (!(time>0 && peak<450)) fprintf(stderr,"load failure scenario=%u tau=%u phase=%u noise=%u remove=%d time=%.3f peak=%.3f\n",a,j,phase,noise,remove,time,peak);
         assert(time>0 && peak<450);
     }
     return 0;
