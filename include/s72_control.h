@@ -122,12 +122,12 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
         return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) &&
                voltage_error(mv,early)<=ADAPT_STABLE_MV;
     }
-    if (s->settled || mv>=target || target-mv<=ENTER_MV ||
+    if (s->settled || mv>=target || (uint16_t)(target-mv)<=ENTER_MV ||
         !s->valid || voltage_error(mv,early)>ADAPT_NOISE_MV ||
         voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) return 0;
-    return (mv<ADAPT_DEAD_MV && target-mv>=1600U && s->flat>=2U &&
+    return (mv<ADAPT_DEAD_MV && (uint16_t)(target-mv)>=1600U && s->flat>=2U &&
             s->gain<=ADAPT_GAIN_DEFAULT) ||
-           (mv>=ADAPT_UPPER_MV && target-mv<=250U && s->boost);
+           (mv>=ADAPT_UPPER_MV && (uint16_t)(target-mv)<=250U && s->boost);
 }
 
 static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
