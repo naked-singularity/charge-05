@@ -39,3 +39,5 @@
 13.12: [Adaptive v4](adaptive-fb-v4.md), CI PASS, physical autotest next. Auto Flash 36B free; no further features without space review. Default13.5 CI PASS, no hardware changes.
 
 13.12: [v4 two physical autotests](../measurements/2026-12-13-s72-adaptive-v4-autotest.md) completed. TUI improvements host-only. Further high-load/thermal/transient tests open; retain existing firmware.
+
+13.12: [Предложение следующего этапа Adaptive FB](adaptive-fb-next-proposal.md): приоритет load-step/recovery, температурный дрейф и размер кода, затем отдельное согласование оптимизации. Без изменений firmware/ADR.
