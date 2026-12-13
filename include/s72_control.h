@@ -40,11 +40,14 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #define ENTER_MV 25U /* acquisition window */
 #define EXIT_MV 45U /* hold hysteresis */
 #define SETTLE_TICKS 3U /* consecutive control samples in acquisition window */
-/* Exact previous Auto v4 limits for the installed 10k pull-down. */
-#define FAST_LIMIT 1889U
-#define APPROACH_LIMIT 2160U
-#define MID_LIMIT 2430U
 #define AUTO_TICKS 20U /* >=200ms delay + ADC overhead */
+#define ADAPT_LATE_LOOPS 5U /* compare final two samples ~60ms apart */
+#define ADAPT_STABLE_MV 30U
+#define ADAPT_NOISE_MV 24U
+#define ADAPT_GAIN_MIN 12U
+#define ADAPT_GAIN_DEFAULT 16U
+#define ADAPT_GAIN_MAX 64U
+#define ADAPT_MAX_STEP 82U
 enum { FAULT_NONE, FAULT_OVERVOLT, FAULT_LOW, FAULT_ADC };
 /* Low voltage is allowed only during the existing startup grace. */
 static uint8_t sample_fault(uint16_t mv, uint8_t startup)
@@ -80,33 +83,85 @@ static uint16_t voltage_error(uint16_t target, uint16_t mv)
 {
     return mv>target ? mv-target : target-mv;
 }
-typedef struct { uint8_t settled; } Control;
-static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
-    uint16_t target, uint16_t mv)
+/* Adaptive FB v1. RAM-only local response, not a plant identification or
+ * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
+typedef struct {
+    uint16_t prev_duty, prev_mv;
+    uint8_t settled, gain, flat, valid;
+} Control;
+
+static inline void control_reset(Control *s)
 {
-    if (!target) { s->settled=0; return 0; }
+    *s=(Control){0};
+}
+
+static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
+    uint16_t target, uint16_t mv, uint16_t early_mv)
+{
+    if (!target || sample_fault(mv,0)) { control_reset(s); return 0; }
+    uint8_t stable=early_mv!=UINT16_MAX &&
+        voltage_error(mv,early_mv)<=ADAPT_STABLE_MV;
     uint16_t error=voltage_error(target,mv);
+    if (!s->gain) s->gain=ADAPT_GAIN_DEFAULT;
+
+    /* A pair spans one unchanged-duty interval and must be quiet at both ends.
+       Small steps/noisy or contradictory responses are not slope evidence.
+       A load change may still contaminate a pair: constrain all commands. */
+    if (stable && s->valid && duty && duty<COUNTS) {
+        uint16_t dd=voltage_error(duty,s->prev_duty);
+        uint16_t dv=voltage_error(mv,s->prev_mv);
+        if (dd>=16U && duty>s->prev_duty && dv<=ADAPT_NOISE_MV) {
+            if (s->flat<2U) ++s->flat;
+        } else {
+            s->flat=0;
+            if (dd>=8U && dv>ADAPT_NOISE_MV) {
+                if ((duty>s->prev_duty)==(mv>s->prev_mv)) {
+                    uint16_t estimate=(dv+dd-1U)/dd;
+                    if (estimate>ADAPT_GAIN_MAX) estimate=ADAPT_GAIN_MAX;
+                    if (estimate<ADAPT_GAIN_MIN) estimate=ADAPT_GAIN_MIN;
+                    /* Increase immediately; reduce at most 1 per qualified pair. */
+                    if (estimate>s->gain) s->gain=(uint8_t)estimate;
+                    else if (s->gain>estimate) --s->gain;
+                } else if (s->gain<32U) s->gain=32U;
+            }
+        }
+    } else s->flat=0;
+    s->valid=0;
+
+    /* Retain the existing HOLD hysteresis; acquisition also requires quiet VOUT. */
     if (s->settled>=SETTLE_TICKS && error<=EXIT_MV) return duty;
     if (error<=ENTER_MV) {
-        if (s->settled<SETTLE_TICKS) ++s->settled;
+        if (!stable) s->settled=0;
+        else if (s->settled<SETTLE_TICKS) ++s->settled;
         return duty;
     }
     s->settled=0;
-    // Staged approach only when increasing and measured voltage is low.
-    // Limits are empirical, not hardware safety limits.
-    if (mv<target && error>100U && duty<APPROACH_LIMIT) {
-        uint16_t limit=duty<FAST_LIMIT ? FAST_LIMIT : APPROACH_LIMIT;
-        uint16_t step=duty<FAST_LIMIT ? 82U : 16U;
-        uint16_t room=limit-duty;
-        return duty+(room<step ? room : step);
+    /* Never stack rising commands into an observed unsettled response.
+       If over target and still rising, allow a small downward correction. */
+    if (!stable && (early_mv==UINT16_MAX || mv<target || mv<=early_mv)) return duty;
+
+    uint8_t gain=s->gain;
+    uint16_t cap=error<=100U ? 1U : error<=250U ? 2U :
+                 mv>target ? 16U : 48U;
+    /* Fast search is earned by two quiet low-response positive steps,
+       only far from target and without evidence of a steep local slope. */
+    if (mv<target && error>=1600U && s->flat>=2U && gain<=ADAPT_GAIN_DEFAULT) {
+        gain=ADAPT_GAIN_MIN;
+        cap=ADAPT_MAX_STEP;
     }
-    if (mv<target && error>150U && duty<MID_LIMIT) {
-        uint16_t room=MID_LIMIT-duty;
-        return duty+(room<8U ? room : 8U);
+    if (!stable && cap>4U) cap=4U;
+    uint16_t step=error/(2U*gain);
+    if (!step) step=1;
+    if (step>cap) step=cap;
+    uint16_t next;
+    if (mv>target) next=duty>step ? duty-step : 0;
+    else next=duty>COUNTS-step ? COUNTS : duty+step;
+    if (stable && next!=duty) {
+        s->prev_duty=duty;
+        s->prev_mv=mv;
+        s->valid=1;
     }
-    uint16_t step=error>250U ? 4U : error>100U ? 2U : 1U;
-    if (mv>target) return duty>step ? duty-step : 0;
-    return duty>COUNTS-step ? COUNTS : duty+step;
+    return next;
 }
 
 /* Button debounce and LED policy are pure functions for host testing. */

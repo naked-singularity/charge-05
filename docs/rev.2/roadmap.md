@@ -21,3 +21,5 @@
 Дополнение FB 13.12: исправленный LED load-step и два loaded ramp/reset ~450mA@12V пройдены, [протокол](../measurements/2026-12-13-s72-led-loaded-ramp.md). Следующий этап — согласование адаптивного алгоритма, затем software/bench tests; температура, полная нагрузка, верх диапазона, transient/independent protection не квалифицированы.
 
 13.12 — перед adaptive FB: один s72-uart, Auto v4 baseline 3d364df; TUI с TO HOLD/REHOLD, без отдельных клиентов. Сначала CI и сопоставление с baseline, затем согласование нового алгоритма.
+
+13.12: Adaptive FB v1 реализован, [критерии software и стенда](adaptive-fb-v1.md), CI и физическая проверка открыты. Начать с 12V, не переносить на зарядную firmware.

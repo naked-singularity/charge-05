@@ -1,6 +1,6 @@
 # FB S72 — актуальный стенд Rev.2
 
-**Только испытания без АКБ и инвертора.** Рабочий baseline — [ADR-0028](../decisions/0028-rev2-direct-s72-fb-baseline.md), UART — [ADR-0029](../decisions/0029-s72-bench-open-drain-uart.md), жизненный цикл — [ADR-0030](../decisions/0030-rev2-platformio-lifecycle.md). [Полная хронология вариантов LM258, manual, Auto v1–v4 и расчёты](https://github.com/naked-singularity/charge-05/blob/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/rev.2/fb-breadboard-bench.md) сохранены в Git. Это не основная распиновка и не зарядная firmware.
+**Только испытания без АКБ и инвертора.** Актуальный алгоритм [Adaptive FB v1](adaptive-fb-v1.md); ниже описание Auto v4 — исторический baseline, не текущая логика шага. Рабочий baseline — [ADR-0028](../decisions/0028-rev2-direct-s72-fb-baseline.md), UART — [ADR-0029](../decisions/0029-s72-bench-open-drain-uart.md), жизненный цикл — [ADR-0030](../decisions/0030-rev2-platformio-lifecycle.md). [Полная хронология вариантов LM258, manual, Auto v1–v4 и расчёты](https://github.com/naked-singularity/charge-05/blob/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/rev.2/fb-breadboard-bench.md) сохранены в Git. Это не основная распиновка и не зарядная firmware.
 
 ## Схема стенда
 

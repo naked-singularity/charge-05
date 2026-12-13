@@ -28,6 +28,10 @@ jobs:
           /tmp/s72-adc-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DOUT_GAIN_Q14=16262UL -DOUT_OFFSET_MV=-20 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-cal-test
           /tmp/s72-adc-cal-test
+      - name: Adaptive FB synthetic model comparison
+        run: |
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude test/host/test_adaptive.c -lm -o /tmp/s72-adaptive-test
+          /tmp/s72-adaptive-test
       - name: UART decoder, bridge and TUI regression
         run: |
           python -m unittest discover -s experiments/rev2-fb-bench -p 'test_uart*.py'

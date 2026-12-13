@@ -5,7 +5,7 @@
 #define TEST_VDD_MV 5000U
 #endif
 static uint16_t next(uint16_t d,uint16_t t,uint16_t m) {
-    Control s={0}; return auto_next(&s,d,t,m);
+    Control s={0}; return auto_next(&s,d,t,m,m);
 }
 int main(void)
 {
@@ -23,33 +23,42 @@ int main(void)
         for (uint16_t m=8000;m<=13800;++m) {
             uint16_t n=next(d,12000,m);
             assert(n<=COUNTS);
-            if (m<11975) {
-                assert(n>=d);
-                if (m<11900 && d<FAST_LIMIT) assert(n-d<=82 && n<=FAST_LIMIT);
-                else if (m<11900 && d<APPROACH_LIMIT) assert(n-d<=16 && n<=APPROACH_LIMIT);
-                else if (m<11850 && d<MID_LIMIT) assert(n-d<=8 && n<=MID_LIMIT);
-                else assert(n-d<=4);
-            } else if (m>12025) assert(n<=d && d-n<=4);
+            if (m>=TRIP_MV) assert(n==0);
+            else if (m<11975) {
+                assert(n>=d && n-d<=48);
+                if (m>=11750) assert(n-d<=2);
+                if (m>=11900) assert(n-d<=1);
+            } else if (m>12025) assert(n<=d && d-n<=16);
             else assert(n==d);
         }
     }
-    assert(next(0,12000,11800)==82);
-    assert(FAST_LIMIT<APPROACH_LIMIT && APPROACH_LIMIT<MID_LIMIT && MID_LIMIT<COUNTS);
-    assert(FAST_LIMIT==1889 && APPROACH_LIMIT==2160 && MID_LIMIT==2430);
-    assert(next(FAST_LIMIT-1,12000,11800)==FAST_LIMIT);
-    assert(next(FAST_LIMIT,12000,11800)==FAST_LIMIT+16);
-    assert(next(APPROACH_LIMIT-1,12000,11800)==APPROACH_LIMIT);
-    assert(next(APPROACH_LIMIT,12000,11800)==APPROACH_LIMIT+8);
-    assert(next(MID_LIMIT-1,12000,11800)==MID_LIMIT);
-    assert(next(MID_LIMIT,12000,11800)==MID_LIMIT+2);
-    assert(next(1500,12000,11950)==1501);
-    assert(next(1500,12000,12050)==1499);
     Control s={0};
-    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980)==1500);
+    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11980)==1500);
     assert(s.settled==3);
-    assert(auto_next(&s,1500,12000,11960)==1500);
-    assert(auto_next(&s,1500,12000,11954)==1501 && !s.settled);
-    assert(auto_next(&s,1500,0,12000)==0);
+    assert(auto_next(&s,1500,12000,11960,11960)==1500);
+    assert(auto_next(&s,1500,12000,11954,11954)==1501 && !s.settled);
+    assert(auto_next(&s,1500,0,12000,12000)==0);
+    assert(!s.valid && !s.gain && !s.flat);
+    assert(auto_next(&s,1500,12000,11000,10900)==1500); // rising
+    assert(auto_next(&s,1500,12000,12100,12190)==1500); // falling
+    assert(auto_next(&s,1500,12000,12300,12200)==1496); // rising overshoot
+    assert(auto_next(&s,1500,12000,13800,13800)==0);
+    assert(auto_next(&s,1500,12000,UINT16_MAX,12000)==0);
+    assert(!s.valid && !s.gain && !s.flat);
+    uint16_t d=auto_next(&s,0,12000,9900,9900);
+    assert(d==48);
+    d=auto_next(&s,d,12000,9904,9904); assert(s.flat==1 && d==96);
+    d=auto_next(&s,d,12000,9900,9900); assert(s.flat==2 && d==178);
+    d=auto_next(&s,d,12000,11500,11500);
+    assert(!s.flat && s.gain>=19 && d<=191);
+    control_reset(&s);
+    d=auto_next(&s,2000,12000,10000,10000);
+    assert(d==2048);
+    d=auto_next(&s,d,12000,9900,9900);
+    assert(!s.flat && s.gain==32 && d<=2081);
+    control_reset(&s);
+    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11900)==1500);
+    assert(!s.settled);
     assert(button_pressed(0)==1);
     assert(button_pressed(8)==0);
     /* Physical level -> debounce, including release bounce and held boot. */

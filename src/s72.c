@@ -124,6 +124,7 @@ int main(void)
     uint8_t ticks=0;
     uint8_t ack=0;
     Control control={0};
+    uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()>1023U) fault=FAULT_ADC; // discard first conversion
     PORTA.OUTSET=LED; // boot indicator, not ready
@@ -150,7 +151,7 @@ int main(void)
                 u_fault_target=target;
             }
             duty=0;
-            target=0; control.settled=0;
+            target=0; control_reset(&control);
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP0EN_bm;
@@ -162,20 +163,24 @@ int main(void)
             if (!ADC_CALIBRATED) event=0;
             if (event==2) {
                 duty=0; pwm_set(0);
-                target=0; ticks=0; control.settled=0;
+                target=0; ticks=0; control_reset(&control); early_mv=UINT16_MAX;
                 ack=0;
             } else if (event==1) {
                 if (target < LAST_MV) {
-                    if (!target) { target=FIRST_MV; ticks=AUTO_TICKS-1; }
+                    if (!target) target=FIRST_MV;
                     else target+=100;
-                    control.settled=0;
+                    /* Discard observation pairs across target changes. */
+                    ticks=0; early_mv=UINT16_MAX; control_reset(&control);
                     ack=16; // distinct short on/off acknowledgment
                 } // at maximum, ignore click without losing settled state
             }
             /* 10uF: tau ~50ms (10k pull-down).
                ADC/fault checks stay in the fast loop. */
-            if (++ticks>=AUTO_TICKS) {
-                ticks=0; duty=auto_next(&control,duty,target,mv); pwm_set(duty);
+            ++ticks;
+            if (ticks==AUTO_TICKS-ADAPT_LATE_LOOPS) early_mv=mv;
+            if (ticks>=AUTO_TICKS) {
+                ticks=0; duty=auto_next(&control,duty,target,mv,early_mv); pwm_set(duty);
+                early_mv=UINT16_MAX;
             }
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);

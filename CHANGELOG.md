@@ -12,3 +12,5 @@
 - Удалены неактуальные профили и ветви firmware, отдельные клиенты мониторинга; оставлены s72-uart Auto v4 и UART TUI.
 - TO HOLD/REHOLD с source timestamps, обработкой прерванных интервалов и sidecar JSONL; raw UART/JSONL неизменны.
 - Базовый алгоритм, калибровка и пороги сохранены; adaptive FB отдельно.
+
+- Adaptive FB v1 в единственном s72-uart: bounded local gain/flat search, late-window settling, прежние ADC/fault/UART, без EEPROM/PID; Auto v4 frozen baseline.
