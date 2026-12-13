@@ -63,11 +63,11 @@ int main(void) {
     u_vdd=5075; u_ref=8063; u_current=2300; u_ntc=2046;
     uart_capture(12000,1234,1,0,1,0,0);
     USART0.STATUS=0; uart_wait(); assert(u_pos==0); // DRE not ready: never block
-    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5b);
+    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5c);
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));
     crc=0; for(unsigned i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[UART_SIZE-1]);
-    assert(word(26)==5075 && word(28)==8063 && u_frame[30]==62U && word(14)==2046);
+    assert(word(26)==8063 && u_frame[28]==62U && word(14)==2046);
     assert(u_rx_bad==0);
     assert(word(16)==2300 && PORTB.PIN0CTRL==PORT_ISC_INPUT_DISABLE_gc);
     u_mv=11900; uart_capture(12000,1235,1,0,2,0,0);
@@ -75,6 +75,12 @@ int main(void) {
     drain();
     u_mv=12100; uart_capture(12000,1235,1,0,0,0,0);
     assert(word(2)==1 && word(18)==11900 && word(20)==12100 && (u_frame[24]&2));
+    drain();
+    /* Target/PWM changes are sampled, not event triggers. */
+    uart_capture(12100,1236,1,0,0,0,0);
+    assert(u_pos==UART_SIZE);
+    for(unsigned i=0;i<4;i++) uart_capture(12100,1236,1,0,0,0,0);
+    assert(u_pos==0 && word(8)==12100 && word(10)==1236 && !(u_frame[24]&40));
     drain();
     u_fault_target=12000; u_fault_duty=1235;
     u_mv=13800; uart_capture(0,0,4,1,0,0,0);
