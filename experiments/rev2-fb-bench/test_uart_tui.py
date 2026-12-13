@@ -103,6 +103,68 @@ class TUITest(unittest.TestCase):
         self.assertEqual(raw.getvalue(),b"".join(row(i) for i in range(1,5)))
         sock.close.assert_called_once()
 
+    def test_hold_timing_and_reacquisition(self):
+        output = io.BytesIO()
+        s = State(output)
+        origin = datetime.datetime(2026, 12, 13, tzinfo=datetime.timezone.utc)
+        def send(seq, ts, **kw):
+            s.ingest(row(seq, ts=(origin+datetime.timedelta(seconds=ts)).isoformat(), **kw),
+                     100+ts/10, None)  # deliberately different arrival clock
+        send(1, 0, target_mv=0, mode="IDLE", settled=0)
+        send(2, 1, target_mv=12000, mode="ADJUST", event=["TOUCH_SHORT","TARGET"])
+        send(3, 2, target_mv=12100, mode="ADJUST", event=["TOUCH_SHORT","TARGET"])
+        send(4, 3, target_mv=12100, mode="LIMIT")
+        send(5, 4, target_mv=12100, mode="ADJUST", event=["TOUCH_SHORT"])  # ignored click
+        send(6, 5, target_mv=12100, mode="HOLD")
+        self.assertEqual(s.hold.primary, 3)
+        send(7, 6, target_mv=12100, mode="ADJUST")
+        send(8, 7, target_mv=12100, mode="HOLD")
+        self.assertEqual(s.hold.primary, 3)
+        self.assertEqual(s.hold.rehold, 1)
+        send(9, 8, target_mv=0, mode="IDLE", event=["TOUCH_LONG"])
+        self.assertIsNone(s.hold.primary)
+        results = [json.loads(x) for x in output.getvalue().splitlines()]
+        self.assertEqual([x["status"] for x in results], ["superseded","hold","hold"])
+        self.assertEqual([x["duration_s"] for x in results], [None,3,1])
+        self.assertEqual(results[-1]["reason"], "reacquire")
+
+    def test_hold_unknown_gap_boot_fault_disconnect(self):
+        origin = datetime.datetime(2026,12,13,tzinfo=datetime.timezone.utc)
+        for ending in ("gap","boot","fault","disconnect","invalid","clock","long"):
+            with self.subTest(ending=ending):
+                output = io.BytesIO()
+                s = State(output)
+                def send(seq, ts, **kw):
+                    s.ingest(row(seq, ts=(origin+datetime.timedelta(seconds=ts)).isoformat(), **kw), ts, None)
+                send(1, 0, mode="ADJUST")
+                send(2, 1, mode="HOLD")
+                self.assertIsNone(s.hold.primary)  # attached mid-cycle
+                send(3, 2, target_mv=12400, mode="ADJUST", event=["TOUCH_SHORT","TARGET"])
+                if ending == "gap":
+                    send(5, 3, target_mv=12400, mode="HOLD", seq_gap=1)
+                elif ending == "boot":
+                    send(4, 3, target_mv=0, mode="IDLE", boot=True)
+                elif ending == "fault":
+                    send(4, 3, target_mv=12400, mode="OVERVOLT", fault="OVERVOLT", frozen=True)
+                elif ending == "disconnect":
+                    s.link(False, "closed")
+                elif ending == "invalid":
+                    s.ingest(b"invalid", 3, None)
+                elif ending == "clock":
+                    send(4, 1, target_mv=12400, mode="HOLD")
+                else:
+                    send(4, 3, target_mv=0, mode="IDLE", event=["TOUCH_LONG"])
+                self.assertIsNone(s.hold.active)
+                self.assertIsNone(s.hold.primary)
+                self.assertIsNone(json.loads(output.getvalue())["duration_s"])
+
+    def test_hold_wrap_and_first_button(self):
+        s = State()
+        s.ingest(row(65535, loop=65534, mode="ADJUST", event=["TOUCH_SHORT","TARGET"]),0,None)
+        s.ingest(row(0, loop=3, ts="2026-12-12T08:55:49.625971+00:00"),1,None)
+        self.assertEqual(s.hold.primary,1)
+        self.assertIn("TO HOLD: 1.000s",s.hold.display())
+
     def test_scroll_and_snapshots(self):
         s = State()
         s.show_samples = True

@@ -62,7 +62,9 @@ def validate(line):
     for key in ("seq", "loop", "pwm_counts", "pwm_pct", "target_mv", "settled"):
         if row[key] is None:
             raise ValueError(key)
-    dt.datetime.fromisoformat(row["ts"])
+    stamp = dt.datetime.fromisoformat(row["ts"])
+    if stamp.utcoffset() is None:
+        raise ValueError("timestamp must include timezone")
     return row
 
 
@@ -89,8 +91,118 @@ class Lines:
                 self.discarding = False
 
 
+class HoldTiming:
+    """Time observed controller transitions using source timestamps, not UI time.
+
+    UART events may be coalesced; timestamps describe received frames, not the
+    exact MCU instruction time. Never invent a start after missing telemetry.
+    """
+    def __init__(self, log, output=None):
+        self.log = log
+        self.output = output
+        self.previous = None
+        self.active = None
+        self.primary = None
+        self.rehold = None
+        self.unknown = False
+
+    def finish(self, stamp, status):
+        if self.active is None:
+            return
+        start, target, reason = self.active
+        duration = (stamp - start).total_seconds() if stamp is not None else None
+        if status == "hold" and (duration is None or duration <= 0):
+            status = "ambiguous"
+        if status != "hold":
+            duration = None
+        result = dict(start_ts=start.isoformat(),
+                      end_ts=stamp.isoformat() if stamp is not None else None,
+                      target_mv=target, reason=reason, status=status,
+                      duration_s=duration)
+        if self.output is not None:
+            self.output.write((json.dumps(result, separators=(",", ":")) + "\n").encode("ascii"))
+        label = "REHOLD" if reason == "reacquire" else "TO HOLD"
+        if duration is not None:
+            if reason == "reacquire":
+                self.rehold = duration
+            else:
+                self.primary = duration
+            self.log(f"{label} {duration:.3f}s | SET={voltage(target)}", "event")
+        else:
+            self.log(f"{label} incomplete ({status}) | SET={voltage(target)}", "warn")
+            if reason != "reacquire":
+                self.unknown = True
+        self.active = None
+
+    def interrupt(self, reason):
+        self.finish(None, reason)
+        self.previous = None
+
+    def observe(self, row):
+        stamp = dt.datetime.fromisoformat(row["ts"])
+        old = self.previous
+        self.previous = row
+        gap = bool(row["seq_gap"])
+        if old is not None:
+            elapsed = (stamp - dt.datetime.fromisoformat(old["ts"])).total_seconds()
+            gap |= ((row["seq"] - old["seq"]) & 65535) != 1
+            gap |= not 0 < ((row["loop"] - old["loop"]) & 65535) < 32768
+            gap |= elapsed < 0 or elapsed >= STALE
+        if gap:
+            self.finish(stamp, "telemetry gap/reset/clock")
+            # Even a completed result belongs to an uncertain controller epoch.
+            self.primary = self.rehold = None
+            self.unknown = bool(row["target_mv"])
+            return
+        if row["boot"] or row["fault"] != "NONE" or row["frozen"] or not row["target_mv"]:
+            if row["boot"]:
+                reason = "boot"
+            elif row["fault"] != "NONE" or row["frozen"]:
+                reason = "fault"
+            else:
+                reason = "reset/idle"
+            self.finish(stamp, reason)
+            self.primary = self.rehold = None
+            self.unknown = False
+            return
+        event = row["event"]
+        changed = old is not None and old["target_mv"] != row["target_mv"]
+        # The first frame may be a genuine accepted button event. A plain
+        # first ADJUST/HOLD sample is not evidence of when adjustment began.
+        explicit_start = old is None and "TARGET" in event and "TOUCH_SHORT" in event
+        if changed or explicit_start:
+            self.finish(stamp, "superseded")
+            self.primary = self.rehold = None
+            self.unknown = False
+            self.active = (stamp, row["target_mv"],
+                           "button" if "TOUCH_SHORT" in event else "start")
+        elif old is None:
+            self.unknown = True
+        elif (old["mode"] == "HOLD" and row["mode"] in ("ADJUST", "LIMIT")
+              and self.active is None):
+            self.rehold = None
+            self.active = (stamp, row["target_mv"], "reacquire")
+        if row["mode"] == "HOLD" and self.active is not None:
+            self.finish(stamp, "hold")
+
+    def display(self):
+        text = "TO HOLD: " + (f"{self.primary:.3f}s" if self.primary is not None
+                               else "unknown" if self.unknown else "--")
+        if self.active is not None:
+            start, _, reason = self.active
+            elapsed = (dt.datetime.fromisoformat(self.previous["ts"]) - start).total_seconds()
+            running = f"{max(0, elapsed):.3f}s ..."
+            if reason == "reacquire":
+                text += " | REHOLD: " + running
+            else:
+                text = "TO HOLD: " + running
+        elif self.rehold is not None:
+            text += f" | REHOLD: {self.rehold:.3f}s"
+        return text
+
+
 class State:
-    def __init__(self):
+    def __init__(self, hold_log=None):
         self.row = None
         self.last = None
         self.connected = False
@@ -104,6 +216,7 @@ class State:
         self.offset = 0
         self.follow = True
         self.show_samples = False
+        self.hold = HoldTiming(self.log, hold_log)
 
     def log(self, message, level="info"):
         self.events.append((dt.datetime.now().strftime("%H:%M:%S"), level, clean(message)))
@@ -113,6 +226,7 @@ class State:
     def link(self, connected, message):
         self.connected = connected
         if not connected:
+            self.hold.interrupt("disconnected")
             self.samples.clear()
         self.log(message, "info" if connected else "warn")
 
@@ -166,6 +280,7 @@ class State:
         if old is not None and row["boot"] and not old["boot"]:
             self.resets += 1
             self.samples.clear()
+        self.hold.observe(row)
         self.samples.append((now, row))
         self.prune(now)
         status = (f"{row['mode']} OUT={voltage(row['out_mv'])} "
@@ -181,6 +296,7 @@ class State:
     def ingest(self, line, now, raw):
         if line is None:
             self.invalid += 1
+            self.hold.interrupt("oversized record")
             self.log("Oversized JSONL record discarded", "warn")
             return
         if raw is not None:
@@ -189,6 +305,7 @@ class State:
             row = validate(line)
         except (ValueError, KeyError, TypeError, OverflowError, UnicodeError):
             self.invalid += 1
+            self.hold.interrupt("invalid record")
             self.log("Invalid JSONL record (see raw log)", "warn")
             return
         self.accept(row, now)
@@ -244,25 +361,26 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         put(8, split, f"EFFECTIVE PWM {number(row['effective_pwm_counts'])}", value_attr)
         put(9, 2, f"SEQ {row['seq']}  LOOP {row['loop']}", colors["dim"])
         put(9, split, f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}", colors["dim"])
-    rule(10, "ROLLING 5s (ADC samples, not scope)")
+    put(10, 2, state.hold.display(), colors["title"] if health == "LIVE" else colors["dim"])
+    rule(11, "ROLLING 5s (ADC samples, not scope)")
     for i, (label, key) in enumerate((("OUT", "out_mv"), ("VGS", "gate_mv"), ("ADJ", "adj_mv"))):
         lo, hi = state.bounds(key)
         pp = "--" if lo is None else str(hi - lo)
-        put(11+i, 2, f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV")
-    put(14, 2, f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}")
-    rule(15, "EVENT LOG / " + ("FOLLOW" if state.follow else "PAUSED") +
+        put(12+i, 2, f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV")
+    put(15, 2, f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}")
+    rule(16, "EVENT LOG / " + ("FOLLOW" if state.follow else "PAUSED") +
          (" + 1s snapshots" if state.show_samples else ""))
-    capacity = max(1, h - 18)
+    capacity = max(1, h - 19)
     items = list(state.events)
     end = max(0, len(items) - state.offset)
-    for y, (stamp, level, message) in enumerate(items[max(0, end-capacity):end], 16):
+    for y, (stamp, level, message) in enumerate(items[max(0, end-capacity):end], 17):
         put(y, 1, f"{stamp} {message}", colors.get(level, 0))
     put(h-2, 1, "RAW: " + (str(path) if path else "disabled"), colors["dim"])
     put(h-1, 1, "P pause display | Q quit | Space follow | Arrows/Pg scroll | End live | S snapshots", colors["title"])
     screen.refresh()
 
 
-def run(screen, args, path, raw):
+def run(screen, args, path, raw, hold_log=None):
     curses.curs_set(0)
     screen.keypad(True)
     screen.timeout(50)
@@ -280,7 +398,7 @@ def run(screen, args, path, raw):
                                         ("info", curses.COLOR_WHITE)), 1):
             curses.init_pair(i, fg, bg)
             colors[name] = curses.color_pair(i) | (curses.A_BOLD if name in ("error", "warn") else 0)
-    state = State()
+    state = State(hold_log)
     state.show_samples = args.snapshots
     endpoint = f"{args.host}:{args.port}"
     sock = None
@@ -341,10 +459,10 @@ def run(screen, args, path, raw):
                     state.offset = 0
             elif key in (curses.KEY_UP, curses.KEY_PPAGE):
                 state.follow = False
-                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-18)
+                step = 1 if key == curses.KEY_UP else max(1, screen.getmaxyx()[0]-19)
                 state.offset = min(max(0, len(state.events)-1), state.offset+step)
             elif key in (curses.KEY_DOWN, curses.KEY_NPAGE):
-                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-18)
+                step = 1 if key == curses.KEY_DOWN else max(1, screen.getmaxyx()[0]-19)
                 state.offset = max(0, state.offset-step)
             elif key == curses.KEY_END:
                 state.follow = True
@@ -353,6 +471,7 @@ def run(screen, args, path, raw):
                 state.show_samples = not state.show_samples
                 state.last_summary = None
     finally:
+        state.hold.interrupt("monitor exited")
         if sock is not None:
             sock.close()
 
@@ -373,9 +492,10 @@ def main():
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
         # Line-sized writes are flushed to the OS on each record.
-        with path.open("ab", buffering=0) as raw:
-            curses.wrapper(run, args, path, raw)
-        print(f"Raw JSONL: {path}")
+        hold_path = path.with_name(path.stem + "-hold.jsonl")
+        with path.open("ab", buffering=0) as raw, hold_path.open("ab", buffering=0) as hold_log:
+            curses.wrapper(run, args, path, raw, hold_log)
+        print(f"Raw JSONL: {path}\nHOLD timing: {hold_path}")
     else:
         curses.wrapper(run, args, None, None)
 

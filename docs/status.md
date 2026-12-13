@@ -64,3 +64,5 @@
 - LED load-step 13.12: первый эксперимент отозван пользователем (ошибка RET/тока), не использовать для FB выводов. [Повтор](measurements/2026-12-13-s72-led-load-step-corrected.md): ток 450mA DMM / 370mA амперметр, точность неизвестна; 466 frames, HOLD, FAULT NONE, PWM=2689 неизменный, OUT 11.964–12.038V, средняя просадка 59.4mV, VDD stable. Дальнейший adaptive FB обсуждать по валидным данным; loaded ramp/temperature/full-load qualification открыты.
 
 - Два LED-loaded ramp/reset при рабочей оценке 450mA@12V: 2295 frames, HOLD 34.785/35.028s, 2689/2690 counts, max interval 12008mV, no faults/gaps/boots; reset ~9.9V, VDD 5070–5085mV. [Протокол](measurements/2026-12-13-s72-led-loaded-ramp.md). Базовые тесты лёгкой нагрузки пройдены, готовы к согласованию adaptive FB; full-load/temperature/upper range/independent protection open. Firmware unchanged.
+
+- 2026-12-13: TUI вычисляет TO HOLD по timestamps OPI (принятая уставка → первый HOLD), REHOLD отдельно; незавершённые интервалы при fault/reset/потере данных не выдаются за измерение. Локальный sidecar *-hold.jsonl; raw JSONL, UART, MCU неизменны. CI ожидается.
