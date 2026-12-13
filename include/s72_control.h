@@ -2,7 +2,7 @@
 #define CHARGE05_S72_CONTROL_H
 /* S72 direct gate PWM, isolated Charge-05 Rev.2 bench. NOT charger.
  * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-low
- * tactile switch with internal pull-up; PA0 UPDI; PB1/PB0 free.
+ * tactile switch with internal pull-up; PA0/pin10 UPDI; PB0/pin9 ACS712, PB1/pin8 free.
  * R0 10k, Rlim 2.2k, no RV1; 10k series, 10k pull-down, 10uF gate RC.
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
@@ -97,7 +97,7 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 {
     return mv>target ? mv-target : target-mv;
 }
-/* Adaptive FB v4. RAM-only local response, not a plant identification or
+/* Adaptive FB v5. RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
 typedef struct {
     uint16_t prev_duty, prev_mv;
@@ -117,8 +117,18 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
 {
     if (groups>=CONTROL_SLOW) return 1;
     if (groups<CONTROL_FAST) return 0;
-    if (s->settled || mv>=target) return groups==CONTROL_NORMAL;
     uint16_t motion=voltage_error(mv,early);
+    /* A disturbance outside HOLD can earn an earlier decision. Do not
+       shorten HOLD acquisition, or issue rising steps into unsettled VOUT. */
+    if (s->settled || mv>=target) {
+        if (groups==CONTROL_NORMAL) return 1;
+        if (early==UINT16_MAX) return 0;
+        if (mv>target)
+            return (uint16_t)(mv-target)>100U && early>target+EXIT_MV &&
+                   (mv>=early || motion<=ADAPT_STABLE_MV);
+        return s->settled>=SETTLE_TICKS && (uint16_t)(target-mv)>100U &&
+               early<target-EXIT_MV && motion<=ADAPT_STABLE_MV;
+    }
     if (groups==CONTROL_NORMAL)
         return (mv<ADAPT_DEAD_MV || mv>=ADAPT_STEEP_END_MV) && motion<=12U;
     uint16_t error=target-mv;
@@ -126,7 +136,7 @@ static inline uint8_t control_due(const Control *s,uint8_t groups,
         voltage_error(mv,s->prev_mv)>ADAPT_NOISE_MV) return 0;
     return (mv<ADAPT_DEAD_MV && error>=1600U && s->flat>=2U &&
             s->gain<=ADAPT_GAIN_DEFAULT) ||
-           (mv>=ADAPT_UPPER_MV && error<=250U && s->boost);
+           (target>=ADAPT_UPPER_MV && error<=250U && s->boost);
 }
 
 static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
@@ -146,24 +156,17 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     /* Upper-region low response must be demonstrated cumulatively, not
        inferred from a high PWM or a small error. Separate evidence from
        single-step slope pairs (valid=1 vs accumulated window valid=2). */
-    uint8_t upper=stable && mv>=ADAPT_UPPER_MV && mv<target &&
+    uint8_t upper=stable && target>=ADAPT_UPPER_MV && mv<target &&
         error>ENTER_MV && error<=250U && duty<COUNTS;
-    if (upper) {
-        s->flat=0;
-        if (s->valid==2U) {
-            uint16_t dv=voltage_error(mv,s->prev_mv);
-            if (dv>ADAPT_NOISE_MV || duty<s->prev_duty) {
-                s->boost=0; s->valid=0;
-            } else if ((uint16_t)(duty-s->prev_duty)>=ADAPT_UPPER_WINDOW) {
-                if (s->boost<ADAPT_UPPER_BOOST) ++s->boost;
-                s->valid=0;
-            }
-        } else {
-            s->boost=0; s->valid=0;
+    if (upper && s->valid==2U && duty>=s->prev_duty &&
+        voltage_error(mv,s->prev_mv)<=ADAPT_NOISE_MV) {
+        if ((uint16_t)(duty-s->prev_duty)>=ADAPT_UPPER_WINDOW) {
+            if (s->boost<ADAPT_UPPER_BOOST) ++s->boost;
+            s->valid=0;
         }
     } else {
         s->boost=0;
-        if (s->valid==2U) s->valid=0;
+        if (upper || s->valid==2U) s->valid=0;
     }
 
     /* A pair spans one unchanged-duty interval and must be quiet at both ends.

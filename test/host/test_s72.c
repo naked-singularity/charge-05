@@ -44,6 +44,13 @@ int main(void)
     assert(control_due(&s,4,12000,10500,10400));
     assert(!control_due(&s,3,12000,11800,11700));
     assert(control_due(&s,3,12000,12100,12000));
+    assert(!control_due(&s,2,12000,12300,12000));
+    assert(control_due(&s,2,12000,12300,12200));
+    assert(!control_due(&s,2,12000,12300,12400));
+    s.settled=SETTLE_TICKS;
+    assert(control_due(&s,2,12000,11700,11720));
+    assert(!control_due(&s,2,12000,11700,11800));
+    assert(!control_due(&s,2,12000,11980,11980));
     control_reset(&s);
     s.valid=2; s.boost=2; s.prev_mv=13458;
     assert(control_due(&s,2,13500,13458,13458));
@@ -100,6 +107,10 @@ int main(void)
     assert(s.boost==3);
     uint16_t old=d; d=auto_next(&s,d,13500,13480,13480);
     assert(d==old && !s.boost); // within HOLD acquisition, not an extra probe
+    /* At 13V setpoint, low response below 13V may also earn a probe. */
+    control_reset(&s); d=2744;
+    for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13000,12949,12949);
+    assert(s.boost>=2 && control_due(&s,2,13000,12949,12949));
     /* 26–45mV gap: carry earned evidence, bounded to four counts. */
     control_reset(&s); d=3100;
     for (unsigned i=0;i<16;i++) d=auto_next(&s,d,13500,13458,13458);
