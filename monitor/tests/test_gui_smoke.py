@@ -160,7 +160,15 @@ class GUI(unittest.TestCase):
                              current_calibrated=True,current_ma=0,current_adc_sum=2048),time.monotonic(),None)
                 w.render()
                 self.assertTrue(w.load_button.isEnabled())
-                update(5,"ACTIVE",True,12000,2600,"RUNNING")
+                s.ingest(row(5,remote_capable=True,remote_armed=True,adc_calibrated=True,
+                             remote_host="ACTIVE",mode="HOLD",target_mv=12000,pwm_counts=2600,
+                             load_test_capable=True,current_calibrated=True,current_ma=0,
+                             test_state="RUNNING",test_kind="load",load_strips=1,load_cycle=1,
+                             load_voltage_mv=12000,load_voltage_index=1,load_voltage_count=4,
+                             load_prompt="Connect 1 heating strip(s)"),time.monotonic(),None)
+                w.render()
+                self.assertIn("Connect 1 heating strip",w.load_prompt.text())
+                self.assertFalse(w.load_button.isEnabled())
                 self.assertFalse(w.archive.isEnabled())
                 def answer(dialog):
                     dialog.checkBox().setChecked(True)

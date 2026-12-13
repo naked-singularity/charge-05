@@ -2,7 +2,7 @@ import unittest
 import tempfile
 import zipfile
 from pathlib import Path
-from uart_remote import Remote, packet, ARM, STOP, target_code
+from uart_remote import Remote, LoadTest, packet, ARM, STOP, target_code
 from report_zip import export_session, snapshot_session
 
 
@@ -128,6 +128,83 @@ class RemoteTest(unittest.TestCase):
         r.observe(row(),1.9)
         self.assertEqual(r.phase,"IDLE")
         self.assertIn("PWM 0 confirmed",r.note)
+    def test_load_full_sequence(self):
+        for strips in (1,2):
+            sent=[]
+            r=Remote(sent.append)
+            def sample(i=0,target=0,armed=False,mode="IDLE"):
+                return row(target,armed,mode,current_calibrated=True,current_adc_sum=2048+int(i/12),current_ma=i)
+            r.observe(sample(),0)
+            r.command(self.a,f"LOAD 12000 {strips}".encode(),0)
+            now=.2
+            seen=[]
+            for _ in range(10000):
+                r.command(self.a,b"PING",now)
+                if r.phase=="ARMING":
+                    a=sample(armed=True)
+                elif r.load is None:
+                    break
+                else:
+                    stage=r.load.phase
+                    if not seen or seen[-1]!=stage:
+                        seen.append(stage)
+                    i=2400*strips if stage in ("CONNECT","LOADED") else 0
+                    a=sample(i,r.desired,True,"HOLD" if r.desired else "IDLE")
+                result=r.observe(a,now)
+                r.poll(now)
+                now+=.2
+            self.assertEqual(r.auto_state,"DONE")
+            self.assertEqual(seen.count("CONNECT"),3)
+            self.assertEqual(seen.count("DISCONNECT"),3)
+            self.assertEqual(sent[-1],packet(STOP))
+            self.assertEqual(result["test_kind"],"load")
+            self.assertIn("TEST_END",result["event"])
+
+    def test_load_noise_timeout_and_limits(self):
+        l=LoadTest(1,12000,0)
+        def sample(i,target=0,mode="IDLE",**kw):
+            return row(target,True,mode,current_calibrated=True,current_adc_sum=2048+int(i/12),current_ma=i,**kw)
+        l.observe(sample(179),0)
+        self.assertEqual(l.observe(sample(-191),.7),(12000,None,False))
+        l.enter("CONNECT",1)
+        for n in range(10):
+            self.assertEqual(l.observe(sample(179,12000,"HOLD"),1+n*.2),(None,None,False))
+        self.assertEqual(l.phase,"CONNECT")
+        self.assertIsNotNone(l.observe(sample(0,12000,"HOLD"),122)[1])
+        self.assertIsNotNone(l.observe(sample(6500,12000,"HOLD"),2)[1])
+        self.assertIsNotNone(l.observe(sample(2000,12000,"HOLD",interval_max_mv=14700),2)[1])
+        l.enter("LOADED",0)
+        self.assertIsNotNone(l.observe(row(12000,True,"HOLD"),1)[1])
+        l.observe(sample(0,12000,"HOLD"),1)
+        self.assertIsNotNone(l.observe(sample(0,12000,"HOLD"),1.7)[1])
+        soak=LoadTest(2,14200,0)
+        soak.index,soak.cycle=3,2
+        soak.enter("LOADED",0)
+        self.assertEqual(soak.duration(),1200.)
+
+    def test_load_rejected_high_or_no_current_and_disconnect(self):
+        r=self.r
+        r.command(self.a,b"LOAD 12000 1",0)
+        self.assertEqual(self.sent,[])
+        r.observe(row(current_calibrated=True,current_adc_sum=2048,current_ma=0),.1)
+        r.command(self.a,b"LOAD 14500 2",.1)
+        self.assertEqual(self.sent,[])
+        r.command(self.a,b"LOAD 14200 2",.2)
+        self.assertEqual(self.sent[-1],packet(ARM))
+        r.disconnect(self.a,.3)
+        self.assertEqual(r.auto_state,"FAILED")
+        self.assertIsNone(r.load)
+        self.assertEqual(self.sent[-1],packet(STOP))
+
+    def test_load_write_failure(self):
+        r=self.r
+        r.observe(row(current_calibrated=True,current_adc_sum=2048,current_ma=0),.1)
+        r.send=lambda p:False
+        r.command(self.a,b"LOAD 12000 1",.1)
+        r.poll(.2)
+        self.assertEqual(r.auto_state,"FAILED")
+        self.assertIn("write failed",r.note)
+
     def test_zip(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

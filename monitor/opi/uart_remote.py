@@ -43,6 +43,7 @@ class LoadTest:
     def enter(self,phase,now):
         self.phase,self.since=phase,now
         self.detect=self.held=self.remaining=None
+        self.soak_started=None
         self.recovered=False
 
     def duration(self):
@@ -121,7 +122,19 @@ class LoadTest:
             duration=self.duration()
             if (not self.recovered and elapsed>=LOAD_SETTLE) or elapsed>=LOAD_SETTLE+duration:
                 return None,"Load-stage HOLD timeout",False
-            if self.stable(good,now,duration):
+            stable=self.stable(good,now,duration)
+            if duration==1200.:
+                # Thermal dwell measures elapsed time with connected load after
+                # first HOLD; brief recovery is recorded, not another 20 min.
+                if good and self.soak_started is None:
+                    self.soak_started=now
+                if self.soak_started is not None:
+                    self.remaining=max(0.,duration-(now-self.soak_started))
+                    stable=(self.remaining<=0. and self.held is not None
+                            and now-self.held>=15.)
+                    if not good and elapsed>=LOAD_SETTLE+duration:
+                        return None,"Thermal dwell did not settle",False
+            if stable:
                 if self.phase=="BASELINE":
                     self.enter("CONNECT",now)
                 elif self.phase=="LOADED":
@@ -166,6 +179,7 @@ class Remote:
         self.load = None
         self.test_kind = None
         self.load_fields = {}
+        self.load_tx_start = 0
 
     def fresh(self, now):
         r = self.last
@@ -246,6 +260,7 @@ class Remote:
                        if parts[0]==b"AUTO" else None)
         self.load=LoadTest(int(parts[2]),mv,now) if is_load else None
         self.load_fields={}
+        self.load_tx_start=self.tx_errors
         self.test_kind="load" if is_load else "voltage" if self.stages is not None else None
         self.desired=0 if is_load else FIRST if self.stages is not None else mv
         self.auto_state="RUNNING" if self.stages is not None or is_load else None
@@ -262,6 +277,9 @@ class Remote:
             elif now-self.last_tx>=KEEPALIVE:
                 self.tx(STOP,now)
         if self.owner is None:
+            return
+        if self.load is not None and self.tx_errors!=self.load_tx_start:
+            self.finish("UART write failed during load test",now)
             return
         if now-self.last_client>=CLIENT_TIMEOUT or not self.fresh(now):
             self.finish("Client or telemetry timeout",now)
