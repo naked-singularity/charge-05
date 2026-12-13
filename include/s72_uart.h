@@ -12,7 +12,7 @@ static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
 static uint16_t u_seq,u_tick,u_last_sent,u_last_target,u_last_duty;
 static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
-static uint16_t u_gate=UINT16_MAX,u_adj=UINT16_MAX;
+static uint16_t u_gate=UINT16_MAX,u_current=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
 static uint8_t u_last_fault,u_last_mode=255,u_pending;
 #ifdef S72_AUTOTEST
@@ -25,9 +25,9 @@ static void uart_init(void)
     PORTB.OUTCLR=PIN2_bm;
     PORTB.PIN2CTRL=0; /* no 5 V pull-up, no inversion */
     PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX unused */
-    PORTA.DIRCLR=PIN4_bm|PIN5_bm;
+    PORTA.DIRCLR=PIN4_bm|PIN7_bm;
     PORTA.PIN4CTRL=PORT_ISC_INPUT_DISABLE_gc;
-    PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc;
+    PORTA.PIN7CTRL=PORT_ISC_INPUT_DISABLE_gc;
     USART0.CTRLA=0;
     USART0.CTRLC=USART_CHSIZE_8BIT_gc; /* async, 8N1 */
     USART0.BAUD=(uint16_t)((4UL*F_CPU+UART_BAUD/2)/UART_BAUD);
@@ -76,12 +76,12 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[0]=0xa5; u_frame[1]=0x5b;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
-    uart_word(12,u_raw); uart_word(14,u_gate); uart_word(16,u_adj);
+    uart_word(12,u_raw); uart_word(14,u_gate); uart_word(16,u_current);
     uart_word(18,u_min); uart_word(20,u_min==UINT16_MAX?UINT16_MAX:u_max);
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_vdd); uart_word(28,u_ref);
-    u_frame[30]=ADC_CALIBRATED;
+    u_frame[30]=ADC_CALIBRATED|8U; /* bit3: word16 is ACS712 ADC sum, not ADJ mV */
 #ifdef S72_AUTOTEST
     u_frame[30]|=0x80U|(u_test_status<<1); /* persistent state; old CAL bit unchanged */
 #endif

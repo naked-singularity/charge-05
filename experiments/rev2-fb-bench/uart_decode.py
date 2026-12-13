@@ -65,7 +65,18 @@ def decode(payload):
     valid = lambda v: None if v == 65535 else v
     v = valid(mv)
     vdd, ref, calibrated = struct.unpack("<HHB", payload[24:]) if len(payload)==29 else (65535,65535,None)
-    return dict(vdd_mv=valid(vdd), intref_sum=valid(ref),
+    # v2 extension bit3 changes only the former ADJ word's meaning.
+    # Ratiometric 20A ACS712 at nominal 100mV/A @5V: four 10-bit ADCs.
+    # These are uncalibrated estimates, not measured zero/gain or protection.
+    acs = calibrated is not None and bool(calibrated & 8)
+    current_sum = valid(adj) if acs else None
+    current_ma = (round((current_sum - 2046) * 50000 / 4092)
+                  if current_sum is not None and 0 < current_sum < 4092
+                  and not fault and not mode & 128 else None)
+    power_mw = round(v * current_ma / 1000) if v is not None and current_ma is not None else None
+    return dict(current_adc_sum=current_sum, current_ma=current_ma,
+                power_mw=power_mw, current_calibrated=False if acs else None,
+                vdd_mv=valid(vdd), intref_sum=valid(ref),
                 adc_calibrated=None if calibrated is None else bool(calibrated & 1),
                 test_state=("READY", "RUNNING", "DONE", "FAILED")[(calibrated >> 1) & 3]
                     if calibrated is not None and calibrated & 128 else None,
@@ -76,7 +87,7 @@ def decode(payload):
                 out_mv=v, target_mv=target, error_mv=v-target if v is not None and target else None,
                 pwm_counts=duty, pwm_pct=round(duty * 100 / 4096, 3),
                 effective_pwm_counts=0 if fault else duty,
-                adc_sum=valid(raw), gate_mv=valid(gate), adj_mv=valid(adj),
+                adc_sum=valid(raw), gate_mv=valid(gate), adj_mv=None if acs else valid(adj),
                 interval_min_mv=valid(lo), interval_max_mv=valid(hi),
                 settled=settled, frozen=bool(fault))
 

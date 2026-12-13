@@ -39,6 +39,19 @@ class UARTTest(unittest.TestCase):
         self.assertEqual((row["vdd_mv"],row["intref_sum"],row["adc_calibrated"]),(5075,8063,False))
         self.assertIsNone(decode(p)["vdd_mv"])
         self.assertTrue(decode(p+struct.pack("<HHB",5075,8063,1))["adc_calibrated"])
+    def test_current_extension(self):
+        for adc,expected in ((2046,0),(2299,3091),(1793,-3091),(65535,None),(0,None),(4092,None)):
+            p=struct.pack("<10H4BHHB",1,20,12000,12000,2680,9000,1600,adc,11990,12010,2,0,0,4,5090,8030,0x89)
+            r=decode(p)
+            self.assertIsNone(r["adj_mv"])
+            self.assertEqual(r["current_adc_sum"],None if adc==65535 else adc)
+            self.assertEqual(r["current_ma"],expected)
+            self.assertEqual(r["power_mw"],None if expected is None else expected*12)
+            self.assertFalse(r["current_calibrated"])
+            self.assertEqual(r["test_state"],"READY")
+        p=struct.pack("<10H4BHHB",1,20,12000,12000,2680,9000,1600,2299,11990,12010,2,1,0,4,5090,8030,9)
+        self.assertIsNone(decode(p)["current_ma"])
+        self.assertIsNone(decode(p)["power_mw"])
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)
