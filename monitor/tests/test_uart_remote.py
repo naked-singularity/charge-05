@@ -111,6 +111,23 @@ class RemoteTest(unittest.TestCase):
         r.observe(row(),.8)
         r.command(self.a,b"SET 13000",.9)
         self.assertEqual(self.sent[-1],packet(ARM))
+    def test_stop_confirmation(self):
+        r=self.r
+        r.command(self.a,b"SET 12000",0)
+        r.observe(row(armed=True),.1)
+        r.observe(row(12000,True,"HOLD"),.2)
+        r.command(self.a,b"STOP",.3)
+        r.observe(row(0,False,"IDLE",pwm_counts=10),.4)
+        self.assertEqual(r.phase,"STOPPING")
+        r.poll(1.4)
+        self.assertIn("STOP not confirmed",r.note)
+        r.observe(row(),1.5)
+        r.command(self.a,b"SET 12000",1.6)
+        r.observe(row(armed=True),1.7)
+        r.command(self.a,b"STOP",1.8)
+        r.observe(row(),1.9)
+        self.assertEqual(r.phase,"IDLE")
+        self.assertIn("PWM 0 confirmed",r.note)
     def test_zip(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)

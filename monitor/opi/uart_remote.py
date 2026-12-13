@@ -107,6 +107,7 @@ class Remote:
         if self.phase=="STOPPING":
             if now>=self.stop_deadline:
                 self.phase="IDLE"
+                self.note += " | STOP not confirmed; verify output / local button"
             elif now-self.last_tx>=KEEPALIVE:
                 self.tx(STOP,now)
         if self.owner is None:
@@ -132,8 +133,9 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
-        if self.phase=="STOPPING" and not row.get("remote_armed") and not row["target_mv"]:
+        if self.phase=="STOPPING" and not row.get("remote_armed") and not row["target_mv"] and not row["pwm_counts"] and row["fault"]=="NONE" and not row["boot"]:
             self.phase="IDLE"
+            self.note += " | PWM 0 confirmed"
         if self.owner is not None:
             if gap or row["boot"] or row["fault"]!="NONE" or row.get("seq_gap") or not row.get("remote_capable"):
                 self.finish("MCU fault, reset or telemetry gap",now)
