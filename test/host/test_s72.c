@@ -216,10 +216,88 @@ static void test_map_feedback(void)
     }
 }
 
+/* Wider local slopes than the measured unloaded inverse map. Compare
+ * actual load recovery, not just successful startup. Synthetic only. */
+static unsigned local_recovery(uint16_t target,uint8_t gain,uint8_t lag,
+    uint8_t noise,uint8_t remove,uint16_t *peak)
+{
+    MapControl c={.settled=SETTLE_TICKS};
+    uint16_t d=2700, early=target;
+    int32_t q=(int32_t)target*256;
+    uint8_t groups=0, changed=0;
+    int offset=(320+gain/2)/gain;
+    if (remove) d+=(uint16_t)offset;
+    *peak=0;
+    for(unsigned n=1;n<=510;++n) {
+        int32_t eq=(int32_t)target+((int32_t)d-2700-(remove?0:offset))*gain;
+        q+=(eq*256-q)/lag;
+        uint16_t mv=(uint16_t)((q+128)/256+(n%3==0?noise:n%3==1?-(int)noise:0));
+        uint16_t dev=voltage_error(mv,target);
+        if(dev>*peak) *peak=dev;
+        if(sample_fault(mv,0)) return 0;
+        if(map_due(&c,++groups,target,mv,early)) {
+            uint16_t next=map_next(&c,d,target,mv,early);
+            assert(next<=COUNTS);
+            if(voltage_error(mv,early)>ADAPT_STABLE_MV) assert(next<=d);
+            changed|=next!=d; d=next; groups=0;
+            if(changed && c.settled>=SETTLE_TICKS && dev<=EXIT_MV) return n;
+        }
+        early=mv;
+    }
+    return 0;
+}
+static void test_map_stress(void)
+{
+    const uint8_t slopes[]={6,16,32,48,64};
+    unsigned done=0, max_groups=0;
+    uint16_t worst=0;
+    for(uint16_t target=10000;target<=13000;target+=1000)
+    for(uint8_t j=0;j<sizeof(slopes);++j)
+    for(uint8_t lag=2;lag<=8;lag*=2)
+    for(uint8_t noise=0;noise<=6;noise+=6)
+    for(uint8_t remove=0;remove<=1;++remove) {
+        uint16_t peak;
+        unsigned n=local_recovery(target,slopes[j],lag,noise,remove,&peak);
+        if(n) ++done;
+        if(n>max_groups) max_groups=n;
+        if(peak>worst) worst=peak;
+        if(!n) printf("MAP local incomplete t=%u gain=%u lag=%u noise=%u remove=%u peak=%u\n",
+                     target,slopes[j],lag,noise,remove,peak);
+    }
+    printf("MAP local stress %u/240 peak=%u max_groups=%u\n",done,worst,max_groups);
+    /* Record wider model failures without pretending that the old v5
+       reference is a measured physical envelope. */
+    assert(done>=228 && worst<600U);
+    /* Thermal-shift scenario, 86 counts over 300s, then recovery. */
+    Model m={.duty=2301,.q=8933L*256};
+    model_reset(&m,0);
+    assert(model_acquire(&m,12000,0,4,6,1,0));
+    unsigned hold=0;
+    uint16_t drift_peak=0;
+    for(unsigned n=1;n<=5106;++n) {
+        int shift=-(int)(86UL*n/5106U);
+        m.q+=((int32_t)plant((int)m.duty-shift)*256-m.q)/4;
+        uint16_t mv=(uint16_t)((m.q+128)/256+(n%3==0?6:n%3==1?-6:0));
+        uint16_t e=voltage_error(mv,12000);
+        if(e>drift_peak) drift_peak=e;
+        assert(!sample_fault(mv,0));
+        if(map_due(&m.map,++m.groups,12000,mv,m.early)) {
+            m.duty=map_next(&m.map,m.duty,12000,mv,m.early);
+            m.groups=0;
+        }
+        if(m.map.settled>=SETTLE_TICKS && e<=EXIT_MV) ++hold;
+        m.early=mv;
+    }
+    printf("MAP drift groups=%u/5106 peak_error=%u duty=%u\n",hold,drift_peak,m.duty);
+    assert(drift_peak<150U);
+    assert(model_acquire(&m,12000,-86,4,6,1,0));
+}
+
 int main(void)
 {
     test_start_assist();
     test_map_feedback();
+    test_map_stress();
     uint16_t prev=0;
     for (uint16_t sum=0;sum<=16368;++sum) {
         assert(measured_mv_at(sum,TEST_VDD_MV)==((uint64_t)sum*TEST_VDD_MV*45+90024)/180048);
