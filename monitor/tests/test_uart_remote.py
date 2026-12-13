@@ -9,7 +9,8 @@ from report_zip import export_session
 def row(target=0, armed=False, mode="IDLE", **kw):
     r=dict(remote_capable=True, remote_armed=armed, adc_calibrated=True,
            boot=False, fault="NONE", seq_gap=0, event=[], target_mv=target,
-           pwm_counts=100 if target else 0, mode=mode)
+           pwm_counts=100 if target else 0, mode=mode,
+           out_mv=target if target else 9920, error_mv=0 if target else None)
     r.update(kw)
     return r
 

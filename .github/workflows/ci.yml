@@ -28,12 +28,6 @@ jobs:
           /tmp/s72-adc-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DOUT_GAIN_Q14=16262UL -DOUT_OFFSET_MV=-20 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-cal-test
           /tmp/s72-adc-cal-test
-      - name: Automatic sequence host regression
-        run: |
-          for max in 12000 13500 14500; do
-            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DS72_TEST_MAX_MV=${max}U test/host/test_autotest.c -o /tmp/s72-autotest
-            /tmp/s72-autotest
-          done
       - name: Adaptive FB synthetic model comparison
         run: |
           gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude -DTRIP_MV=13800U -DLAST_MV=13500U test/host/test_adaptive.c -lm -o /tmp/s72-adaptive-test

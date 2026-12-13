@@ -172,3 +172,5 @@
 
 
 13.12: CI [49132740505](https://github.com/naked-singularity/charge-05/actions/runs/49132740505) PASS on 5046b42. AVR manual/remote 3920/4096 B Flash (176 B free), static SRAM 73/256 B; calibration-locked 2448 B/73 B. Exact historical v5 control trace/model comparisons PASS; 32 Python tests including PTY end-to-end command ACK/STOP/disconnect, 4 Qt smoke tests, shell/docs links and C tests PASS. No hardware validation of new PWM/RX/timing/lease. Old manual 3876 B, old auto4046 B; new remote costs 44 B vs manual, saves126 B vs auto. Cosmetic click acknowledgment removed and LED phase runs continuously, state/fault patterns retained. No changes to regulator/ADC/voltage safety limits. Final software candidate accepted for supervised unloaded bench verification; no battery/inverter.
+
+Concurrent rev-2 advanced to bea9a3d with equivalent functionality but different UART commands (4088B). Reconcile histories in a normal merge, select explicit ARM variant and ZIP; version bit prevents mixed bridge/firmware commands. Preserve optional UART3 and actual existing UART0 setup. Final integration CI/physical test pending.

@@ -24,9 +24,13 @@ static uint8_t u_last_fault,u_last_mode=255,u_pending;
 #define REMOTE_ARM 27U
 #define REMOTE_STOP 29U
 #define REMOTE_LEASE 160U
-static uint8_t u_rx_state, u_command=255, u_lease;
+#if REMOTE_MAX != 26U
+#error "Update host command range together with bench limits"
+#endif
+static uint8_t u_rx_state, u_rx_age, u_command=255, u_lease;
 static inline void uart_rx_byte(uint8_t b)
 {
+    u_rx_age=0;
     if (b==0xa6U) { u_rx_state=0xa6U; return; }
     if (u_rx_state==0xa6U) {
         u_rx_state=b<=REMOTE_STOP ? b+1U : 0U; return;
@@ -43,7 +47,7 @@ static void uart_init(void)
     PORTB.OUTCLR=PIN2_bm;
     PORTB.PIN2CTRL=0; /* no 5 V pull-up, no inversion */
     PORTB.PIN3CTRL=PORT_PULLUPEN_bm|PORT_INVEN_bm; /* C945 common-emitter RX */
-    PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX */
+    PORTMUX.CTRLB = 0; /* default USART0 PB2 TX / PB3 RX; no SPI/TWI */
     PORTA.DIRCLR=PIN5_bm;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc; /* NTC divider, PA5/pin3 */
     /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 remains unassigned. */
@@ -67,6 +71,9 @@ static void uart_poll(void)
 }
 static void uart_wait(void)
 {
+    /* Expire partial command after one complete idle wait (~10–20 ms). */
+    if (u_rx_age) u_rx_state=0;
+    u_rx_age=1;
     /* Preserve the nominal 10ms delay; never wait for UART hardware. */
     for (uint8_t i=0;i<20;i++) { uart_poll(); _delay_us(500); }
 }
@@ -107,7 +114,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_vdd); uart_word(28,u_ref);
-    u_frame[30]=ADC_CALIBRATED|56U|(u_lease?64U:0U); /* bits5/6 remote capable/armed */
+    u_frame[30]=ADC_CALIBRATED|58U|(u_lease?64U:0U); /* bit1 ARM protocol, bits5/6 capable/armed */
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;

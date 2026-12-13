@@ -1,5 +1,7 @@
 # UART bridge и TUI через Orange Pi — стенд FB S72
 
+> **13.12 — superseded for current setup:** [UART RX and host autotest](uart-remote-control.md), [ADR-0047](../decisions/0047-s72-host-autotest-uart.md). PB1 PWM, PB3 RX, only s72-uart. Prior wiring/profiles below are historical; use current instructions.
+
 Только стенд. Upload — SerialUPDI/CH340G (PA0, /dev/ttyUSB0, 57600); TUI получает JSONL через PB2→RX Orange Pi (9600 8N1)→uart_bridge.py→SSH→127.0.0.1:8765. TCP слушает только loopback на обоих хостах; входящие байты клиентов отбрасываются, UART открыт только на чтение. Сервис не накапливает историю; медленный клиент отключается вместо блокировки. CRC/JSONL и seq_gap прежние. Не защита зарядки.
 
 ## 1. Установка с рабочей станции

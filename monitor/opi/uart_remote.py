@@ -25,12 +25,13 @@ class Remote:
         self.phase, self.desired, self.index, self.since = "IDLE", 0, 0, 0.
         self.events, self.note = [], ""
         self.stop_deadline = 0.
+        self.acked = False
 
     def fresh(self, now):
         r = self.last
         return (r is not None and now-self.last_data < DATA_TIMEOUT
                 and r.get("remote_capable") and r.get("adc_calibrated")
-                and not r["boot"] and r["fault"] == "NONE")
+                and not r["boot"] and r["fault"] == "NONE" and r.get("out_mv") is not None)
 
     def tx(self, code, now):
         self.send(packet(code))
@@ -80,13 +81,14 @@ class Remote:
             return
         if self.owner is owner and self.phase=="ACTIVE" and self.stages is None and parts[0]==b"SET":
             self.desired, self.last_client, self.last_tx = mv, now, float("-inf")
+            self.since, self.acked = now, False
             self.note = f"Requested {mv} mV"
             return
         if self.phase!="IDLE" or self.last["target_mv"] or self.last["pwm_counts"] or self.last.get("remote_armed"):
             self.note = "Rejected: STOP and wait for passive IDLE first"
             return
         self.owner, self.last_client, self.phase, self.since = owner, now, "ARMING", now
-        self.held, self.index = None, 0
+        self.held, self.index, self.acked = None, 0, False
         self.stages = ([FIRST,0,FIRST,0,FIRST] + list(range(FIRST+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
         self.desired = FIRST if self.stages is not None else mv
@@ -113,6 +115,9 @@ class Remote:
             elif now-self.last_tx>=KEEPALIVE:
                 self.tx(ARM,now)
             return
+        if not self.acked and now-self.since>=2.:
+            self.finish("Target not acknowledged",now)
+            return
         if self.stages is not None and now-self.since>=STAGE_TIMEOUT:
             self.finish("Stage timeout",now)
             return
@@ -131,8 +136,11 @@ class Remote:
                 self.finish("Local button took priority",now,transmit=self.phase=="ARMING")
             elif self.phase=="ARMING" and row.get("remote_armed"):
                 self.phase,self.since,self.note="ACTIVE",now,"Remote armed"
+                self.acked=False
                 self.tx(target_code(self.desired),now)
             elif self.phase=="ACTIVE":
+                if row["target_mv"]==self.desired:
+                    self.acked=True
                 if not row.get("remote_armed"):
                     self.finish("MCU lease ended",now,transmit=False)
                 elif self.stages is not None:
@@ -140,7 +148,7 @@ class Remote:
                         self.finish("Actuator LIMIT",now)
                     else:
                         matches=(row["target_mv"]==self.desired and
-                                 (row["mode"]=="HOLD" if self.desired else
+                                 (row["mode"]=="HOLD" and row.get("error_mv") is not None and abs(row["error_mv"])<=45 if self.desired else
                                   row["mode"]=="IDLE" and row["pwm_counts"]==0))
                         if not matches:
                             self.held=None
@@ -151,7 +159,7 @@ class Remote:
                             if self.index==len(self.stages):
                                 self.finish("Autotest complete",now,done=True)
                             else:
-                                self.desired,self.held,self.since=self.stages[self.index],None,now
+                                self.desired,self.held,self.since,self.acked=self.stages[self.index],None,now,False
                                 self.note=f"Auto stage {self.index+1}/{len(self.stages)}: {self.desired} mV"
                                 self.tx(target_code(self.desired),now)
         if row.get("remote_capable"):

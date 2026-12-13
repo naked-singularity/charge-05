@@ -19,7 +19,7 @@ def packet(seq):
 
 
 def remote_packet(seq, *, armed=False, target=0, fault=0):
-    flags=57|(64 if armed else 0) # CAL, ACS, NTC, remote-capable
+    flags=59|(64 if armed else 0) # CAL, ACS, NTC, explicit-ARM protocol
     mode=2 if target else 0
     body=struct.pack("<10H4BHHB",seq,seq*5+1,12000 if target else 9920,
                      target,2700 if target else 0,9500,4092,2048,9920,12000,

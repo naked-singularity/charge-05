@@ -85,7 +85,7 @@ class Receiver:
             if not self.state.connected:
                 self.on_connected()
             self.drain(now)
-            if now-self.last_ping>=0.5:
+            if now-self.last_ping>=0.5 and (self.state.row or {}).get('remote_capable') and self.state.health(now)=='LIVE':
                 self.command('PING')
                 self.last_ping=now
         elif st==S.UnconnectedState:
@@ -431,7 +431,7 @@ def run_gui(args,path,raw,hold_log=None):
     def send(kind):
         value=round(window.setpoint.value()*1000)
         if kind!='STOP':
-            question=f'{kind} {value/1000:.1f} V? Supervised bench only, no battery/inverter. Confirm load rating; above 13.8 V unloaded only.'
+            question=f'{kind} {value/1000:.1f} V? Supervised bench only, no battery/inverter. Confirm load rating; above 13.5 V unloaded only.'
             if QtWidgets.QMessageBox.question(window,'Confirm bench command',question)!=QtWidgets.QMessageBox.StandardButton.Yes:
                 return
         text=kind if kind=='STOP' else f'{kind} {value}'
