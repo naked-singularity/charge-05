@@ -43,3 +43,7 @@ Load autotest software: [CI49148948257](https://github.com/naked-singularity/cha
 ## Current limits (ADR-0049)
 
 User selects 10A, 14.5V maximum PSU target and105W output power; future battery14.2V and loaded test cap14.2V unchanged. Earlier6A/100W limits superseded. Host aborts on measured I>10A or VOUT*I>105W, same voltage excursion guard14.7V and MCU14.8V trip; neither is physical load disconnection or CC/power control. 105W is requested project budget, not manufacturer rating or verified continuous capability; respect measured thermal/voltage/component envelope and independent limit. ACS above2.1A extrapolated; measure independently. [Failed old-guard trial](../measurements/2026-12-13-s72-two-strip-6a-stop.md).
+
+## Proposed refinement: load qualification versus future CC/CP
+
+See [ADR-0049](../decisions/0049-rev2-105w-10a-envelope.md), normal limiting clarification. Full 14.2V at two strips may exceed105W; expected host power stop is not a voltage-regulator failure, but incomplete qualification at that point. Propose complete FB at the highest safe verified two-strip voltage (initial ceiling13V, subject to independent limits and measurement), with warm dwell and removal; defer active current/power limiting and high-load14.2V to next stage. One-strip14.2V already passed. This proposal does not close stages4/5 or authorize overload; user agreement and results needed. Existing code and protections unchanged.
