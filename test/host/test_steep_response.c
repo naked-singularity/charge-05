@@ -8,7 +8,11 @@
  * Report baseline failures rather than silently declaring them safe. */
 int main(void)
 {
+    #ifdef S72_STOP_ONLY_UI
+    uint8_t release=3; assert(button_blocked(&release,0)); assert(led_healthy(LED_IDLE));
+    #else
     Touch t={0}; assert(!touch_update(&t,0,0)); assert(led_on(LED_IDLE,0));
+    #endif
     assert(auto_led_mode(0,0,12000,0,0)==LED_IDLE);
     const double gains[]={5.5,16,32,48,64};
     const double taus[]={.05,.10,.20,.50};
