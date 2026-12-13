@@ -65,4 +65,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0034 | [S72: двухточечная калибровка ADC](0034-s72-two-point-calibration.md) | implemented, independent static check passed; controlled FB tests pending |
 
+| ADR-0035 | [S72: единый baseline и TUI](0035-s72-single-baseline-tui.md) | accepted; остальные profiles/клиенты удалены, CI и физическая проверка отдельно |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

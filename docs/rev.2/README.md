@@ -4,7 +4,7 @@
 
 - [Рабочая дорожная карта](roadmap.md), [реестр ADR](../decisions/README.md), [статус](../status.md).
 - [Логический BOM](rev2-draft-bom.md) и [netlist](rev2-draft-netlist.json) обновлены для прямого S72; это рабочая электрическая спецификация, не допуск к монтажу/эксплуатации.
-- [Стенд S72](fb-breadboard-bench.md), [UART](fb-bench-uart.md), [PlatformIO Monitor](fb-bench-platformio-monitor.md), [измерения](../measurements/README.md).
+- [Стенд S72](fb-breadboard-bench.md), [UART](fb-bench-uart.md), [UART TUI](fb-bench-platformio-monitor.md), [измерения](../measurements/README.md).
 
 ## Требуют регенерации и проверки
 

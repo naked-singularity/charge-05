@@ -19,3 +19,5 @@
 Обновление FB 13.12: основной s72-uart — кнопка, 6.8k/2.2k, INTREF и двухточечная калибровка с независимой точкой пройдены статически. R0=10k экспериментальный, первый Auto v4 переход ~34–42s; [анализ](../measurements/2026-12-13-s72-r0-10k-auto-rise.md). Adaptive FB следующий раунд обсуждения, DMM/HOLD/reset/cold-warm/нагрузка и динамика открыты; production ADR-0023 не менялся.
 
 Дополнение FB 13.12: исправленный LED load-step и два loaded ramp/reset ~450mA@12V пройдены, [протокол](../measurements/2026-12-13-s72-led-loaded-ramp.md). Следующий этап — согласование адаптивного алгоритма, затем software/bench tests; температура, полная нагрузка, верх диапазона, transient/independent protection не квалифицированы.
+
+13.12 — перед adaptive FB: один s72-uart, Auto v4 baseline 3d364df; TUI с TO HOLD/REHOLD, без отдельных клиентов. Сначала CI и сопоставление с baseline, затем согласование нового алгоритма.

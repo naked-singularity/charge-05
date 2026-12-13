@@ -1,6 +1,6 @@
 # S72 — односторонний Open Drain UART, без внешних резисторов
 
-2026-12-12. Пользователь согласовал вариант с внутренней подтяжкой Orange Pi One. Только стенд, не основная Rev.2. Текущий Auto v4, пороги 8.0/13.8 V, target 12.0–13.5 V, PWM/UPDI/ADC неизменны. OLED исключён по ADR-0030. Профили s72-uart и s72-uart-manual сохраняют PA4/PA5 и VOUT, PA6 не используется.
+2026-12-12. Пользователь согласовал вариант с внутренней подтяжкой Orange Pi One. Только стенд, не основная Rev.2. Текущий Auto v4, пороги 8.0/13.8 V, target 12.0–13.5 V, PWM/UPDI/ADC неизменны. OLED исключён по ADR-0030. Единственный профиль s72-uart сохраняет PA4/PA5 и VOUT, PA6 не используется.
 
 ## OPI (Armbian)
 
@@ -12,7 +12,7 @@
 
 ## MCU и подключение
 
-Собрать pio run -e s72-uart. HEX .pio/build/s72-uart/firmware.hex. F_CPU=20MHz, VREF_MV=5000, gate pull-down=10k в профиле; при другом измеренном VDD/fuse пересобрать. Использовать прежний UPDI workflow с verify; отключить UART провод при первой прошивке/при смене на неизвестную firmware. Не менять fuse. Сначала без АКБ, инвертора и открытой сетевой стороны.
+Собрать pio run -e s72-uart. HEX .pio/build/s72-uart/firmware.hex. F_CPU=20MHz, gate pull-down=10k; VDD компенсируется по INTREF. При другом fuse согласовать F_CPU, не менять fuse. Использовать прежний UPDI workflow с verify; отключить UART провод при первой прошивке/при смене на неизвестную firmware. Не менять fuse. Сначала без АКБ, инвертора и открытой сетевой стороны.
 USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull), RXEN=0. PB2 pin7 → Orange Pi One PA14 pin10. GND pin14 → OPI pin6 (PSU−). UPDI PA0 pin10 остаётся программатору. Не соединять 5V/3.3V; OPI TX не подключать. Перед прямым соединением проверить PB2 с тестовым 10k на GND (опциональный временный резистор, без OPI): ни idle, ни передача не должны поднимать PB2 к 5V. Лучше осциллограф; DMM не доказывает отсутствие кратких выбросов. Убедиться, что оба устройства имеют безопасную общую низковольтную землю, питание стабильно, нет обхода ACS712. Соединять при снятом питании, включать OPI и MCU; не оставлять провод при длительном отключении одной стороны, возможен backfeed. Для постоянной прямой связи использовать только проверенные Open Drain builds; неверная firmware может повредить H3.
 
 ## Запись
@@ -24,26 +24,26 @@ USART0 ODME, TXEN, DIR PB2=0 по errata DS80000956; PIN2CTRL=0 (без 5V pull)
 
 ## Данные
 
-27 B кадр A5 5A + 10 LE u16: seq, loop, OUT mV, target mV, PWM counts, ADC sum, GATE mV, ADJ mV, interval min/max mV; 4 u8 mode (бит7 startup), fault (0 none/1 overvolt/2 low/3 ADC), events (bits 0 short/1 long/2 mode/3 target/4 fault/5 PWM), settled; CRC-8/ATM poly 0x07 init 0, payload only. UINT16_MAX = missing. Snapshot примерно каждые 5 циклов (~50ms + ADC), раньше при событиях; события объединяются пока передатчик занят. min/max всех валидных VOUT samples между кадрами, не осциллограф; raw/OUT last valid frozen при fault, raw null при ADC fault; target/duty pre-fault, effective PWM=0, PSU не выключается. GATE/ADJ диагностические, чередуются каждые 5 циклов, null до первого замера и при ADC timeout. loop 16-bit wraps, время не точное wall clock; timestamp host. CRC ошибки stderr, seq gaps помогают выявить пропуски, не гарантируют отсутствие потерянных событий. Никаких UART blocking waits: один байт при DRE в 500us шагах существующей ~10ms задержки; управление/OVP до diagnostics, CRC/ADC/loop timing проверить физически. Не использовать telemetry как защиту.
+Исторический v1 (первые 24 payload bytes сохранены в v2): 27 B кадр A5 5A + 10 LE u16: seq, loop, OUT mV, target mV, PWM counts, ADC sum, GATE mV, ADJ mV, interval min/max mV; 4 u8 mode (бит7 startup), fault (0 none/1 overvolt/2 low/3 ADC), events (bits 0 short/1 long/2 mode/3 target/4 fault/5 PWM), settled; CRC-8/ATM poly 0x07 init 0, payload only. UINT16_MAX = missing. Snapshot примерно каждые 5 циклов (~50ms + ADC), раньше при событиях; события объединяются пока передатчик занят. min/max всех валидных VOUT samples между кадрами, не осциллограф; raw/OUT last valid frozen при fault, raw null при ADC fault; target/duty pre-fault, effective PWM=0, PSU не выключается. GATE/ADJ диагностические, чередуются каждые 5 циклов, null до первого замера и при ADC timeout. loop 16-bit wraps, время не точное wall clock; timestamp host. CRC ошибки stderr, seq gaps помогают выявить пропуски, не гарантируют отсутствие потерянных событий. Никаких UART blocking waits: один байт при DRE в 500us шагах существующей ~10ms задержки; управление/OVP до diagnostics, CRC/ADC/loop timing проверить физически. Не использовать telemetry как защиту.
 
 ## Проверка
 
 CI включает прежние HOST_TEST + AVR builds, UART profiles и decoder tests. Первая реализация 6701e73: CI 48923192498 полностью PASS, auto UART 2600/4096 B Flash и 58/256 B static SRAM, manual UART 1976 B / 56 B, все 6 AVR profiles и 3 decoder tests PASS. Увеличение частоты до ~20Hz и PWM event проверяются отдельным CI; аппаратные тесты не проводились. После сборки проверить flash <=4096 и SRAM+stack <=256. Сначала проверить ~3.3V idle и декодирование на коротком проводе, затем DMM VOUT/ADJ/VGS, 0↔3.5 A, при устойчивости 3.5↔7 A в рамках 100 W; сравнить с предыдущими замерами Auto v4. Внешняя подтяжка 4.7k к 3.3V — только запасной вариант. 
 Источники: [Microchip errata](https://www.microchip.com/DS80000956), [Armbian overlays](https://docs.armbian.com/User-Guide_Allwinner_overlays/).
 
-## Актуальная сборка
+## Историческая сборка 12.12
 
 - CI [48923361949](https://github.com/naked-singularity/charge-05/actions/runs/48923361949), firmware e336429: fb-bench PASS (host regression 10/15/47k, 4 decoder tests, all 6 AVR profiles); s72-uart 2652/4096 B Flash, 60/256 B static SRAM; manual 2018/4096 B, 58/256 B; OLED unchanged 3956/69 B. [HEX artifact](https://github.com/naked-singularity/charge-05/actions/runs/48923361949/artifacts/16594029068). Timing, stack, electrical pull-up, actual VDD/F_CPU and physical testing remain unverified.
 
 ## Upload через PlatformIO / VS Code
 
-Открывать корень репозитория как проект PlatformIO. Общая секция `[env]` задаёт SerialUPDI (`serialupdi`, 57600 бод, `/dev/ttyUSB0` по умолчанию) для всех четырёх профилей. Используется штатный AVRDUDE из `atmelmegaavr@1.10.0`, не UART логирования Orange Pi. Проверить фактический порт (`pio device list`, `ls -l /dev/serial/by-id/`) и права доступа; на Manjaro обычно группа `uucp`. В VS Code выбрать нужный профиль → General → Upload. Из корня репозитория эквивалент: `pio run -e s72-uart -t upload`; другой порт можно задать `--upload-port /dev/ttyUSB1`. Не запускать Set Fuses / Burn Bootloader. Перед Upload отключить прямое соединение PB2→OPI и перевести стенд в безопасное состояние без АКБ/инвертора, как описано выше; не подключать PB2 к OPI с неизвестной или push-pull прошивкой. Реальное программирование и verify через PlatformIO пока не проверены.
+Открывать корень репозитория как проект PlatformIO. Общая секция `[env]` задаёт SerialUPDI (`serialupdi`, 57600 бод, `/dev/ttyUSB0` по умолчанию) для единственного s72-uart. Используется штатный AVRDUDE из `atmelmegaavr@1.10.0`, не UART логирования Orange Pi. Проверить фактический порт (`pio device list`, `ls -l /dev/serial/by-id/`) и права доступа; на Manjaro обычно группа `uucp`. В VS Code выбрать s72-uart → General → Upload. Из корня репозитория эквивалент: `pio run -e s72-uart -t upload`; другой порт можно задать `--upload-port /dev/ttyUSB1`. Не запускать Set Fuses / Burn Bootloader. Перед Upload отключить прямое соединение PB2→OPI и перевести стенд в безопасное состояние без АКБ/инвертора, как описано выше; не подключать PB2 к OPI с неизвестной или push-pull прошивкой. Реальное программирование и verify через PlatformIO пока не проверены.
 
-## Monitor в VS Code
+## UART TUI
 
 [Установка SSH-моста и ежедневная работа](fb-bench-platformio-monitor.md). Systemd-мост и ручной uart_decode.py не должны читать UART одновременно. Upload остаётся отдельным.
 
-**Актуализация 2026-12-12:** основной `s72-uart` теперь требует тактовую кнопку PA3–RET без прежнего внешнего pull-down. Остальные существующие профили пока TTP223. ADC основного s72-uart теперь 15k/4.7k/100nF; коэффициент 197/47, 16 отсчётов, UART wire contract неизменен. Остальные профили сохраняют 47k/10k. См. [этап кнопки и ADC](fb-button-adc-stage.md).
+**Актуально:** тактовая кнопка PA3–RET без внешнего pull-down, ADC 6.8k/2.2k/100nF с INTREF и двухточечной калибровкой. Старые аппаратные варианты и firmware profiles удалены 13.12. [Этап кнопки и ADC](fb-button-adc-stage.md).
 
 ## Диагностические ADC входы
 
@@ -51,6 +51,6 @@ PA4/AIN4 (SOIC pin2) через последовательный 1k → FB_GATE 
 
 ## INTREF UART v2
 
-Основной s72-uart: A5 5B, 32 bytes. Первые 24 payload bytes идентичны v1; затем LE u16 vdd_mv, LE u16 intref_sum (16 samples), u8 flags (bit0 ADC_CALIBRATED), CRC8 over all 29 payload bytes. Sentinel 65535; v1 A5 5A/27 bytes остаётся в других профилях. Decoder автоматически читает оба; старый OPI decoder не читает v2. Обновить только decoder на существующем OPI, не сбрасывать UART0/overlay/service config: из корня repo `scp experiments/rev2-fb-bench/uart_decode.py axon:/tmp/charge05-uart-decode.py`, затем `ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'`. Использовать фактический SSH host alias. Перезапустить локальный monitor. JSONL добавляет vdd_mv/intref_sum/adc_calibrated (null для v1); PIO summary и TUI показывают также adc_sum; VictoriaMetrics collector поддерживает новые поля и replay старого JSONL. [Калибровка](../calibration.md). UART sample rate и ADC timing требуют измерения; не менять прямое OD подключение.
+Основной s72-uart: A5 5B, 32 bytes. Первые 24 payload bytes идентичны v1; затем LE u16 vdd_mv, LE u16 intref_sum (16 samples), u8 flags (bit0 ADC_CALIBRATED), CRC8 over all 29 payload bytes. Sentinel 65535; v1 A5 5A/27 bytes только исторический формат. Decoder автоматически читает оба; старый OPI decoder не читает v2. Обновить только decoder на существующем OPI, не сбрасывать UART0/overlay/service config: из корня repo `scp experiments/rev2-fb-bench/uart_decode.py axon:/tmp/charge05-uart-decode.py`, затем `ssh -t axon 'sudo install -m 0644 /tmp/charge05-uart-decode.py /usr/local/lib/charge05-fb-monitor/uart_decode.py && sudo systemctl restart charge05-fb-monitor.service'`. Использовать фактический SSH host alias. Перезапустить TUI. JSONL добавляет vdd_mv/intref_sum/adc_calibrated (null для v1); TUI показывает также adc_sum. [Калибровка](../calibration.md). UART sample rate и ADC timing требуют измерения; не менять прямое OD подключение.
 
 Актуальный ADC s72-uart: 6.8k/2.2k (1%)/100nF, INTREF_MV=2498. UART v2 wire contract не изменён, повторно обновлять OPI decoder не нужно.

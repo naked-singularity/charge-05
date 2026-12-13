@@ -12,19 +12,19 @@
 |---|---|
 | 1 VDD / 14 GND | Питание и RET |
 | 6 PB3 | TCA WO0 alternate, PWM |
-| 11 PA1 | VOUT ADC, 15k/4.7k/100nF для s72-uart, замена резисторов подтверждена пользователем; 47k/10k только прежние профили |
+| 11 PA1 | VOUT ADC, 6.8k/2.2k/100nF, INTREF, двухточечная калибровка |
 | 12 PA2 | LED active-high через резистор |
-| 13 PA3 | основной s72-uart: тактовая кнопка active-low с internal pull-up; остальные профили: прежний TTP223 active-high с внешней подтяжкой вниз |
+| 13 PA3 | тактовая кнопка active-low с internal pull-up |
 | 10 PA0 | UPDI (не менять fuse) |
-| 7 PB2 | Только Open Drain TX в UART профилях |
-| 2 PA4 / 3 PA5 | Диагностические GATE/ADJ в UART профилях |
+| 7 PB2 | Open Drain TX |
+| 2 PA4 / 3 PA5 | Диагностические GATE/ADJ |
 | 8 PB1 / 9 PB0 | Не используются стендом после отказа от OLED |
 
 Основная карта GPIO — ADR-0021, не переносить стендовую карту в основную плату. Перед прямым UART соединением см. [электрическую проверку](fb-bench-uart.md). Перед Upload сигнальный провод отсоединить.
 
 ## Сборка
 
-Открыть корень проекта, использовать PlatformIO (см. [README](../../README.md)). Профили: s72-v4 / s72-manual без UART; s72-uart / s72-uart-manual с UART. По умолчанию 20MHz, VREF_MV=5000, GATE_PULLDOWN_KOHM=10. При другом измеренном VDD, fuse OSC20M 16MHz или установленном pull-down 15/47k согласованно изменить соответствующие параметры в platformio.ini; не менять fuse и не прошивать профиль, не соответствующий физическому RC. Скорость UPDI 57600, порт /dev/ttyUSB0 проверить. HEX в .pio/build/<env>/firmware.hex. [Flash](../flashing.md), [Monitor](fb-bench-platformio-monitor.md).
+Открыть корень проекта, использовать PlatformIO (см. [README](../../README.md)). Единственный профиль s72-uart: 20MHz, INTREF, gate pull-down=10k, Auto v4. При несовпадении физического RC или OSC20M не прошивать; не менять fuse. UPDI 57600, порт /dev/ttyUSB0 проверить. HEX .pio/build/s72-uart/firmware.hex. [Flash](../flashing.md), [TUI](fb-bench-platformio-monitor.md).
 
 ## Поведение
 
@@ -39,7 +39,7 @@
 
 [Измерения LRS](../measurements/2026-12-10-lrs100-fb-photo-analysis.md), [manual](../measurements/2026-12-11-s72-manual-bench.md), [10k Auto v4 и нагрузочные результаты](../measurements/2026-12-11-s72-10k-validation.md). Фактический потолок при 10k, нагрузка 7A, температура и 14.4/14.8V остаются открытыми; не считать их утверждёнными уставками. [Проверки CI](../validation.md).
 
-Основной `s72-uart`: [порядок перехода на кнопку и проверок ADC](fb-button-adc-stage.md). Остальные три профиля исторически совместимы с TTP223, не с новой кнопкой. На входе LM7805 подтверждён 22uF/50V. Коэффициент ADC основного профиля изменён на 197/47; другие профили не прошивать на текущий стенд.
+Основной `s72-uart`: [история перехода на кнопку и проверок ADC](fb-button-adc-stage.md). Текущий делитель 6.8k/2.2k, двухточечная калибровка — [calibration](../calibration.md). На входе LM7805 подтверждён 22uF/50V.
 
 Актуальный PA1 s72-uart: верх 6.8k, низ 2.2k (1%), 100nF, K=45/11, INTREF 2498mV. Заменяет прежний стендовый 15k/4.7k; другие profiles неизменны. [ADR-0033](../decisions/0033-s72-divider-6k8-2k2.md). До калибровки PWM заблокирован.
 

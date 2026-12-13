@@ -7,3 +7,8 @@
 - [Исторический changelog](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/CHANGELOG.md).
 
 - Разделены управляющие функции, firmware и host tests; исправлены ADC discard/restore, классификация fault и начало LED паттерна в manual; добавлены тесты UART encoder.
+
+## Rev.2 — 2026-12-13
+- Удалены неактуальные профили и ветви firmware, отдельные клиенты мониторинга; оставлены s72-uart Auto v4 и UART TUI.
+- TO HOLD/REHOLD с source timestamps, обработкой прерванных интервалов и sidecar JSONL; raw UART/JSONL неизменны.
+- Базовый алгоритм, калибровка и пороги сохранены; adaptive FB отдельно.

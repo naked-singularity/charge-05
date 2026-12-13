@@ -71,3 +71,5 @@
 - [Two LED-loaded ramps](measurements/2026-12-13-s72-led-loaded-ramp.md): 2295 frames, HOLD 34.785/35.028s, PWM fixed during HOLD, no faults/seq_gap/boots; sampled max 12.008V, reset min 9.807/9.795V. Working estimate 450mA@12V, not calibrated current. Scope/temp/full load and higher targets remain open. Documentation-only.
 
 - 2026-12-13: добавлены host Python regression для таймера TO HOLD/REHOLD (повторная уставка, LIMIT, игнорированный click, clock/gap/boot/fault/disconnect/long, wrap, attach). Локальный запуск и физическая проверка не проводились; CI ожидается.
+
+- 2026-12-13: CI [49043484782](https://github.com/naked-singularity/charge-05/actions/runs/49043484782) на 1079fa5d PASS (TUI timer regression). CI обновлён для единственного s72-uart, host regression текущего делителя/INTREF/кнопки/Auto v4, UART v2 encoder и decoder v1/v2, bridge/TUI, calibration-lock build и основная AVR сборка. Локальный AVR toolchain/физический стенд недоступны; результат CI refactor отдельно. Удаление профилей не является аппаратным тестом.

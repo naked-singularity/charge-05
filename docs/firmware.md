@@ -1,15 +1,7 @@
 # Firmware Rev.2
 
-Активна только стендовая прошивка [S72](../src/s72.c). Auto v4 и manual, с UART и без него, единый исходник, bare-metal C. Порог 8.0/13.8 V, цели 12.0–13.5 V, регулятор и RC профили 10/15/47k сохранены. [Описание стенда](rev.2/fb-breadboard-bench.md), [UART](rev.2/fb-bench-uart.md), [аудит](audit-2026-12-12.md). Основная firmware зарядки не реализована. Старый LM258 имеет обратную полярность и сохранён только в истории; OLED исключён.
+Единственная активная стендовая прошивка [S72](../src/s72.c), профиль `s72-uart`: bare-metal C, Auto v4, пороги 8.0/13.8 V, цели 12.0–13.5 V, RC 10k/10k/10uF. PA3 — active-low кнопка с internal pull-up. PA1 — 6.8k/2.2k/100nF, 16 отсчётов, INTREF=2498, gain Q14=16262, offset=-20mV, ADC_CALIBRATED=1 после независимой статической проверки (+15mV при 11.05V). UART v2 9600 8N1, PA4/PA5 диагностические. Для повторной калибровки использовать ADC_CALIBRATED=0 в том же профиле. [Калибровка](calibration.md), [ADR-0034](decisions/0034-s72-two-point-calibration.md).
 
-Чистые функции регулятора: [s72_control.h](../include/s72_control.h); UART encoder: [s72_uart.h](../include/s72_uart.h); тесты: [test/host](../test/host/). Сборка AVR не включает тестовый код.
+Чистые функции регулятора: [s72_control.h](../include/s72_control.h); UART encoder: [s72_uart.h](../include/s72_uart.h); тесты: [test/host](../test/host/). В 2026-12-13 удалены неиспользуемые manual/без UART/старый делитель/TTP223 и RC профили. Ветви Auto v4, ADC, debounce, fault, LED и UART сохранены с прежними параметрами. Baseline commit: [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321); прежние варианты в [Git](https://github.com/naked-singularity/charge-05/tree/c0af0b8a8f60d388541efcd4274d300f3202e3d8). Новый адаптивный алгоритм ещё не реализован.
 
-Основной `s72-uart` переведён на active-low кнопку и внутреннюю подтяжку PA3. Остальные три профиля сохраняют TTP223; не использовать их с новой кнопкой. Отдельные button environments удалены. [Проверка и следующий этап ADC](rev.2/fb-button-adc-stage.md).
-
-ADC основного `s72-uart`: BENCH_ADC_NEW=1, 15k/4.7k/100nF, K=197/47, 16 отсчётов, VREF_MV=5000 до калибровки. Остальные профили сохраняют 47k/10k; не использовать на новом стенде.
-
-Основной s72-uart: INTREF compensation, ADC_CALIBRATED=0 (PWM lock) до индивидуальной калибровки; остальные профили прежние. [Калибровка](calibration.md).
-
-Актуализация: s72-uart теперь 6.8k/2.2k/100nF, K=45/11, INTREF_MV=2498, CAL LOCK. Ранее описанный 15k/4.7k — исторический стендовый вариант; остальные три profiles по-прежнему 47k/10k.
-
-Актуально: двухточечная ADC calibration 2498/16262/-20 прошла независимую статическую проверку (+15mV при 11.05V), основной s72-uart ADC_CALIBRATED=1. Разрешены только контролируемые стендовые испытания без АКБ/инвертора. [ADR-0034](decisions/0034-s72-two-point-calibration.md).
+[Стенд](rev.2/fb-breadboard-bench.md), [UART](rev.2/fb-bench-uart.md), [TUI](rev.2/fb-bench-platformio-monitor.md). Это не основная firmware зарядки; только контролируемые испытания без АКБ/инвертора.
