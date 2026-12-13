@@ -5,6 +5,14 @@
 #define F_CPU 20000000UL
 #define ADC_CALIBRATED 0
 #define PIN2_bm 4
+#define PIN3_bm 8
+#define PORT_PULLUPEN_bm 8
+#define PORT_INVEN_bm 128
+#define USART_RXEN_bm 128
+#define USART_RXCIF_bm 128
+#define USART_FERR_bm 4
+#define USART_PERR_bm 2
+#define USART_BUFOVF_bm 64
 #define PIN5_bm 32
 #define PIN0_bm 1
 #define PORT_ISC_INPUT_DISABLE_gc 4
@@ -12,8 +20,8 @@
 #define USART_ODME_bm 8
 #define USART_TXEN_bm 64
 #define USART_DREIF_bm 32
-static struct { uint8_t DIRCLR, OUTCLR, PIN2CTRL, PIN5CTRL, PIN0CTRL; } PORTA, PORTB;
-static struct { uint8_t CTRLA, CTRLB, CTRLC, STATUS, TXDATAL; uint16_t BAUD; } USART0;
+static struct { uint8_t DIRCLR, OUTCLR, PIN2CTRL, PIN5CTRL, PIN0CTRL, PIN3CTRL; } PORTA, PORTB;
+static struct { uint8_t CTRLA, CTRLB, CTRLC, STATUS, TXDATAL, RXDATAH, RXDATAL; uint16_t BAUD; } USART0;
 static struct { uint8_t CTRLB; } PORTMUX;
 static void _delay_us(unsigned n) { (void)n; }
 #include "s72_uart.h"
@@ -25,9 +33,9 @@ static void drain(void) {
 }
 int main(void) {
     uart_init();
-    assert(PORTB.DIRCLR==(PIN2_bm|PIN0_bm) && PORTB.PIN2CTRL==0);
+    assert(PORTB.DIRCLR==(PIN2_bm|PIN3_bm|PIN0_bm) && PORTB.PIN2CTRL==0);
     assert(PORTA.DIRCLR==PIN5_bm && PORTA.PIN5CTRL==PORT_ISC_INPUT_DISABLE_gc);
-    assert(USART0.CTRLB==(USART_ODME_bm|USART_TXEN_bm));
+    assert(USART0.CTRLB==(USART_ODME_bm|USART_TXEN_bm|USART_RXEN_bm));
     uint8_t crc=0; const char *vector="123456789";
     for(unsigned i=0;i<9;i++) crc=uart_crc(crc,(uint8_t)vector[i]);
     assert(crc==0xf4); // CRC-8/ATM check vector
@@ -47,19 +55,28 @@ int main(void) {
     u_mv=12100; uart_capture(12000,1235,1,0,0,0,0);
     assert(word(2)==1 && word(18)==11900 && word(20)==12100 && (u_frame[24]&2));
     drain();
-#ifdef S72_AUTOTEST
-    u_test_status=1;
-    uart_capture(12000,1235,1,0,64,0,0);
-    assert(u_frame[24]&64 && u_frame[30]==0x9a);
-    drain();
-    u_test_status=2;
-    uart_capture(0,0,0,0,128,0,0);
-    assert(u_frame[24]&128 && u_frame[30]==0x9c);
-    drain();
-#endif
+
     u_fault_target=12000; u_fault_duty=1235;
     u_mv=13800; uart_capture(0,0,4,1,0,0,0);
     assert(word(8)==12000 && word(10)==1235 && u_frame[23]==1);
     drain();
+    assert((u_frame[30]&96U)==32U);
+    assert(PORTB.PIN3CTRL==(PORT_PULLUPEN_bm|PORT_INVEN_bm));
+    for(unsigned code=0;code<=255;code++) {
+        u_cmd=255; u_rx=0;
+        uart_rx_byte(0xa6); uart_rx_byte((uint8_t)code);
+        uart_rx_byte((uint8_t)(255-code));
+        assert(u_cmd==(code<=26 || code==127 ? code : 255));
+    }
+    u_cmd=255; u_rx=0;
+    uart_rx_byte(0xa6); uart_rx_byte(26); uart_rx_byte(230);
+    assert(u_cmd==255);
+    uart_rx_byte(0xa6); uart_rx_byte(26);
+    USART0.STATUS=0;
+    for(unsigned i=0;i<40;i++) uart_poll();
+    uart_rx_byte(229); assert(u_cmd==255);
+    uart_rx_byte(0xa6); uart_rx_byte(1);
+    USART0.STATUS=USART_RXCIF_bm; USART0.RXDATAH=USART_FERR_bm; USART0.RXDATAL=254;
+    uart_poll(); assert(u_cmd==255);
     puts("S72 UART packet tests PASS");
 }

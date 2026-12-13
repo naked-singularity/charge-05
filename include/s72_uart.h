@@ -1,8 +1,9 @@
 #ifndef CHARGE05_S72_UART_H
 #define CHARGE05_S72_UART_H
-/* S72 receive-only diagnostic link. TX PB2, NO 5V push-pull.
+/* S72 bidirectional bench link. TX PB2, NO 5V push-pull.
  * ODME + DIR=0 per DS80000956 USART erratum; no internal pullup.
- * A 3.3V pullup at receiver is mandatory. No RX, ISR, heap or busy UART waits.
+ * TX requires 3.3V pullup at OPI. RX PB3 via inverting C945, internal pullup.
+ * No ISR, heap or busy UART waits. Commands A6 code (255-code).
  * 32-byte v2 frame: A5 5B, 29 payload bytes, CRC-8/ATM.
  */
 #define UART_BAUD 9600UL
@@ -15,28 +16,48 @@ static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_ntc=UINT16_MAX,u_current=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
 static uint8_t u_last_fault,u_last_mode=255,u_pending;
-#ifdef S72_AUTOTEST
-static uint8_t u_test_status;
-#endif
+/* code 0 idle, 1..26 target12..14.5V, 127 lease heartbeat.
+   RX accepts only complete complementary pairs, timeout ~20ms. */
+static uint8_t u_rx,u_rx_age,u_cmd=255,u_remote;
+static void uart_rx_byte(uint8_t b)
+{
+    u_rx_age=0;
+    if (u_rx==0xa6) {
+        u_rx=(b<=26U || b==127U) ? b+1U : 0;
+        return;
+    }
+    if (u_rx && (uint16_t)b+u_rx==256U) {
+        u_cmd=u_rx-1U; u_rx=0; return;
+    }
+    u_rx=b==0xa6 ? 0xa6 : 0;
+}
 static void uart_init(void)
 {
     USART0.CTRLB=0;
-    PORTB.DIRCLR=PIN2_bm|PIN0_bm; /* TX open drain and ACS input */
+    PORTB.DIRCLR=PIN2_bm|PIN3_bm|PIN0_bm; /* TX open drain, RX, ACS */
     PORTB.OUTCLR=PIN2_bm;
     PORTB.PIN2CTRL=0; /* no 5 V pull-up, no inversion */
-    PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX unused */
+    PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX */
+    PORTB.PIN3CTRL=PORT_PULLUPEN_bm|PORT_INVEN_bm; /* inverted collector */
     PORTA.DIRCLR=PIN5_bm;
     PORTA.PIN5CTRL=PORT_ISC_INPUT_DISABLE_gc; /* NTC divider, PA5/pin3 */
-    /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 remains unassigned. */
+    /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 is PWM WO1. */
     PORTB.PIN0CTRL=PORT_ISC_INPUT_DISABLE_gc;
     USART0.CTRLA=0;
     USART0.CTRLC=USART_CHSIZE_8BIT_gc; /* async, 8N1 */
     USART0.BAUD=(uint16_t)((4UL*F_CPU+UART_BAUD/2)/UART_BAUD);
     USART0.CTRLB=USART_ODME_bm; /* enable open drain BEFORE enabling TX */
-    USART0.CTRLB=USART_ODME_bm|USART_TXEN_bm; /* RX remains disabled */
+    USART0.CTRLB=USART_ODME_bm|USART_TXEN_bm|USART_RXEN_bm;
 }
 static void uart_poll(void)
 {
+    if (u_rx && ++u_rx_age>=40U) u_rx=0;
+    if (USART0.STATUS&USART_RXCIF_bm) {
+        uint8_t status=USART0.RXDATAH;
+        uint8_t b=USART0.RXDATAL;
+        if (status&(USART_FERR_bm|USART_PERR_bm|USART_BUFOVF_bm)) u_rx=0;
+        else uart_rx_byte(b);
+    }
     if (u_pos<UART_SIZE && (USART0.STATUS&USART_DREIF_bm))
         USART0.TXDATAL=u_frame[u_pos++];
 }
@@ -82,10 +103,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_vdd); uart_word(28,u_ref);
-    u_frame[30]=ADC_CALIBRATED|24U; /* bit3 ACS sum word16, bit4 NTC sum word14 */
-#ifdef S72_AUTOTEST
-    u_frame[30]|=0x80U|(u_test_status<<1); /* persistent state; old CAL bit unchanged */
-#endif
+    u_frame[30]=ADC_CALIBRATED|56U|(u_remote?64U:0U); /* bit5 RX capability, bit6 leased */
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;

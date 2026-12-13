@@ -1,8 +1,8 @@
 #ifndef CHARGE05_S72_CONTROL_H
 #define CHARGE05_S72_CONTROL_H
 /* S72 direct gate PWM, isolated Charge-05 Rev.2 bench. NOT charger.
- * PB3/pin6 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-low
- * tactile switch with internal pull-up; PA0/pin10 UPDI; PB0/pin9 ACS712, PB1/pin8 free.
+ * PB1/pin8 PWM; PA1/pin11 ADC; PA2/pin12 LED; PA3/pin13 active-low
+ * tactile switch with internal pull-up; PA0/pin10 UPDI; PB0/pin9 ACS712, PB3/pin6 RX.
  * R0 10k, Rlim 470R (upper-range trial), no RV1; 10k series, 10k pull-down, 10uF gate RC.
  * S72 user terminal numbering 1 G, 2 D, 3 S; verify physical pinout.
  * No battery. Rlim is a static limit only; software is not independent OVP.
