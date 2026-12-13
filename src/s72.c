@@ -241,7 +241,7 @@ int main(void)
             u_sense_tick=0;
             /* ACS712-20A, shared VDD reference: send four-sample raw sum.
                Reuses former ADJ slot; no current feedback or MCU arithmetic. */
-            if (u_sense_select) u_current=adc_mux_sum(ADC_MUXPOS_AIN7_gc,4);
+            if (u_sense_select) u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
             else u_gate=sense_mv(ADC_MUXPOS_AIN4_gc);
             u_sense_select^=1;
         }

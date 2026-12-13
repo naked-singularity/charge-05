@@ -18,4 +18,4 @@ Adaptive v3 CI 49079860595 PASS (3656B main, 4000B auto12, 4018B auto13.5); defa
 
 [Adaptive v4](rev.2/adaptive-fb-v4.md) active manual/auto, variable 10/15/20 loops, elapsed test timing. CI 49082210338 PASS, Flash3906/4060B, static SRAM70/71B; physical v4 pending. Default13.5.
 
-ACS712-20A diagnostic [ADR-0042](decisions/0042-s72-acs712-diagnostic.md), shared manual/auto, PA7 raw sum4 replaces PA5/ADJ, gate retained. No regulation/safety changes. CI PASS 49093053686, 3896/4046B. See [setup](rev.2/acs712-bench-monitor.md).
+ACS712-20A diagnostic [ADR-0042](decisions/0042-s72-acs712-diagnostic.md), shared manual/auto, PB0 (pin9/AIN11) raw sum4 replaces PA5/ADJ (initial PA7/pin5 superseded), gate retained. No regulation/safety changes. CI PASS 49093053686, 3896/4046B. See [setup](rev.2/acs712-bench-monitor.md).

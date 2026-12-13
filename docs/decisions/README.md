@@ -79,6 +79,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0041 | [S72: Adaptive FB v4, variable cadence](0041-s72-adaptive-fb-v4.md) | implemented; CI PASS, partial physical qualification (two v4 autotests DONE) |
 
-| ADR-0042 | [S72: ACS712-20A diagnostic and Qt graphs](0042-s72-acs712-diagnostic.md) | accepted/implemented, CI PASS, physical calibration open |
+| ADR-0042 | [S72: ACS712-20A diagnostic and Qt graphs](0042-s72-acs712-diagnostic.md) | accepted/implemented, CI PASS for original PA7; pin amended to PB0/pin9, calibration open |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

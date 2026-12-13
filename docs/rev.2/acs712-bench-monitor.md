@@ -4,8 +4,8 @@
 
 ## Подключение
 
-ATtiny404 SOIC-14, вид сверху, нумерация от метки против часовой стрелки. PA7=pin5/AIN7, VDD pin1, GND pin14. Альтернативы PA6=pin4/AIN6, PB1=pin8/AIN10, PB0=pin9/AIN11 (резерв I2C production, ADR-0021); сейчас не задействованы, смена требует firmware. PA0 pin10 UPDI, PB3 pin6 PWM, PB2 pin7 UART, PA1 pin11 VOUT, PA2 pin12 LED, PA3 pin13 button, PA4 pin2 VGS; прежний PA5 pin3 ADJ не читается. [Microchip datasheet](https://ww1.microchip.com/downloads/en/DeviceDoc/50002687A.pdf).
-- Общие LM7805 5V и RET для датчика и MCU, 100nF bypass у датчика, OUT → 1k → PA7, 100nF PA7→RET; проверить наличие/номинал FILTER capacitor на модуле (ADR-0022). Не подавать OUT при обесточенном MCU. Установить и проверить при снятом питании.
+ATtiny404 SOIC-14, вид сверху, нумерация от метки против часовой стрелки. PB0=pin9/AIN11 (по последнему указанию пользователя; ранее PA7), VDD pin1, GND pin14. PA7=pin5/AIN7 и PA6=pin4/AIN6 свободны; PB1=pin8/AIN10 не назначен в прошивке. PB0/PB1 остаются резервом I2C в production, ADR-0021; изменение стенда не переносится автоматически на основную плату. PA0 pin10 UPDI, PB3 pin6 PWM, PB2 pin7 UART, PA1 pin11 VOUT, PA2 pin12 LED, PA3 pin13 button, PA4 pin2 VGS; прежний PA5 pin3 ADJ не читается. [Microchip datasheet](https://ww1.microchip.com/downloads/en/DeviceDoc/50002687A.pdf).
+- Общие LM7805 5V и RET для датчика и MCU, 100nF bypass у датчика, OUT → 1k → PB0 (ножка 9), 100nF PB0→RET; проверить наличие/номинал FILTER capacitor на модуле (ADR-0022). Не подавать OUT при обесточенном MCU. Установить и проверить при снятом питании.
 - IP+ к PSU+, IP− к плюсу нагрузки, минус нагрузки к RET. Не проводить силовой ток через breadboard; rated wires, terminals, fuse, independent limit. 20A маркировка IC не гарантирует 20A клемм/модуля. Нагрузка только с безопасным теплоотводом.
 - Не подключённый OUT плавает; номинальное показание не подтверждает наличие датчика.
 
@@ -32,3 +32,5 @@ Graphics optional in local venv (not on OPI):
 
 G opens/closes a separate resizable native Qt window, not pixels inside curses. Four linked real plots: OUT/TARGET + raw ADC min/max; I; P; effective PWM. Antialias and optional time-aware EMA tau0.18s for analog OUT/I/P; raw unsmoothed curves retained, target/PWM not filtered. No smoothing of saved JSONL. Break line on missing frames/boot/fault/clock discontinuity; source UTC age label, clock alignment required. Follow last 30s checkbox, untick for pan/zoom, history bounded 300s or 10000 frames. No interpolation across gaps, not oscilloscope. Qt window only reads local session file; --no-log cannot display graph. Child stdout/stderr in graphs.log, closing/reopening does not stop capture. Can replay old log using uart_graphs.py <path>. No mandatory Qt dependency for TUI.
 CI [49093053686](https://github.com/naked-singularity/charge-05/actions/runs/49093053686) PASS (25 Python tests incl current extension, graph series/smoothing/gaps, partial writes, launch; C host and AVR builds). Flash manual3896/4096 B, auto12/13.5 4046/4096 B, CAL LOCK2488B, static SRAM70/71B. No real Qt window/GPU/Wayland smoke test in this CI; actual sensor, timing, stack and physical calibration pending.
+
+13.12: перенос ACS712 с PA7 (5) на PB0 (9/AIN11). Если decoder уже обновлён для ACS712, повторное обновление axon или TUI не требуется: wire contract тот же. CI pending.

@@ -21,13 +21,14 @@ static uint8_t u_test_status;
 static void uart_init(void)
 {
     USART0.CTRLB=0;
-    PORTB.DIRCLR=PIN2_bm; /* required even when TXEN=1 */
+    PORTB.DIRCLR=PIN2_bm|PIN0_bm; /* TX open drain and ACS input */
     PORTB.OUTCLR=PIN2_bm;
     PORTB.PIN2CTRL=0; /* no 5 V pull-up, no inversion */
     PORTMUX.CTRLB &= (uint8_t)~1U; /* USART0 default: PB2 TX, PB3 RX unused */
-    PORTA.DIRCLR=PIN4_bm|PIN7_bm;
+    PORTA.DIRCLR=PIN4_bm;
     PORTA.PIN4CTRL=PORT_ISC_INPUT_DISABLE_gc;
-    PORTA.PIN7CTRL=PORT_ISC_INPUT_DISABLE_gc;
+    /* ACS712: PB0/AIN11, SOIC-14 pin 9. PB1 remains unassigned. */
+    PORTB.PIN0CTRL=PORT_ISC_INPUT_DISABLE_gc;
     USART0.CTRLA=0;
     USART0.CTRLC=USART_CHSIZE_8BIT_gc; /* async, 8N1 */
     USART0.BAUD=(uint16_t)((4UL*F_CPU+UART_BAUD/2)/UART_BAUD);

@@ -37,4 +37,4 @@ UART bridge/SSH обязательны; PlatformIO используется то
 
 TUI: `G` открывает/закрывает отдельное Qt окно графиков (опционально `--graphs` при запуске), `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
 
-ACS712-20A diagnostic: PA7/pin5, current/power EST and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).
+ACS712-20A diagnostic: PB0/pin9 (AIN11), current/power EST and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).

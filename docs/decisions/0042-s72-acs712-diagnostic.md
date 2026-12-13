@@ -7,3 +7,7 @@
 - Расчёт тока/мощности на Orange Pi в decoder, ratiometric nominal 100mV/A at5V, signed, current_calibrated=false до измерений zero/gain. Отдельная диагностика, не CC/OCP, не изменение защиты и не допуск к АКБ.
 - Qt/pyqtgraph окно запускается G/--graphs из TUI и читает уже сохранённый локальный JSONL. Не встраивать GPU/kitty/sixel без подтверждения терминала, не использовать второй UART/TCP reader; stdlib TUI независим от Qt, запись не зависит от окон. EMA только визуальная, raw + extrema сохранены. Пользователь может открыть существующий файл отдельно.
 - CI 49092939077 (firmware+decoder) и 49093053686 (весь код) PASS. 3896B manual /4046B autotest (50B free), static SRAM70/71B. 25 Python tests; Qt GUI rendering/actual ADC timing/stack and electrical validation open. No upload or physical test by assistant.
+
+## Уточнение 13.12: физический вход ACS712
+
+Последнее явное указание пользователя: ACS712-20A → PB0/AIN11, SOIC-14 ножка 9, I²C на стенде не нужен. Заменяет только PA7 в исходном решении выше. PB1 (8/AIN10) упомянут пользователем как вход для датчика, но назначение не определено однозначно; firmware его не конфигурирует. PA7 (5/AIN7) свободен на стенде. Production ADR-0021/0022 остаются без изменения. Не менять UART/ADC arithmetic/cadence/control. Всегда указывать физические номера ножек в инструкциях. CI pending, физический тест открыт.

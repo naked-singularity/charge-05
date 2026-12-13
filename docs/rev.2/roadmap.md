@@ -45,3 +45,5 @@
 13.12: [v4 load steps and power cycle](../measurements/2026-12-13-s72-adaptive-v4-load-steps.md) performed; prioritize faster bounded load-removal/recovery proposal, one variable heating load at12V, long HOLD and scope/thermal tests. High-load parallel strips deferred. TUI per-session directory.
 
 13.12: [ACS712-20A diagnostic and graphics](acs712-bench-monitor.md) implemented by user request, next zero/gain calibration and variable-load log. No new regulation or charging behavior.
+
+13.12: ACS712 bench pin changed to PB0 (9/AIN11) by user, same telemetry/algorithm. Next physical calibration.

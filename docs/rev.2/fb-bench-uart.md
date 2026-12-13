@@ -57,4 +57,4 @@ PA4/AIN4 (SOIC pin2) через последовательный 1k → FB_GATE 
 
 ## ACS712 extension (current firmware)
 
-[ADR-0042](../decisions/0042-s72-acs712-diagnostic.md): byte30 bit3 identifies word16 raw current ADC sum4 instead of ADJ mV. PA7/AIN7 pin5 replaces PA5 diagnostics, GATE retained. 32B/CRC/baud unchanged. **Update decoder on OPI before new firmware**; previous no-update statements are historical. See [setup](acs712-bench-monitor.md).
+[ADR-0042](../decisions/0042-s72-acs712-diagnostic.md): byte30 bit3 identifies word16 raw current ADC sum4 instead of ADJ mV. PB0/AIN11 pin9 replaces PA5 diagnostics (initial PA7/pin5 superseded), GATE retained. 32B/CRC/baud unchanged. **Update decoder on OPI before new firmware**; previous no-update statements are historical. See [setup](acs712-bench-monitor.md).

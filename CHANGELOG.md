@@ -30,3 +30,5 @@
 - TUI: exclusive per-launch report directories, custom --log basename inside session, no folder with --no-log. Record v4 load steps and shutdown; no MCU changes.
 
 - ACS712-20A diagnostic PA7, tagged former ADJ word, nominal signed current/power and raw ADC in JSONL. Optional Qt graphs with analog EMA, raw extrema and no duplicate TCP reader. Existing Adaptive v4/protections unchanged. CI PASS 3896/4046B.
+
+- ACS712 bench input moved from PA7 (5) to PB0 (9/AIN11); protocol unchanged, production pinout unchanged; document physical pin numbers.
