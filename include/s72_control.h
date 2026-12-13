@@ -246,32 +246,13 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     return next;
 }
 
-/* Button debounce and LED policy are pure functions for host testing. */
-typedef struct {
-    uint8_t stable, debounce, armed, held, long_sent;
-} Touch;
-static uint8_t touch_update(Touch *t, uint8_t raw, uint8_t ready)
+/* Stop-only button: accept the first asserted sample, block ARM until
+ * three consecutive released samples. Bounce can only prolong inhibition. */
+static uint8_t button_blocked(uint8_t *release, uint8_t pressed)
 {
-    // During startup, any high sample disarms until a debounced release.
-    if (!ready && raw) {
-        t->stable=1; t->armed=0; t->debounce=0;
-        t->held=0; t->long_sent=0;
-        return 0;
-    }
-    if (raw!=t->stable) {
-        if (++t->debounce<3) return 0;
-        t->debounce=0;
-        t->stable=raw;
-        if (raw) { t->held=0; t->long_sent=0; }
-        else {
-            uint8_t event=ready && t->armed && !t->long_sent;
-            t->armed=1; // only a debounced release re-arms
-            return event;
-        }
-    } else t->debounce=0;
-    if (!ready || !t->stable || !t->armed || t->long_sent) return 0;
-    if (++t->held>=90) { t->long_sent=1; return 2; }
-    return 0;
+    if (pressed) *release=3;
+    else if (*release) --*release;
+    return *release!=0;
 }
 
 enum { LED_IDLE, LED_REGULATING, LED_STABLE, LED_LIMIT,
@@ -287,21 +268,10 @@ static __attribute__((unused)) uint8_t auto_led_mode(uint8_t fault,
         return LED_LIMIT;
     return LED_REGULATING;
 }
-static uint8_t led_on(uint8_t mode, uint8_t phase)
+/* Telemetry mode remains independent of physical LED patterns. */
+static uint8_t led_healthy(uint8_t mode)
 {
-    uint8_t p=phase>=100U ? phase-100U : phase; /* phase is 0..199 */
-    switch (mode) {
-    case LED_IDLE: return phase<8; // 80ms every 2s in auto
-    case LED_REGULATING:
-        while (p>=20U) p-=20U;
-        return p<10U; // same 20-loop pattern
-    case LED_STABLE: return 1;
-    case LED_LIMIT: return phase<30 || (phase>=60 && phase<90);
-    case LED_OVERVOLT: return p<8 || (p>=16 && p<24);
-    case LED_LOW: return p<8 || (p>=16 && p<24) || (p>=32 && p<40);
-    default: return p<50; // retained fallback; not reached by Auto v4
-    }
+    return mode<LED_LIMIT;
 }
-
 
 #endif
