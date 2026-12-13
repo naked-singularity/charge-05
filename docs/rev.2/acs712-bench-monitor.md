@@ -37,3 +37,9 @@ CI [49093053686](https://github.com/naked-singularity/charge-05/actions/runs/490
 Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, clears history/counters and rotates recording without disconnecting. `--no-tunnel` if existing SSH tunnel. No new decoder update needed after relocation.
 
 13.12: [first ACS712 logs](../measurements/2026-12-13-s72-acs712-first-loads.md) quantify nominal zero offset, noise, and offline EMA. Simultaneous DMM reference pending; no accepted calibration or filter change yet.
+
+## Минимальная квалификация (по запросу пользователя 13.12)
+
+Цель стенда: практическая точность порядка ±0.1A, не метрологическая аттестация. Предложенные критерии, не production thresholds. Пользователь предпочитает номиналы в uF. Внешний RC: 1k от OUT, 2.2uF (225) на PB0 (SOIC14 pin9) к RET, прежние 0.1uF (104) можно оставить параллельно. Модульный FILTER не переделывать. Фактическую установку подтвердить. По фото выводы FILTER/OUT выглядят раздельными, номинал SMD неизвестен.
+
+12V, прогрев 2–3min; одна сессия, устойчивые участки по 30s: zero (гарантированно нет IP current), ~2.25A (gain), ~0.45A (independent check), ~0.1A (optional 120ohm rated 3–5W, 1.2W nominal), zero return. DMM simultaneously in series, record actual readings and segment order; rewire power off, appropriate fused current input/leads, no battery/inverter. If power cycled, wait stable after boot/hold. Zero and gain from raw sums, compare independent points without fitting them. Suggested pass: zero drift ≤0.05A, settled independent mean error ≤0.1A (prefer ≤0.05A at ~0.1A), filtered settled variation ≤0.05A pp; if missing low point, do not claim 0.1A discrimination verified. Host filtering only if needed (EMA 0.5–1s, retain raw), no auto-zero or protection change. High-current/temperature qualification separate later before charging use. No new implementation until reference measurements.
