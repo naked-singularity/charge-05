@@ -106,3 +106,5 @@ Software checks for372b080: [CI49158178719](https://github.com/naked-singularity
 [Two-strip 13V interruption](../measurements/2026-12-13-s72-two-strip-premature-connect.md): premature load change during baseline, not power limit. Wait for CONNECT prompt. Local monitor error visibility fix candidate4c373a0; no OPI/MCU update required.
 
 Monitor result visibility 4c373a0: [CI49159481148](https://github.com/naked-singularity/charge-05/actions/runs/49159481148) PASS. No host bridge or MCU changes, no physical GUI retest. Local client update only.
+
+[Stage4 accepted](../measurements/2026-12-13-s72-220k-two-strip-power-limit.md): two strips through13.5V, expected106.353W power stop at14.2V. Next stage5 supervised20min thermal dwell and warm removal; select13V on existing Load autotest for more margin, monitor temperature and independent I/P. No need to repeat full14.2V two-strip test; defer to CC/CP. Stage6 closure pending.

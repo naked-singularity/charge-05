@@ -38,3 +38,5 @@
 - Latest ADR-0048 status: stage3 accepted by user; recorded STOP/local takeover/LOW effective PWM0/restart; exact isolated lease timeout unmeasured. Proceed to supervised guided one-strip then two-strip loads within limits; no battery permission.
 
 - Latest user decision ADR-0049: project output budget105W, independent current ceiling10A, PSU target ceiling14.5V; battery target14.2V and guided loaded ceiling14.2V unchanged. Supersedes100W/6A host test limits. Do not infer validated continuous105W or modify MCU trip/OVP; no battery permission. Host diagnostic limits not standalone protection.
+
+- Latest FB gate: stage4 accepted after one-strip14.2V and two-strip13.5V tests; expected host106.353W abort at14.2V, not full loaded pass. Stage5 thermal still pending (recommend13V two strips with supervision and independent limits), then stage6. Active CC/CP future. No battery permission.

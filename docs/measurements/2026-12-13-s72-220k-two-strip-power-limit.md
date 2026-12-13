@@ -1,0 +1,14 @@
+# 13.12.2026 — two-strip FB dynamic load qualification, expected power guard
+
+Source archive s72-20261213-223200-392163-20261213-224020-230.zip, directly inspected, CRC valid. Rpar220k, Rlim470, R0=10k, firmware presumed unchanged (no readback). Session8518 frames, auto8235 frames/483.119303s (20:32:09.280405–20:40:12.399708 UTC). Two-strip test completed all three cycles at12/13/13.5V (9 complete cycles), then first14.2V cycle interrupted by host power guard. 10 CONNECT/LOADED,9 DISCONNECT/UNLOADED events. Summary FAILED, reason Power limit: 106.353 W, terminal sample persisted with stage LOADED, cycle1, voltage4/4. No sampled MCU FAULT/LIMIT, RX/TX errors or seq gaps. Host TX922→2305 (1383 increments, not MCU ACK count). VDD5074–5085mV. NTC no valid temperature.
+
+| Target V | Complete cycles | Loaded HOLD mean I mA | Peak I mA | Peak measured P mW | Connect/loaded minimum interval mV | Disconnect/unloaded maximum interval mV | Loaded HOLD sampled VOUT range mV |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+|12|3|6414.1|7116|84752|11856|12103|11957–12005|
+|13|3|6641.6|7140|92163|12887|13116|12966–12996|
+|13.5|3|6850.6|7403|99563|13383|13628|13467–13509|
+|14.2|0|not qualified|7546|106353|14075|not tested|not qualified|
+
+1024 loaded HOLD frames at each of12/13/13.5V (3072 total), all within±45mV. Complete REHOLD worst2.641877s. Interval extrema by load phase, not scope peaks; maximum full-auto interval14221mV. Current calibration extrapolated above2.1A; no independent DMM/current/scope data. 14.2V first cycle initially current~4A, HOLD reached, then final measured I7546mA and OUT14094mV, product106.353W; prior frame3916mA, 14094mV. Consistent with second strip connected separately, precise action not established. Last frame ADJUST/PWM2715 armed, no MCU fault. Next sample after47.059ms confirms target/PWM0 and disarmed, OUT14115mV, I7546mA; subsequent sample OUT10102mV, I5445mA (load still present, STOP is not isolation). Final passive10202mV, I0 after removal. Time between records is not guaranteed physical protection latency. Exceedance is expected host diagnostic action per ADR-0049, not failed FB. No active current/power regulation yet. Full14.2V two-strip dwell and disconnect not completed, and no 20min thermal dwell.
+
+User accepts load test. Stage4 CLOSED for supervised FB dynamic qualification: one strip through14.2V, two through13.5V, not qualified continuous105W or two-strip14.2V. Stage5 remains: 20min supervised thermal hold and warm load removal, recommend13V with two strips (previous peak92.163W gives more margin than13.5V peak99.563W), independent current/power and temperature observation, no overload. Existing guided test supports13V ceiling but repeats short cycles before final dwell; no code change needed. Active CC/CP limiting test at14.2V deferred to next stage, no guard relaxation. Stage6 final documentation still open. No firmware or hardware changes; no battery/inverter.
