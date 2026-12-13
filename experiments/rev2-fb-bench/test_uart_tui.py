@@ -7,7 +7,8 @@ from pathlib import Path
 
 from unittest.mock import Mock, patch
 from types import SimpleNamespace
-from uart_tui import Lines, State, MAX_LINE, validate, draw, run
+from uart_tui import (Lines, State, MAX_LINE, validate, draw, run, value_styles,
+                      make_colors, PALETTE, graph_rows, graph_grid)
 
 
 def row(seq=1, **changes):
@@ -63,11 +64,11 @@ class TUITest(unittest.TestCase):
     def test_adc_labels_at_minimum_terminal_width(self):
         class Screen:
             def __init__(self):
-                self.cells = [[' '] * 60 for _ in range(20)]
+                self.cells = [[' '] * 60 for _ in range(22)]
             def erase(self):
                 pass
             def getmaxyx(self):
-                return 20, 60
+                return 22, 60
             def addnstr(self, y, x, text, limit, attr):
                 for i, ch in enumerate(text[:limit]):
                     self.cells[y][x+i] = ch
@@ -75,7 +76,7 @@ class TUITest(unittest.TestCase):
                 pass
         s = State()
         s.link(True, "connected")
-        colors = dict.fromkeys(("title","dim","ok","warn","error","event","info"),0)
+        colors = dict.fromkeys(PALETTE,0)
         for extra, expected in [
             (dict(vdd_mv=5084,intref_sum=8049,adc_calibrated=False),
              "INTREF_SUM 8049"),
@@ -84,11 +85,13 @@ class TUITest(unittest.TestCase):
             screen = Screen()
             s.ingest(row(**extra), 0, None)
             draw(screen,s,"test",None,0,colors)
-            self.assertIn("ADC_SUM 9632","".join(screen.cells[7]))
-            self.assertIn(expected,"".join(screen.cells[7]))
+            self.assertIn("ADC_SUM 9632","".join(screen.cells[9]))
+            self.assertIn(expected,"".join(screen.cells[9]))
+            self.assertIn("TO HOLD:", "".join(screen.cells[6]))
+            self.assertIn("CONTROL VALUES", "".join(screen.cells[7]))
             if extra:
-                self.assertIn("CAL LOCK","".join(screen.cells[8]))
-                self.assertIn("5.084","".join(screen.cells[8]))
+                self.assertIn("CAL LOCK","".join(screen.cells[10]))
+                self.assertIn("5.084","".join(screen.cells[10]))
     def test_display_pause_continues_recording(self):
         screen = Mock()
         screen.getch.side_effect = [ord("p"), -1, ord("p"), ord("q")]
@@ -184,9 +187,94 @@ class TUITest(unittest.TestCase):
             summaries=[json.loads(p.read_text()) for p in Path(tmp).glob("*.summary.json")]
             self.assertCountEqual([x["status"] for x in summaries],["done","failed","telemetry gap/reset"])
             for item in summaries:
+                self.assertTrue(item["raw"].endswith("-auto.jsonl"))
+                self.assertTrue(item["hold"].endswith("-auto-hold.jsonl"))
                 self.assertTrue((Path(tmp)/item["raw"]).exists())
                 self.assertTrue((Path(tmp)/item["hold"]).exists())
             self.assertEqual(next(x for x in summaries if x["status"]=="done")["frames"],3)
+            self.assertEqual(len(list(Path(tmp).glob("*-auto.summary.json"))),3)
+            self.assertEqual(len(list(Path(tmp).glob("*-auto.jsonl"))),3)
+
+    def test_value_styles(self):
+        cases = [
+            (dict(mode="IDLE",target_mv=0,error_mv=None), "text","dim","dim"),
+            (dict(mode="ADJUST",error_mv=-83), "warn","warn","target"),
+            (dict(mode="ADJUST",error_mv=-25), "warn","target","target"),
+            (dict(mode="HOLD",error_mv=-45), "ok","target","target"),
+            (dict(mode="HOLD",error_mv=46), "ok","warn","target"),
+            (dict(mode="HOLD",fault="ADC",frozen=True), "error","error","dim"),
+        ]
+        for extra,out,error,target in cases:
+            r=validate(row(**extra))
+            styles=value_styles(r,True)
+            self.assertEqual((styles["out"],styles["error"],styles["target"]),(out,error,target))
+            self.assertEqual(set(value_styles(r,False).values()),{"dim"})
+        self.assertEqual(value_styles(validate(row(test_state="FAILED")),True)["mode"],"error")
+
+    def test_palette_fallback(self):
+        import curses
+        for n in (8,256):
+            with patch("uart_tui.curses.has_colors",return_value=True), \
+                 patch("uart_tui.curses.start_color"), patch("uart_tui.curses.use_default_colors"), \
+                 patch("uart_tui.curses.COLORS",n,create=True), patch("uart_tui.curses.COLOR_PAIRS",16,create=True), \
+                 patch("uart_tui.curses.init_pair") as init, patch("uart_tui.curses.color_pair",side_effect=lambda i:i<<8):
+                colors=make_colors()
+                self.assertEqual(set(colors),set(PALETTE))
+                self.assertEqual(init.call_count,len(PALETTE))
+                self.assertIn((list(PALETTE).index("warn")+1,PALETTE["warn"][n!=256],-1),
+                              [c.args for c in init.call_args_list])
+
+    def test_graph_window_and_gaps(self):
+        s=State()
+        s.link(True,"connected")
+        origin=datetime.datetime(2026,12,13,tzinfo=datetime.timezone.utc)
+        for i in range(401):
+            s.ingest(row(i,ts=(origin+datetime.timedelta(seconds=i/10)).isoformat()),i/10,None)
+        self.assertEqual(len(s.history),301)
+        self.assertEqual(s.total,401)
+        self.assertAlmostEqual(s.history[-1][0]-s.history[0][0],30)
+        grid=graph_grid([(0,{"v":0}),(30,{"v":100})],11,5,((1,lambda r:r["v"]),),0,100)
+        self.assertEqual(grid[0][-1],1)
+        self.assertEqual(grid[-1][0],1)
+        self.assertEqual(sum(sum(line) for line in grid),2)
+        s.ingest(row(402,ts=(origin+datetime.timedelta(seconds=40.2)).isoformat(),seq_gap=1),40.2,None)
+        self.assertEqual(len(s.history),1)
+        s.ingest(b"invalid",40.3,None)
+        self.assertEqual(len(s.history),0)
+        s.link(False,"closed")
+        self.assertEqual(len(s.history),0)
+
+    def test_graph_layout(self):
+        class Screen:
+            def __init__(self,h,w):
+                self.h,self.w=h,w
+                self.cells=[[" "]*w for _ in range(h)]
+            def erase(self): pass
+            def getmaxyx(self): return self.h,self.w
+            def addnstr(self,y,x,text,limit,attr):
+                self.assert_bounds(y,x)
+                for i,ch in enumerate(text[:limit]):
+                    self.cells[y][x+i]=ch
+            def assert_bounds(self,y,x):
+                assert 0<=y<self.h and 0<=x<self.w
+            def refresh(self): pass
+        s=State()
+        s.link(True,"connected")
+        s.ingest(row(),0,None)
+        for h,w,visible in ((22,60,False),(29,100,False),(30,90,True),(31,100,True),(44,170,True),(40,80,False)):
+            screen=Screen(h,w)
+            draw(screen,s,"local",None,0,dict.fromkeys(PALETTE,0))
+            text="\n".join("".join(line) for line in screen.cells)
+            self.assertEqual("HISTORY 30s" in text,visible)
+            self.assertEqual(bool(graph_rows(h,w,True)),visible)
+            self.assertIn("EVENT LOG",text)
+            self.assertIn("CONTROL VALUES",text)
+            self.assertIn("G graphs",text)
+            if visible:
+                self.assertIn("EFFECTIVE PWM  (%)",text)
+                self.assertIn("OUT o / TARGET +",text)
+        s.show_graphs=False
+        self.assertEqual(graph_rows(44,170,s.show_graphs),0)
 
     def test_scroll_and_snapshots(self):
         s = State()

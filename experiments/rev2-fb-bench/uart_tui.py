@@ -475,7 +475,7 @@ def make_colors():
 
 def graph_rows(h,w,enabled):
     # Seven fixed rows plus up to five extra plotting rows; leave log space.
-    return min(12,h-24) if enabled and w>=100 and h>=31 else 0
+    return min(12,h-23) if enabled and w>=90 and h>=30 else 0
 
 
 def graph_grid(history,width,height,series,lo,hi):
@@ -597,7 +597,7 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
                     put(y,x+9+j,char*(k-j),colors[style])
                     j=k
             put(19+plot_h,x+9,"-30s"+(" "*(width-8))+" now",colors["dim"])
-        panel(1,split-2,"OUT o / TARGET +  (V)",
+        panel(1,split-2,"OUT o / TARGET + / BOTH *  (V)",
               ((1,lambda r:r["out_mv"]),(2,lambda r:r["target_mv"] or None)),
               lo,hi,lambda v:f"{v/1000:.3f}",{1:("o","ok"),2:("+","target"),3:("*","text")})
         panel(split,w-split-1,"EFFECTIVE PWM  (%)",
