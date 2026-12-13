@@ -349,7 +349,8 @@ static void test_limit_model(void)
         int32_t q=9981L*256;
         uint8_t groups=0, cc=0,cp=0,band=0;
         uint32_t peak=0;
-        for(unsigned n=0;n<900;++n) {
+        unsigned duration=k==2?2500U:900U;
+        for(unsigned n=0;n<duration;++n) {
             q+=((int32_t)plant(d)*256-q)/4;
             mv=(uint16_t)(q/256);
             uint16_t raw=2048U+(uint16_t)(((uint32_t)mv*335U+2UL*resistance_mohm[k])/(4UL*resistance_mohm[k]));
@@ -362,7 +363,7 @@ static void test_limit_model(void)
                 if(region!=LIMIT_CV) s.settled=0;
                 groups=0;
             }
-            if(n>850) { cc|=region==LIMIT_CC; cp|=region==LIMIT_CP; band|=region==LIMIT_BAND; }
+            if(n>duration-50U) { cc|=region==LIMIT_CC; cp|=region==LIMIT_CP; band|=region==LIMIT_BAND; }
             assert(!sample_fault(mv,0));
             early=mv;
         }
