@@ -24,3 +24,5 @@ CI [49077183450](https://github.com/naked-singularity/charge-05/actions/runs/490
 Уточнение пользователя: LM7805 IN 22uF electrolytic, OUT 10uF low ESR polymer, ATtiny VDD 330nF ceramic. [Автотест и оптимизация](fb-autotest.md); не менять C между сопоставляемыми прогонами.
 
 [Физические ручные тесты v2 и анализ интервала PWM](../measurements/2026-12-13-s72-adaptive-v2-bench.md): 12V ~11–12s, upper step acceleration, 13.5V loaded HOLD 125s due to inferred 26–45mV acquisition gap. Proposed 15-loop first, adaptive wait thereafter, preserve physical qualification times. No code/threshold changes.
+
+Superseded by [Adaptive v3](adaptive-fb-v3.md) after user approval. v2 physical results retained.

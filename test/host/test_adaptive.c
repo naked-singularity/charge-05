@@ -37,19 +37,19 @@ static Result simulate(int adaptive,double tau,int shift,int load,unsigned noise
 {
     Control s={0}; uint8_t settled=0; uint16_t d=0;
     double v=plant(-shift)-load,peak=v;
+    const double period=adaptive ? AUTO_TICKS*.01175 : .235;
     for (unsigned k=1;k<=500;k++) {
         double eq=plant((int)d-shift)-load;
-        double early=eq+(v-eq)*exp(-.176/tau);
-        /* Same 235ms control interval as measured baseline. Sample extrema
-           within the model's monotonic first-order interval, not scope data. */
-        v=eq+(v-eq)*exp(-.235/tau);
+        double early=eq+(v-eq)*exp(-(period-ADAPT_LATE_LOOPS*.01175)/tau);
+        /* Sample extrema within monotonic first-order interval, not scope data. */
+        v=eq+(v-eq)*exp(-period/tau);
         if (v>peak) peak=v;
         uint16_t m=(uint16_t)lround(v+(int)(k%3==0?noise:0)-(int)(k%3==1?noise:0));
         uint16_t e=(uint16_t)lround(early+(int)(k%2?noise:0));
         assert(!sample_fault(m,0));
         if (adaptive) d=auto_next(&s,d,target,m,e);
         else d=baseline(&settled,d,target,m);
-        if ((adaptive?s.settled:settled)>=SETTLE_TICKS) return (Result){k,peak,d};
+        if (adaptive ? s.settled>=SETTLE_TICKS : settled>=3U) return (Result){k,peak,d};
     }
     return (Result){0,peak,d};
 }
@@ -63,9 +63,9 @@ int main(void)
         Result a=simulate(1,taus[i],shift,load,noise,12000);
         Result b=simulate(0,taus[i],shift,load,noise,12000);
         printf("tau=%.2f shift=%d load=%d noise=%u adaptive=%.3fs peak=%.1fmV baseline=%.3fs peak=%.1fmV\n",
-               taus[i],shift,load,noise,a.ticks*.235,a.peak,b.ticks*.235,b.peak);
+               taus[i],shift,load,noise,a.ticks*AUTO_TICKS*.01175,a.peak,b.ticks*.235,b.peak);
         fflush(stdout);
-        assert(a.ticks && b.ticks && a.ticks<b.ticks);
+        assert(a.ticks && b.ticks && a.ticks*AUTO_TICKS<b.ticks*20U);
         assert(a.peak<=12100);
     }
     /* Saturation and recovery: no learning from a clipped command. */
@@ -86,19 +86,33 @@ int main(void)
             double eq=13375+(duty-2949)*(reach?0.5:0.3);
             double ceil=reach?13530:13449;
             if (eq>ceil) eq=ceil;
-            double early=eq+(v-eq)*exp(-.176/.10);
-            v=eq+(v-eq)*exp(-.235/.10);
+            double early=eq+(v-eq)*exp(-(AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175/.10);
+            v=eq+(v-eq)*exp(-AUTO_TICKS*.01175/.10);
             uint16_t mv=(uint16_t)lround(v);
             assert(!sample_fault(mv,0));
             duty=auto_next(&s,duty,13500,mv,(uint16_t)lround(early));
             if (reach ? s.settled>=SETTLE_TICKS : duty==COUNTS) break;
         }
         printf("upper reach=%u ticks=%u time=%.3fs duty=%u V=%.2f settled=%u\\n",
-               reach,k,k*.235,duty,v,s.settled);
+               reach,k,k*AUTO_TICKS*.01175,duty,v,s.settled);
         fflush(stdout);
         assert(k<400);
         if (reach) assert(s.settled>=SETTLE_TICKS && v<=13525);
         else assert(duty==COUNTS && s.settled<SETTLE_TICKS);
     }
+    /* Observed slow acquisition gap, synthetic shallow plant. */
+    control_reset(&s);
+    uint16_t duty=3148;
+    double v=13458;
+    unsigned k;
+    for(k=1;k<=400;k++) {
+        double eq=13458+(duty-3148)*.05;
+        double early=eq+(v-eq)*exp(-(AUTO_TICKS-ADAPT_LATE_LOOPS)*.01175/.10);
+        v=eq+(v-eq)*exp(-AUTO_TICKS*.01175/.10);
+        duty=auto_next(&s,duty,13500,(uint16_t)lround(v),(uint16_t)lround(early));
+        if(s.settled>=SETTLE_TICKS) break;
+    }
+    printf("acquisition gap ticks=%u time=%.3fs duty=%u V=%.2f\\n",k,k*AUTO_TICKS*.01175,duty,v);
+    assert(k<400 && v<=13525 && duty<COUNTS);
     puts("Adaptive synthetic model regression PASS");
 }

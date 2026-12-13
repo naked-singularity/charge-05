@@ -39,8 +39,8 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #define LAST_MV 13500U
 #define ENTER_MV 25U /* acquisition window */
 #define EXIT_MV 45U /* hold hysteresis */
-#define SETTLE_TICKS 3U /* consecutive control samples in acquisition window */
-#define AUTO_TICKS 20U /* >=200ms delay + ADC overhead */
+#define SETTLE_TICKS 4U /* 45 fast loops from first to fourth qualified sample, v2: 40 */
+#define AUTO_TICKS 15U /* ~176ms, measured fast-loop cadence ~11.77ms */
 #define ADAPT_LATE_LOOPS 5U /* compare final two samples ~60ms apart */
 #define ADAPT_STABLE_MV 30U
 #define ADAPT_NOISE_MV 24U
@@ -87,7 +87,7 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 {
     return mv>target ? mv-target : target-mv;
 }
-/* Adaptive FB v2. RAM-only local response, not a plant identification or
+/* Adaptive FB v3. RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
 typedef struct {
     uint16_t prev_duty, prev_mv;
@@ -112,7 +112,8 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
        inferred from a high PWM or a small error. Separate evidence from
        single-step slope pairs (valid=1 vs accumulated window valid=2). */
     uint8_t upper=stable && mv>=ADAPT_UPPER_MV && mv<target &&
-        error>EXIT_MV && error<=250U && duty<COUNTS;
+        error>ENTER_MV && error<=250U && duty<COUNTS &&
+        (error>EXIT_MV || s->settled<SETTLE_TICKS);
     if (upper) {
         s->flat=0;
         if (s->valid==2U) {
@@ -186,6 +187,9 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
     if (step>cap) step=cap;
     if (upper) {
         uint8_t probe=(uint8_t)(1U<<s->boost);
+        /* Acquisition gap: keep earned low-response acceleration, but cap
+           at four counts near target. Already-HOLD remains unchanged. */
+        if (error<=EXIT_MV && probe>4U) probe=4U;
         if (step<probe) step=probe;
     }
     uint16_t next;

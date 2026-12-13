@@ -33,8 +33,11 @@ int main(void)
         }
     }
     Control s={0};
-    for (int i=0;i<3;i++) assert(auto_next(&s,1500,12000,11980,11980)==1500);
-    assert(s.settled==3);
+    for (unsigned i=0;i<SETTLE_TICKS;i++) {
+        assert(auto_next(&s,1500,12000,11980,11980)==1500);
+        assert(s.settled==i+1);
+    }
+    assert(s.settled==SETTLE_TICKS);
     assert(auto_next(&s,1500,12000,11960,11960)==1500);
     assert(auto_next(&s,1500,12000,11954,11954)==1501 && !s.settled);
     assert(auto_next(&s,1500,0,12000,12000)==0);
@@ -75,6 +78,19 @@ int main(void)
     assert(s.boost==3);
     uint16_t old=d; d=auto_next(&s,d,13500,13480,13480);
     assert(d==old && !s.boost); // within HOLD acquisition, not an extra probe
+    /* 26–45mV gap: carry earned evidence, bounded to four counts. */
+    control_reset(&s); d=3100;
+    for (unsigned i=0;i<16;i++) d=auto_next(&s,d,13500,13458,13458);
+    assert(s.boost>=2);
+    old=d; d=auto_next(&s,d,13500,13458,13458);
+    assert(d-old==4);
+    old=d; d=auto_next(&s,d,13500,13458,13400);
+    assert(d==old && !s.boost && !s.valid);
+    control_reset(&s);
+    for (unsigned i=0;i<SETTLE_TICKS;i++) assert(auto_next(&s,3100,13500,13480,13480)==3100);
+    assert(s.settled==SETTLE_TICKS);
+    for (unsigned i=0;i<20;i++) assert(auto_next(&s,3100,13500,13458,13458)==3100);
+    assert(s.settled==SETTLE_TICKS && !s.boost);
     control_reset(&s); d=2949;
     for (unsigned i=0;i<15;i++) d=auto_next(&s,d,13500,13449,13449);
     old=d; d=auto_next(&s,d,13500,13449,13400);
@@ -130,8 +146,8 @@ int main(void)
     assert(touch_update(&edge,0,1)==1);
     assert(auto_led_mode(0,0,11800,0,0)==LED_IDLE);
     assert(auto_led_mode(0,12000,11980,1500,0)==LED_REGULATING);
-    assert(auto_led_mode(0,12000,11980,1500,3)==LED_STABLE);
-    assert(auto_led_mode(0,12000,11940,1500,3)==LED_STABLE); // until next control sample
+    assert(auto_led_mode(0,12000,11980,1500,SETTLE_TICKS)==LED_STABLE);
+    assert(auto_led_mode(0,12000,11940,1500,SETTLE_TICKS)==LED_STABLE); // until next control sample
     assert(auto_led_mode(0,12000,11940,1500,0)==LED_REGULATING);
     assert(auto_led_mode(0,12000,12100,0,0)==LED_LIMIT);
     assert(auto_led_mode(0,13500,13200,COUNTS,0)==LED_LIMIT);

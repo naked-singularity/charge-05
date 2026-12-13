@@ -73,4 +73,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0038 | [S72: автоматический тестовый профиль](0038-s72-autotest.md) | implemented; CI/physical qualification открыта |
 
+| ADR-0039 | [S72: Adaptive FB v3, 15-loop cadence](0039-s72-adaptive-fb-v3.md) | implemented; CI/physical qualification открыта |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

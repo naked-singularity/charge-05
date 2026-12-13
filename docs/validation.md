@@ -91,3 +91,5 @@
 
 - CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/49078511486) on 60ed75b PASS, all host C incl autotest 12/13.5, UART flags, 24+2 models, 17 Python tests, shell/link checks, AVR. Main 3622/4096 Flash (−128 vs v2 3750), 70/256 static SRAM; CAL LOCK 2394/70; auto12 3982/71, auto13.5 4000/71, default auto12 rebuilt before artifact [16660917029](https://github.com/naked-singularity/charge-05/actions/runs/49078511486/artifacts/16660917029). First CI 49078361444 failed only upper size (4126B); 49078471335 failed stale test assertion on CAL byte incl new state flags, fixed 60ed75b; final pass. Arithmetic exact for ADC domain, no algorithm change. Runtime stack/actual auto sequence and report integration with OPI not physically verified.
 - 13.12: [Adaptive v2 — физические прогоны и анализ интервала PWM](measurements/2026-12-13-s72-adaptive-v2-bench.md); partial manual Adaptive v2 qualification only, exact HEX not established; no TEST_START/END in logs. Interval proposal only, no new build.
+
+- Adaptive v3: host timing/upper gap and 15-loop models updated; CI pending. No physical validation.

@@ -2,7 +2,7 @@
 
 ## Актуальная рабочая конфигурация
 
-- Основной s72-uart и отдельный s72-autotest, Adaptive FB v2 ([описание](rev.2/adaptive-fb-v2.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
+- Основной s72-uart и отдельный s72-autotest, Adaptive FB v3 ([описание](rev.2/adaptive-fb-v3.md)), прежний Auto v4 baseline [3d364df](https://github.com/naked-singularity/charge-05/commit/3d364df40264fa5589d3c9212e32cd8813056321), ADR-0035. Старые профили и отдельные клиенты мониторинга удалены; история до очистки c0af0b8 сохранена.
 - Стенд: R0=10k, Rlim=2.2k, gate RC 10k/10k/10uF, PA3 active-low кнопка, PA1 6.8k/2.2k/100nF, INTREF=2498, gain Q14=16262, offset=-20mV, CAL=1. UART v2, 9600; ADC, PWM, пороги 8/13.8V и 12–13.5V без изменения; adaptive FB вместо Auto v4.
 - Мониторинг: UART bridge → SSH → uart_tui.py --snapshots, TO HOLD/REHOLD и sidecar JSONL. Действующая настройка UART0/OPI не требует переустановки.
 - Baseline CI 49044037575 PASS, 3048 B Flash/70 B static SRAM. Adaptive v2 optimized CI 49078511486 PASS, main 3622 B Flash/70 B static SRAM; авто12 3982 B/71 B, авто13.5 4000 B/71 B; v1 CI 49044999983 PASS (3516 B Flash); [проверки](validation.md). Частичная стендовая проверка Adaptive v1 выполнена: [Adaptive v1 — два стендовых прогона](measurements/2026-12-13-s72-adaptive-v1-bench.md).
@@ -96,3 +96,5 @@
 
 - CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/49078511486) on 60ed75b PASS, all host C incl autotest 12/13.5, UART flags, 24+2 models, 17 Python tests, shell/link checks, AVR. Main 3622/4096 Flash (−128 vs v2 3750), 70/256 static SRAM; CAL LOCK 2394/70; auto12 3982/71, auto13.5 4000/71, default auto12 rebuilt before artifact [16660917029](https://github.com/naked-singularity/charge-05/actions/runs/49078511486/artifacts/16660917029). First CI 49078361444 failed only upper size (4126B); 49078471335 failed stale test assertion on CAL byte incl new state flags, fixed 60ed75b; final pass. Arithmetic exact for ADC domain, no algorithm change. Runtime stack/actual auto sequence and report integration with OPI not physically verified.
 - 13.12: [Adaptive v2 — физические прогоны и анализ интервала PWM](measurements/2026-12-13-s72-adaptive-v2-bench.md); 8283 frames, no fault/gap, VDD5089–5096mV. 1010 selected step pairs, +15 vs +20 residual <=30mV in all; at +10 30/57 steep-region samples >30mV. Proposal 15-loop first, adaptive wait later, preserve qualification times, fix upper gap separately. No code changes.
+
+- 13.12: Adaptive v3 implemented ADR-0039, 15 loops, 4 HOLD samples, upper acquisition gap bounded <=4 counts, autotest timing preserved. CI pending, next physical autotest. [Details](rev.2/adaptive-fb-v3.md).

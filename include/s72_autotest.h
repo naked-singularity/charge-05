@@ -9,12 +9,15 @@
 #endif
 /* Default is 12V only, to avoid overvolting an unqualified LED load.
  * Three ramps; intermediate/final idle, then optional 100mV staircase.
- * Control tick >=200ms; no blocking delays. */
+ * Durations rounded up in control ticks from v2 fast-loop budgets. */
 enum { TEST_READY, TEST_RUNNING, TEST_DONE, TEST_FAILED };
 #define TEST_LAST_STAGE (5U+(S72_TEST_MAX_MV-FIRST_MV)/100U)
-#define TEST_IDLE_TICKS 10U
-#define TEST_HOLD_TICKS 40U
-#define TEST_TIMEOUT_TICKS 260U
+/* Idle starts at stage entry; HOLD counts first sample as one.
+ * Preserve at least 200 idle loops, 780 loops from first HOLD to
+ * next target (v2 39*20), and timeout >=5200 loops. */
+#define TEST_IDLE_TICKS ((200U+AUTO_TICKS-1U)/AUTO_TICKS)
+#define TEST_HOLD_TICKS (1U+(780U+AUTO_TICKS-1U)/AUTO_TICKS)
+#define TEST_TIMEOUT_TICKS ((5200U+AUTO_TICKS-1U)/AUTO_TICKS)
 typedef struct { uint8_t stage; uint16_t age; uint8_t held; } TestRun;
 static __attribute__((noinline)) uint16_t test_target(uint8_t stage)
 {

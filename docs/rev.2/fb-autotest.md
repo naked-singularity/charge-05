@@ -20,3 +20,7 @@
 ## Результат сборки
 
 CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/49078511486) on 60ed75b PASS, all host C incl autotest 12/13.5, UART flags, 24+2 models, 17 Python tests, shell/link checks, AVR. Main 3622/4096 Flash (−128 vs v2 3750), 70/256 static SRAM; CAL LOCK 2394/70; auto12 3982/71, auto13.5 4000/71, default auto12 rebuilt before artifact [16660917029](https://github.com/naked-singularity/charge-05/actions/runs/49078511486/artifacts/16660917029). First CI 49078361444 failed only upper size (4126B); 49078471335 failed stale test assertion on CAL byte incl new state flags, fixed 60ed75b; final pass. Arithmetic exact for ADC domain, no algorithm change. Runtime stack/actual auto sequence and report integration with OPI not physically verified.
+
+## Adaptive v3 timing
+
+[ADR-0039](../decisions/0039-s72-adaptive-fb-v3.md): 15-loop control tick, 4 HOLD acquisition samples, IDLE 14 ticks, HOLD 53 samples, timeout 347 ticks. Durations retained in fast loops, earlier v2 counts above historical. No decoder or bridge update required after v2 autotest-capable decoder installed.
