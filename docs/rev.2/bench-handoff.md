@@ -112,3 +112,7 @@ Monitor result visibility 4c373a0: [CI49159481148](https://github.com/naked-sing
 ## Current checkpoint — 13.12.2026
 
 All six FB milestone gates accepted within tested scope. [Thermal report](../measurements/2026-12-13-s72-220k-thermal-dwell.md), [intermediate baseline](fb-intermediate-baseline.md) and reference branch `checkpoint/fb-v5-20261213`. Next session user-directed algorithm tuning, then current-control stage. No additional physical tests requested now; preserve limits and distinguish unverified items. No firmware or hardware changes.
+
+## Follow-up after R0 change
+
+[ADR-0050](../decisions/0050-fb-lower-target-lean-telemetry.md), [new unloaded auto](../measurements/2026-12-13-s72-r0-15k-145v-autotest.md): actual R0=14.9k nominal15k, passive8.94V; frozen checkpoint retains old10k. User wants lean UART on axon and remove arbitrary 12V startup. Proposed bench FIRST10V and production V_BAT/current-based start, protocol range change separate. Candidate feature/uart-lean-v3 awaiting CI/size/physical gate; no battery/inverter, no altered limits. Use actual modified PSU measurements, not original adjustment range as current capability.
