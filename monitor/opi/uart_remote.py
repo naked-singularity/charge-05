@@ -1,17 +1,26 @@
 """OPI-side supervised test sequencer; MCU retains all safety limits."""
 ARM, STOP = 27, 29
 FIRST, LAST = 12000, 14500
+FIRST_V4 = 10000
+
+def first_target(version):
+    return FIRST_V4 if version == 4 else FIRST
 KEEPALIVE, CLIENT_TIMEOUT, DATA_TIMEOUT = .30, 1.5, .75
 STAGE_TIMEOUT, HOLD_SECONDS, IDLE_SECONDS = 65., 9.2, 2.5
 
 
-def target_code(mv):
-    if type(mv) is not int or (mv and not FIRST <= mv <= LAST) or mv % 100:
+def target_code(mv, version=3):
+    if type(mv) is not int or (mv and not first_target(version) <= mv <= LAST) or mv % 100:
         raise ValueError("invalid target")
-    return 0 if not mv else 1+(mv-FIRST)//100
+    return mv//100 if version == 4 else 0 if not mv else 1+(mv-FIRST)//100
 
 
-def packet(code):
+def packet(code, version=3):
+    if version == 4:
+        if type(code) is not int or not (code in (0, ARM, STOP) or 100 <= code <= 145):
+            raise ValueError("invalid command")
+        code = {ARM: 240, STOP: 241}.get(code, code)
+        return bytes((0xa7, code, code ^ 255))
     if type(code) is not int or not (0 <= code <= ARM or code == STOP):
         raise ValueError("invalid command")
     return bytes((0xa6, code, code ^ 255))
@@ -191,6 +200,7 @@ class Remote:
         self.test_kind = None
         self.load_fields = {}
         self.load_tx_start = 0
+        self.version = 3
 
     def fresh(self, now):
         r = self.last
@@ -201,7 +211,7 @@ class Remote:
     def tx(self, code, now):
         self.tx_count += 1
         self.last_code = code
-        if self.send(packet(code)) is False:
+        if self.send(packet(code,self.version)) is False:
             self.tx_errors += 1
         self.last_tx = now
 
@@ -235,6 +245,8 @@ class Remote:
             return
         if line == b"STOP":
             if self.fresh(now) or self.owner is owner:
+                if self.owner is None:
+                    self.version = self.last.get("wire_version",3)
                 self.finish("Operator STOP", now)
             return
         parts = line.split(b" ")
@@ -244,13 +256,13 @@ class Remote:
         if len(parts[1])!=5 or not parts[1].isdigit():
             return
         mv=int(parts[1])
-        if is_load and (mv>LOAD_MAX_MV or not self.last or not load_current_valid(self.last)):
+        if is_load and (mv<FIRST or mv>LOAD_MAX_MV or not self.last or not load_current_valid(self.last)):
             self.note="Rejected: load ceiling/current measurement"
             return
         try:
             if not mv:
                 raise ValueError()
-            target_code(mv)
+            target_code(mv,self.last.get("wire_version",3) if self.last else 3)
         except ValueError:
             self.note = "Rejected: invalid target"
             return
@@ -267,13 +279,15 @@ class Remote:
             return
         self.owner, self.last_client, self.phase, self.since = owner, now, "ARMING", now
         self.held, self.index, self.acked = None, 0, False
-        self.stages = ([FIRST,0,FIRST,0,FIRST] + list(range(FIRST+100,mv+1,100)) + [0]
+        self.version = self.last.get("wire_version",3)
+        first = first_target(self.version)
+        self.stages = ([first,0,first,0,first] + list(range(first+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
         self.load=LoadTest(int(parts[2]),mv,now) if is_load else None
         self.load_fields={}
         self.load_tx_start=self.tx_errors
         self.test_kind="load" if is_load else "voltage" if self.stages is not None else None
-        self.desired=0 if is_load else FIRST if self.stages is not None else mv
+        self.desired=0 if is_load else first if self.stages is not None else mv
         self.auto_state="RUNNING" if self.stages is not None or is_load else None
         if self.auto_state=="RUNNING":
             self.events.append("TEST_START")
@@ -308,7 +322,7 @@ class Remote:
             self.finish("Stage timeout",now)
             return
         if now-self.last_tx>=KEEPALIVE:
-            self.tx(target_code(self.desired),now)
+            self.tx(target_code(self.desired,self.version),now)
 
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
@@ -317,14 +331,14 @@ class Remote:
             self.phase="IDLE"
             self.note += " | PWM 0 confirmed"
         if self.owner is not None:
-            if gap or row["boot"] or row["fault"]!="NONE" or row.get("seq_gap") or not row.get("remote_capable"):
+            if gap or row.get("wire_version",3)!=self.version or row["boot"] or row["fault"]!="NONE" or row.get("seq_gap") or not row.get("remote_capable"):
                 self.finish("MCU fault, reset or telemetry gap",now)
             elif any(x in row["event"] for x in ("TOUCH_SHORT","TOUCH_LONG")):
                 self.finish("Local button took priority",now,transmit=self.phase=="ARMING")
             elif self.phase=="ARMING" and row.get("remote_armed"):
                 self.phase,self.since,self.note="ACTIVE",now,"Remote armed"
                 self.acked=False
-                self.tx(target_code(self.desired),now)
+                self.tx(target_code(self.desired,self.version),now)
             elif self.phase=="ACTIVE":
                 if row["target_mv"]==self.desired:
                     self.acked=True
@@ -347,7 +361,7 @@ class Remote:
                             self.note=self.load.prompt()
                             if target is not None:
                                 self.desired,self.since,self.acked=target,now,False
-                                self.tx(target_code(target),now)
+                                self.tx(target_code(target,self.version),now)
                 elif self.stages is not None:
                     if row["mode"]=="LIMIT":
                         self.finish("Actuator LIMIT",now)
@@ -366,7 +380,7 @@ class Remote:
                             else:
                                 self.desired,self.held,self.since,self.acked=self.stages[self.index],None,now,False
                                 self.note=f"Auto stage {self.index+1}/{len(self.stages)}: {self.desired} mV"
-                                self.tx(target_code(self.desired),now)
+                                self.tx(target_code(self.desired,self.version),now)
         if row.get("remote_capable"):
             row["load_test_capable"]=True
             row["remote_host"],row["remote_note"]=self.phase,self.note
