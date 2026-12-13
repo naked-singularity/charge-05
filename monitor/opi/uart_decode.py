@@ -10,6 +10,10 @@ SYNC = b"\xa5\x5a"
 SIZE = 27
 SYNC_V2 = b"\xa5\x5b"
 SIZE_V2 = 32
+SYNC_V3 = b"\xa5\x5c"
+SIZE_V3 = 30
+# Matches the active s72-uart build; new INTREF calibration requires decoder update.
+INTREF_MV_V3 = 2498
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL")
 FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC")
 EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM", "TEST_START", "TEST_END")
@@ -45,7 +49,7 @@ class FrameParser:
             del buf[:i]
             if len(buf) < 2:
                 return
-            size = {0x5a: SIZE, 0x5b: SIZE_V2}.get(buf[1])
+            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3}.get(buf[1])
             if size is None:
                 del buf[:1]
                 continue
@@ -80,6 +84,13 @@ def ntc_estimate(raw):
     return round(resistance), round(temp * 1000) if -40 <= temp <= 125 else None
 
 def decode(payload):
+    v3 = len(payload) == SIZE_V3 - 3
+    if v3:
+        ref, flags = struct.unpack("<HB", payload[24:])
+        vdd = (INTREF_MV_V3 * 16368 + ref // 2) // ref if 0 < ref < 16368 else 65535
+        if not 4500 <= vdd <= 5500:
+            vdd = 65535
+        payload = payload[:24] + struct.pack("<HHB", vdd, ref, flags)
     seq, tick, mv, target, duty, raw, gate, adj, lo, hi, mode, fault, events, settled = struct.unpack("<10H4B", payload[:24])
     valid = lambda v: None if v == 65535 else v
     v = valid(mv)
@@ -96,7 +107,7 @@ def decode(payload):
     ntc = calibrated is not None and bool(calibrated & 16)
     ntc_sum = valid(gate) if ntc else None
     ntc_ohm, temp_mc = ntc_estimate(ntc_sum) if not fault and not mode & 128 else (None, None)
-    return dict(ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
+    return dict(wire_version=3 if v3 else 2 if calibrated is not None else 1, ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
                 current_adc_sum=current_sum, current_ma=current_ma,
                 power_mw=power_mw, current_calibrated=True if acs else None,
                 current_calibration_id=ACS_CALIBRATION_ID if acs else None,
@@ -121,12 +132,22 @@ def decode(payload):
 class RecordEncoder:
     def __init__(self):
         self.previous = None
+        self.previous_v3 = None
 
     def encode(self, payload):
         row = decode(payload)
         seq = row["seq"]
         row["seq_gap"] = None if self.previous is None else (seq - self.previous - 1) & 65535
         self.previous = seq
+        if row["wire_version"] == 3:
+            prev = self.previous_v3
+            if prev is not None and row["seq_gap"] == 0 and not row["boot"] and not prev["boot"]:
+                for field, label in (("target_mv", "TARGET"), ("pwm_counts", "PWM")):
+                    if row[field] != prev[field]:
+                        row["event"].append(label)
+            self.previous_v3 = row
+        else:
+            self.previous_v3 = None
         row["ts"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
         return json.dumps(row, separators=(",", ":"))
 
