@@ -27,3 +27,5 @@ I_branch = ток Charge-05, I_bat_net = I_branch + I_inverter_charge - I_load (
 
 ## Дополнительное требование 2026-12-07
 [Минимизация газовыделения без недозаряда](low-gassing-charge-discussion.md): новая цель пользователя, предложения по адаптивной absorption/температуре/float, ограничения параллельного инвертора, безопасность и проверка. ADR-0025 и аппаратный объём неизменны.
+
+**Latest decision:** [ADR-0049](../decisions/0049-rev2-105w-10a-envelope.md) supersedes earlier 100W budget and current-ceiling proposals: Pmax105W, Imax10A, V_PSU target ceiling14.5V, V_BAT target ceiling14.2V. Future current target constrained by min(Imax, available power / V_PSU), auxiliary allowance and uncertainty/thermal margin to be designed; no implementation of charging loop yet.

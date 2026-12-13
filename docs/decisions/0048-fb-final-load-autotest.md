@@ -11,3 +11,5 @@ Stages1/2 CLOSED: user confirmed nominal220k installation and [post-change autot
 Stage3 CLOSED by user acceptance; [fail-safe report](../measurements/2026-12-13-s72-220k-failsafe.md). Recorded evidence and limitations preserved. Next stage4 loads, stage5 thermal, stage6 closure.
 
 First physical guided one-strip test [passed](../measurements/2026-12-13-s72-220k-one-strip-load.md): 12 cycles, 4.155A peak estimate, worst sag−126mV/overshoot+93mV, max REHOLD1.937s, no faults/errors. Two-strip/thermal pending; no change to guards.
+
+**Superseded host limits:** [ADR-0049](0049-rev2-105w-10a-envelope.md) replaces6A/100W guard with10A/105W; loaded test ceiling14.2V and all MCU voltage safety limits unchanged. Old-guard stop [recorded](../measurements/2026-12-13-s72-two-strip-6a-stop.md).

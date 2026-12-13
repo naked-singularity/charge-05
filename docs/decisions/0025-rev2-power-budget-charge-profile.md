@@ -15,3 +15,5 @@
 
 ## Проверка
 Проверены арифметика мощности/токов, соответствие решения источникам репозитория. Новых физических измерений, firmware build, квалификации повышенного диапазона нет. Этап 4 частично согласован; конкретные напряжения/токовый потолок/таймеры/реакции/FB остаются открытыми. Пины, код Rev.1.1, аппаратный объём и жизненный цикл не изменены.
+
+**Superseded budget/current proposal:** [ADR-0049](0049-rev2-105w-10a-envelope.md) records later explicit user decision P_BUDGET105W, I_cap10A, V_PSU target ceiling14.5V, V_BAT max target14.2V. Historical calculations above retained as history. Future CC/CV/Float design and qualification still open.

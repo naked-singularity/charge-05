@@ -36,3 +36,5 @@
 - Latest ADR-0048 status: user confirmed Rpar220k installed, clean post-change auto14.5V passed, stages1/2 closed. Next stage3 fail-safe before guided loads; no change to firmware, OVP or battery permission.
 
 - Latest ADR-0048 status: stage3 accepted by user; recorded STOP/local takeover/LOW effective PWM0/restart; exact isolated lease timeout unmeasured. Proceed to supervised guided one-strip then two-strip loads within limits; no battery permission.
+
+- Latest user decision ADR-0049: project output budget105W, independent current ceiling10A, PSU target ceiling14.5V; battery target14.2V and guided loaded ceiling14.2V unchanged. Supersedes100W/6A host test limits. Do not infer validated continuous105W or modify MCU trip/OVP; no battery permission. Host diagnostic limits not standalone protection.

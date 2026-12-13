@@ -96,3 +96,5 @@ Load autotest software: [CI49148948257](https://github.com/naked-singularity/cha
 [Stage3 accepted](../measurements/2026-12-13-s72-220k-failsafe.md): next stage4 guided Load autotest, one heating strip first, then two parallel with integrated thermal dwell; preserve safety limits. No repeat unloaded auto or firmware upload required.
 
 [One-strip guided test passed](../measurements/2026-12-13-s72-220k-one-strip-load.md). Next two strips parallel and integrated thermal dwell; current guard6A unchanged. User already running second test. One strip peak4.155A estimated; no guarantee two stay within6A. No reflash.
+
+Latest [ADR-0049](../decisions/0049-rev2-105w-10a-envelope.md): two-strip attempt hit old6A guard; updated host envelope10A/105W, no AVR changes. Repeat two-strip test within independently limited load/current/power; do not raise guard again merely to pass. Stop on excessive heating/instability, no battery/inverter. [Report](../measurements/2026-12-13-s72-two-strip-6a-stop.md).
