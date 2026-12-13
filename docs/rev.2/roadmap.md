@@ -26,4 +26,4 @@
 
 13.12: [первые физические прогоны Adaptive v1](../measurements/2026-12-13-s72-adaptive-v1-bench.md): частично подтверждены 12V/RESET, 13.5V loaded LIMIT. Следующий раунд — согласовать v2 (устойчивость к шуму, низкая крутизна и диагностика насыщения), отдельно проверить headroom R0/Rlim, DMM и нагрузку. Без изменений firmware/hardware/thresholds.
 
-13.12: [Adaptive FB v2](adaptive-fb-v2.md) реализован после указания пользователя, CI/bench pending. Rlim и production BOM не изменены. Рекомендации по минимальной развязке LM7805/MCU там же.
+13.12: [Adaptive FB v2](adaptive-fb-v2.md) реализован после указания пользователя, CI PASS, bench pending. Rlim и production BOM не изменены. Рекомендации по минимальной развязке LM7805/MCU там же.
