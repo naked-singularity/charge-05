@@ -99,4 +99,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0052 | [Lower bench target and UART v4](0052-s72-lower-range-v4.md) | implemented on feature only, CI PASS, physical validation open |
 
+| ADR-0053 | [Guarded unloaded dead-zone preload](0053-s72-dead-zone-preload.md) | experimental implementation; physical qualification open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
