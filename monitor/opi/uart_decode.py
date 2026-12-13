@@ -13,6 +13,13 @@ MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL")
 FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC")
 EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM", "TEST_START", "TEST_END")
 
+# S72 bench ACS712-20A on PB0, pin 9, measured 2026-12-13.
+# Specific to the installed sensor; requalify if it is replaced.
+# See docs/measurements/2026-12-13-s72-acs712-calibration.md.
+ACS_ZERO_SUM = 2048
+ACS_COUNTS_PER_AMP = 83.75
+ACS_CALIBRATION_ID = "s72-acs712-20261213"
+
 def crc8(data):
     crc = 0
     for b in data:
@@ -66,16 +73,17 @@ def decode(payload):
     v = valid(mv)
     vdd, ref, calibrated = struct.unpack("<HHB", payload[24:]) if len(payload)==29 else (65535,65535,None)
     # v2 extension bit3 changes only the former ADJ word's meaning.
-    # Ratiometric 20A ACS712 at nominal 100mV/A @5V: four 10-bit ADCs.
-    # These are uncalibrated estimates, not measured zero/gain or protection.
+    # Ratiometric ACS712: four 10-bit ADCs, calibrated for the bench sensor.
+    # Diagnostic only; not MCU feedback or protection.
     acs = calibrated is not None and bool(calibrated & 8)
     current_sum = valid(adj) if acs else None
-    current_ma = (round((current_sum - 2046) * 50000 / 4092)
+    current_ma = (round((current_sum - ACS_ZERO_SUM) * 1000 / ACS_COUNTS_PER_AMP)
                   if current_sum is not None and 0 < current_sum < 4092
                   and not fault and not mode & 128 else None)
     power_mw = round(v * current_ma / 1000) if v is not None and current_ma is not None else None
     return dict(current_adc_sum=current_sum, current_ma=current_ma,
-                power_mw=power_mw, current_calibrated=False if acs else None,
+                power_mw=power_mw, current_calibrated=True if acs else None,
+                current_calibration_id=ACS_CALIBRATION_ID if acs else None,
                 vdd_mv=valid(vdd), intref_sum=valid(ref),
                 adc_calibrated=None if calibrated is None else bool(calibrated & 1),
                 test_state=("READY", "RUNNING", "DONE", "FAILED")[(calibrated >> 1) & 3]

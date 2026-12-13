@@ -123,3 +123,5 @@
 - 13.12: [first ACS712 loads](measurements/2026-12-13-s72-acs712-first-loads.md): no-load nominal +29mA, large2.522A, small0.515A; SD18–22mA; no gaps/fault. Old DMM values not simultaneous; gain not calibrated. Offline EMA1s reduces settled SD to2.8–6.7mA. Propose host display filter and verify CF/ground; no implementation/calibration change.
 
 - 13.12: user requests minimal ACS712 qualification around 0.1A; [test sequence](rev.2/acs712-bench-monitor.md#минимальная-квалификация-по-запросу-пользователя-1312). External 2.2uF RC proposal, simultaneous DMM zero/gain and independent check; no new measurements/calibration/code yet.
+
+- 13.12: [ACS712 simultaneous DMM calibration](measurements/2026-12-13-s72-acs712-calibration.md): zero sum2048, gain83.75 counts/A; independent 0.45A→0.476A, 0.23A→0.241A; observed settled pp≤0.048A. Practical static diagnostic qualification at measured points, no extra filtering; decoder only, deployment/recheck pending; 0.1A/temperature/high-current/protection qualification open. CI pending.

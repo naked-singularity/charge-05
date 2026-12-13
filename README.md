@@ -37,6 +37,6 @@ UART bridge/SSH обязательны; PlatformIO используется то
 
 Единое Qt-окно: значения, графики 2×2, управление отображением и журнал. `--terminal` — текстовый запасной режим без графиков, `*-auto.jsonl` + `*-auto.summary.json` — отдельные отчёты каждого автотеста. [Подробности](docs/rev.2/fb-bench-platformio-monitor.md).
 
-ACS712-20A diagnostic: PB0/pin9 (AIN11), current/power EST and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).
+ACS712-20A diagnostic: PB0/pin9 (AIN11), bench-specific current calibration and raw ADC, requires decoder update on axon; [подключение, калибровка и графики](docs/rev.2/acs712-bench-monitor.md).
 
 `./monitor/run --help`, `./monitor/run init`, `./monitor/run --no-tunnel` (существующий туннель), `./monitor/run --terminal` (без Qt). Кнопка **New session** завершает предыдущие отчёты и начинает новую запись без перезапуска/сброса MCU. [CLI и структура](monitor/README.md). Старые логи и venv остаются на прежних местах.

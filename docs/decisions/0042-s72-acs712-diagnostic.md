@@ -19,3 +19,7 @@
 ## Уточнение организации клиента 13.12
 
 Пользователь запросил отдельную папку, CLI и New session. `monitor/` contains GUI, OPI assets, scripts, tests, local venv/data. CLI owns one SSH tunnel unless --no-tunnel. Rotate only recording/session state; no MCU command, no protocol change. On active auto run confirm interruption of report (not MCU); preserve old data. Production firmware unchanged.
+
+## Результат согласованной двухточечной калибровки 13.12
+
+[Measured](../measurements/2026-12-13-s72-acs712-calibration.md): Z=2048, G=83.75 counts/A, current calibration on OPI only, id s72-acs712-20261213. Independent checks +26/+11mA at 0.45/0.23A. Retain raw sum and nominal historical records. No extra display filter needed (settled pp≤48mA), existing graph EMA. Bench-only calibration for installed module; no MCU/control/protection changes. Actual deployment and check pending; high current, 0.1A, thermal and production qualifications open.
