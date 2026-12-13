@@ -141,3 +141,5 @@
 - 13.12 (feature candidate only): started [FB simplification stage 1](rev.2/fb-simplification.md), frozen v5, exact host trace/model comparison and AVR static resource audit. CI and integration pending; rev-2 baseline unchanged.
 
 - Stage 1 candidate CI 49116234983: all functional/host tests and AVR builds PASS; manual 3898 B (−20), auto 4052 B (−24), SRAM unchanged. Overall CI failed in resource collection after PIO removed earlier ELF; CI-only fix committed, no firmware change. Not integrated or physically verified.
+
+- Feature stage 1 final CI49116384943 PASS incl static resource artifact. Stage 2 discrete gain trial (16/32/64) and matched v5/wider models committed; no integration, no upload, CI pending.

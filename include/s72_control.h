@@ -97,7 +97,7 @@ static __attribute__((noinline)) uint16_t voltage_error(uint16_t target, uint16_
 {
     return mv>target ? mv-target : target-mv;
 }
-/* Adaptive FB v5. RAM-only local response, not a plant identification or
+/* Simplified Adaptive FB candidate, v5 reference. RAM-only local response, not a plant identification or
  * independent protection. All inputs are calibrated VOUT, not GATE/ADJ. */
 typedef struct {
     uint16_t prev_duty, prev_mv;
@@ -175,12 +175,12 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
                 s->flat=0;
                 if (dd>=8U && dv>ADAPT_NOISE_MV) {
                     if ((duty>s->prev_duty)==(mv>s->prev_mv)) {
-                        uint16_t estimate=(dv+dd-1U)/dd;
-                        if (estimate>ADAPT_GAIN_MAX) estimate=ADAPT_GAIN_MAX;
-                        if (estimate<ADAPT_GAIN_MIN) estimate=ADAPT_GAIN_MIN;
-                        /* Increase immediately; reduce at most 1 per qualified pair. */
-                        if (estimate>s->gain) s->gain=(uint8_t)estimate;
-                        else if (s->gain>estimate) --s->gain;
+                        /* Quantized upper slope bounds: no variable division.
+                           dv > dd*16/32, written without overflow on AVR. */
+                        uint8_t estimate=((dv-1U)>>5)>=dd ? 64U :
+                                         ((dv-1U)>>4)>=dd ? 32U : 16U;
+                        if (estimate>s->gain) s->gain=estimate;
+                        else if (s->gain>estimate) s->gain>>=1;
                     } else if (dv>ADAPT_REVERSE_MV && s->gain<32U) s->gain=32U;
                 }
             }
@@ -213,7 +213,10 @@ static __attribute__((unused)) uint16_t auto_next(Control *s, uint16_t duty,
         cap=ADAPT_MAX_STEP;
     }
     if (!stable && cap>4U) cap=4U;
-    uint16_t step=error/(2U*gain);
+    /* Ordinary gains are 16/32/64; only the earned far-zone
+       search uses the original factor 12. */
+    uint16_t step=gain==ADAPT_GAIN_MIN ? error/24U :
+                  gain==64U ? error>>7 : gain==32U ? error>>6 : error>>5;
     if (!step) step=1;
     if (step>cap) step=cap;
     if (upper) {

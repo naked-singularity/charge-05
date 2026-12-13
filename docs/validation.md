@@ -124,3 +124,5 @@
 - Feature simplification stage 1: exact v5 header snapshot and new differential tests added; AVR section/symbol/disassembly output requested. CI not yet observed; no claim of passing tests, reduction, or physical qualification.
 
 - [Stage 1 CI 49116234983](https://github.com/naked-singularity/charge-05/actions/runs/49116234983) on 8ca862b: host C/UBSan/exact 100k trace/ramp/upper/144 load cases, Python/Qt/links, all four AVR builds PASS; 2442/3898/4052/4052 B Flash, static 70/70/71/71 B. Overall FAIL in new resource audit (missing manual ELF after PIO config change). Fix retains both build artifacts immediately after build; follow-up CI pending. No runtime or physical verification.
+
+- [Stage 1 repeat CI49116384943](https://github.com/naked-singularity/charge-05/actions/runs/49116384943) PASS incl both AVR audit artifacts and all host comparisons. Stage 2 intentionally changes gain response; matched model gates replace exact comparison for this candidate. CI pending.
