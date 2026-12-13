@@ -182,3 +182,5 @@ Load autotest software: [CI49148948257](https://github.com/naked-singularity/cha
 Software checks for372b080: [CI49158178719](https://github.com/naked-singularity/charge-05/actions/runs/49158178719) PASS. Physical two-strip retest pending. Update local GUI and axon bridge together; no AVR upload.
 
 13.12: [Two-strip 13V interruption](measurements/2026-12-13-s72-two-strip-premature-connect.md): three12V cycles complete; 13V load detected before CONNECT (0.3s baseline countdown remaining immediately before disturbance), Unexpected load change at6.949A/89.955W, no MCU fault or power/current guard. STOP confirmed. User requested prominent error visibility; local monitor candidate4c373a0 latches result and terminal sample, journal and summary, no firmware/bridge change. Stage4/5 pending.
+
+Monitor result visibility 4c373a0: [CI49159481148](https://github.com/naked-singularity/charge-05/actions/runs/49159481148) PASS. No host bridge or MCU changes, no physical GUI retest. Local client update only.
