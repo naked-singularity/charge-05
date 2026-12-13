@@ -3,13 +3,13 @@
 /* S72 bidirectional bench link. TX PB2, NO 5V push-pull; RX PB3 inverted C945.
  * ODME + DIR=0 per DS80000956 USART erratum; no internal pullup.
  * A 3.3V pullup at receiver is mandatory. RX internal pull-up; bounded polling.
- * 30-byte v3 frame: A5 5C, 27 payload bytes, CRC-8/ATM.
+ * 30-byte v4 frame: A5 5D, 27 payload bytes, CRC-8/ATM.
  * Target/PWM transition labels and VDD reconstruction are host-side.
  */
 #define UART_BAUD 9600UL
 #define UART_SIZE 30
 static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
-#define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 32 bytes/record at 9600 */
+#define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 30 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
 static uint16_t u_seq,u_tick;
 static uint8_t u_last_sent;
@@ -17,27 +17,31 @@ static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
 static uint16_t u_ntc=UINT16_MAX,u_current=UINT16_MAX;
 static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
 static uint8_t u_last_fault,u_last_mode=255,u_pending;
-/* 0xa6, command, bitwise complement. No arbitrary PWM or threshold writes.
- * Remote target code 1..26 = 12.0..14.5V, 0 = passive, ARM=27, STOP=29.
+/* v4: A7, command, bitwise complement. No arbitrary PWM or threshold writes.
+ * Targets in decivolts (100..145), 0 passive, ARM=240, STOP=241.
  * Lease counts fast loops; expiry disarms and returns PWM/target to zero.
  * Host repeats the requested target, never automatically re-arms. */
-#define REMOTE_MAX ((LAST_MV-FIRST_MV)/100U+1U)
-#define REMOTE_ARM 27U
-#define REMOTE_STOP 29U
+#define REMOTE_MIN (FIRST_MV/100U)
+#define REMOTE_MAX (LAST_MV/100U)
+#define REMOTE_ARM 240U
+#define REMOTE_STOP 241U
+#define REMOTE_SYNC 0xa7U
 #define REMOTE_LEASE 160U
-#if REMOTE_MAX != 26U
+#if REMOTE_MIN != 100U || REMOTE_MAX != 145U
 #error "Update host command range together with bench limits"
 #endif
 static uint8_t u_rx_state, u_rx_age, u_command=255, u_lease, u_rx_bad;
 static inline void uart_rx_byte(uint8_t b)
 {
     u_rx_age=0;
-    if (b==0xa6U) { u_rx_state=0xa6U; return; }
-    if (u_rx_state==0xa6U) {
-        u_rx_state=b<=REMOTE_STOP ? b+1U : 0U; return;
+    if (b==REMOTE_SYNC) { u_rx_state=REMOTE_SYNC; return; }
+    if (u_rx_state==REMOTE_SYNC) {
+        u_rx_state=(!b || (b>=REMOTE_MIN && b<=REMOTE_MAX) ||
+                    b==REMOTE_ARM || b==REMOTE_STOP) ? b+1U : 0U;
+        return;
     }
     if (u_rx_state && (uint8_t)(b+u_rx_state)==0U &&
-        u_command!=REMOTE_STOP && u_rx_state!=29U)
+        u_command!=REMOTE_STOP)
         u_command=u_rx_state-1U;
     u_rx_state=0;
 }
@@ -111,7 +115,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_last_mode=mode; u_last_fault=fault;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
     if (!u_pending && (uint8_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
-    u_frame[0]=0xa5; u_frame[1]=0x5c;
+    u_frame[0]=0xa5; u_frame[1]=0x5d;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
     uart_word(12,u_raw); uart_word(14,u_ntc); uart_word(16,u_current);
@@ -119,7 +123,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_ref);
-    u_frame[28]=ADC_CALIBRATED|58U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
+    u_frame[28]=ADC_CALIBRATED|186U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
     u_rx_bad=0;
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
