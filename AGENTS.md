@@ -28,3 +28,5 @@
 - ADR-0047 software passed CI49132740505; use one s72-uart environment. Prior autotest instructions and pin maps are historical, not applicable to new active build. All physical RX and PWM tests pending.
 
 **Final reconciled build**: a01eaa44, [CI49133201916](https://github.com/naked-singularity/charge-05/actions/runs/49133201916) PASS; 3886/4096 B Flash (210 B free), 74/256 B static SRAM, calibration lock2440B/74B. +10B vs old manual3876, −160B vs old auto4046. C/32 Python including PTY/4 Qt/links/shell and exact v5 trace+models passed. Both histories retained, no force. Firmware and OPI/GUI must be upgraded together; prior parallel protocol incompatible. Actual UART RX, stack/cadence and hardware lease still pending. Do not run load/battery tests before the physical gate.
+
+- Routine upload clarification (13.12): on the current known pin map with stable power at both ends, UART need not be physically disconnected for SerialUPDI updates; STOP and end remote control first. Disconnect for unknown firmware, pin-map change, power-off or OPI reboot. See docs/rev.2/uart-remote-control.md.

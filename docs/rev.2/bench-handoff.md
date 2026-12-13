@@ -61,3 +61,6 @@ First 470Ω trial [measured](../measurements/2026-12-13-s72-470r-145v-unloaded.m
 First UART feedback: [measurement and recovery](../measurements/2026-12-13-s72-uart-first-control.md). Retest repeated SET/STOP at12V, remote13V, ZIP during HOLD and disconnect before full auto. Do not assume RX root cause confirmed; inspect new diagnostics. No changes to regulator or circuit.
 
 Final recovery candidate e542f10: [CI49137843513](https://github.com/naked-singularity/charge-05/actions/runs/49137843513) PASS, 3916/4096 B Flash, 75/256 B static SRAM, locked2470B. 35 Python and 5 Qt tests (including live ZIP/confirmation reset and repeat SET/STOP), C parser/ADC/control tests, exact historical v5 comparison, AVR builds, links PASS. Actual RX improvement and hardware retest pending. No regulator/threshold changes.
+
+
+13.12 clarification: for routine SerialUPDI updates of current s72-uart on already installed PB1 PWM/PB2 open-drain TX/PB3 C945 RX wiring, both UART lines may remain connected if both devices are continuously powered and remote control is stopped (PWM=0 confirmed). Initial migration, unknown firmware, power cycling or OPI reboot still require signal disconnection. User reports prior uploads without disconnection; this clarification does not constitute a new hardware test.

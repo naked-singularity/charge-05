@@ -5,13 +5,13 @@ Current contract: [ADR-0047](../decisions/0047-s72-host-autotest.md). Only super
 ## Wiring
 
 - Move PWM RC input from PB3 (6) to PB1 (8), TCA0 WO1 default 12-bit, same RC/F_CPU. Power off before moving.
-- PB2 (7) open drain TX → existing OPI UART0 RX, pull-up only to OPI3.3V, unchanged. PB3 (6) USART RX via C945: OPI UART0 TX through 10k to base; emitter RET; collector PB3. MCU internal pull-up/inversion. Verify C945 B/C/E and OPI debug header labels TX/RX/GND (not 40-pin UART3), idle OPI TX≈3.3V/collector low. Optional 4.7–10k pullup collector to MCU5V for poor edges; optional 100k B-E for floating OPI. GND common to pin14, never connect 5V to OPI signal/supply. Disconnect both signal wires before UPDI or OPI reboot, do not connect collector to old PB3 PWM. Keep existing 3.3V pull-up on OPI RX. 
+- PB2 (7) open drain TX → existing OPI UART0 RX, pull-up only to OPI3.3V, unchanged. PB3 (6) USART RX via C945: OPI UART0 TX through 10k to base; emitter RET; collector PB3. MCU internal pull-up/inversion. Verify C945 B/C/E and OPI debug header labels TX/RX/GND (not 40-pin UART3), idle OPI TX≈3.3V/collector low. Optional 4.7–10k pullup collector to MCU5V for poor edges; optional 100k B-E for floating OPI. GND common to pin14, never connect 5V to OPI signal/supply. For routine UPDI updates of the known current pin map with both supplies stable, UART can stay wired; STOP and end remote control first. Disconnect both signals for unknown firmware, pin-map changes, power-off or OPI reboot; do not connect collector to old PB3 PWM. Keep existing 3.3V pull-up on OPI RX. 
 - PA0 (10) UPDI, PA1 (11) VOUT ADC, PA2 (12) LED, PA3 (13) button, PB0 (9/AIN11) ACS, PA5 (3/AIN5) disconnected NTC with pull-up; PA4(2),PA6(4),PA7(5) free.
 - Optional UART3 alternative: PA13 TX header8, PA14 RX header10, GND header6; overlay uart3-rx-pullup now supports both signals, use --install-overlay only if deliberately using UART3 and after checking conflicts. Existing UART0 on axon does not need overlay or reboot.
 
 ## Update
 
-With UART wires disconnected, safe bench, no battery/inverter:
+Safe bench, no battery/inverter. Initial migration requires disconnected UART signals; routine updates on the existing known pin map with both supplies stable do not. Stop remote control first:
     git pull --ff-only
     ./monitor/run install-opi axon
     ssh -t axon 'sudo systemctl start charge05-fb-monitor.service'
