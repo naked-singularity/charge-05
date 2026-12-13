@@ -185,7 +185,7 @@ static void test_interp(void)
            any software response. Use low/mid target for comparison. */
         if (target==14500) continue;
         unsigned up=model_acquire(&m,target,16,lag,6,1,1);
-        unsigned down=model_acquire(&m,target,0,lag,6,1,0);
+        unsigned down=model_acquire(&m,target,0,lag,6,1,1);
         printf("INTERP load %u lag=%u connect=%u remove=%u faults=%u\n",
             target,lag,up,down,m.faults);
         assert(up && down && !m.faults);
