@@ -13,3 +13,7 @@ Trial e252c98: new synthetic test failed on unchanged v4 baseline; corrected HOL
 
 ## Thermal test
 Manual s72-uart at12V, known stable rated load ~2A; no batteries/inverter. New session, 30s ambient, gentle warming toward 40–50°C EST, hold 60s if possible, stop heat and record 120s cooling; if safe remove load and record warm zero, record times. No attempt to automatically command heat or run auto staircase with heat. Avoid heating ACS/ADC divider/NTC directly in air stream if isolating S72 drift; sensor measures approximate case temp, note setup. Stop on abnormal voltage/heat/fault. Compare OUT/PWM vs temperature, HOLD interruptions and current; record DMM VOUT if available. No claim of fixed-duty test: regulator remains active. No full thermal qualification or safety approval.
+
+## Physical results 13.12
+
+[Three user logs](../measurements/2026-12-13-s72-adaptive-v5-thermal-load.md): 12V thermal max54.6°C EST, strong PWM drift (−86 counts), frequent HOLD recovery but no fault. 13V load recovery faster with larger sampled extrema; not matched current/temperature. Keep v5 and diagnostic NTC; no temperature correction or new protection. Final integrated CI49110637505 PASS. Warm zero not recorded in thermal run, independent temperature/current/voltage reference absent. Long13V/high-current/fast peaks remain open.

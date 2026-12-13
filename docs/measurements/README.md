@@ -34,3 +34,5 @@
 - [13.12 — ACS712: two-point calibration and independent checks](2026-12-13-s72-acs712-calibration.md)
 
 - [13.12 — Adaptive v4: dynamic heating strip, 12V](2026-12-13-s72-adaptive-v4-heating-strip.md)
+
+- [13.12 — Adaptive v5: нагрев S72 и нагрузки 12/13V](2026-12-13-s72-adaptive-v5-thermal-load.md)

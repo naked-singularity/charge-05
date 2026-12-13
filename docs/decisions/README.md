@@ -81,6 +81,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0042 | [S72: ACS712-20A diagnostic and Qt graphs](0042-s72-acs712-diagnostic.md) | accepted/implemented, CI PASS for PB0/pin9 and unified Qt UI; bench calibration measured, decoder update pending |
 
-| ADR-0043 | [S72: Adaptive FB v5 и NTC](0043-s72-adaptive-v5-ntc.md) | implemented, firmware CI PASS, thermal and physical checks pending |
+| ADR-0043 | [S72: Adaptive FB v5 и NTC](0043-s72-adaptive-v5-ntc.md) | implemented, integrated CI PASS, partial physical thermal/load qualification |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

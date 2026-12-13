@@ -118,3 +118,5 @@
 - Single-strip dynamic 12V run, user log: [measurements](measurements/2026-12-13-s72-adaptive-v4-heating-strip.md); actual calibrated decoder id present, zero plausible, no external reference on this run. Partial physical v4 qualification, not safety or full thermal validation.
 
 - Adaptive v5 + NTC: CI49110435364 PASS, 26 Python +4 Qt, all AVR builds 2434/3918/4076/4076B; [details](rev.2/adaptive-fb-v5.md). B4050 host-only correction after CI, follow-up CI pending. No physical test.
+
+- Integrated v5 CI49110637505 PASS. [Physical thermal/12V/13V logs](measurements/2026-12-13-s72-adaptive-v5-thermal-load.md) no faults, NTC telemetry functional; not full qualification, no firmware change in measurement commit.
