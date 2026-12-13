@@ -15,4 +15,8 @@
 
 ## Оптимизация
 
-Общий helper adc_sum для 16/4 преобразований, сохранены mux/discard/restore/timeout/fault/calibration; точное вычисление ADC ratio через один uint32 divide (вместо двух), общие noinline voltage_error/control_reset/test_target; оценивать фактическую Flash по CI. Первый CI 49078361444: 3752B main, 4072B auto12, 4126B auto13.5; вариант -mcall-prologues отклонён, не уменьшил Flash и upper build не поместился. No float, no changes to control logic. Runtime stack/loop timing и physical validation открыты. CI ожидается.
+Общий helper adc_sum для 16/4 преобразований, сохранены mux/discard/restore/timeout/fault/calibration; точное вычисление ADC ratio через один uint32 divide (вместо двух), общие noinline voltage_error/control_reset/test_target; оценивать фактическую Flash по CI. Первый CI 49078361444: 3752B main, 4072B auto12, 4126B auto13.5; вариант -mcall-prologues отклонён, не уменьшил Flash и upper build не поместился. No float, no changes to control logic. Runtime stack/loop timing и physical validation открыты. CI PASS.
+
+## Результат сборки
+
+CI [49078511486](https://github.com/naked-singularity/charge-05/actions/runs/49078511486) on 60ed75b PASS, all host C incl autotest 12/13.5, UART flags, 24+2 models, 17 Python tests, shell/link checks, AVR. Main 3622/4096 Flash (−128 vs v2 3750), 70/256 static SRAM; CAL LOCK 2394/70; auto12 3982/71, auto13.5 4000/71, default auto12 rebuilt before artifact [16660917029](https://github.com/naked-singularity/charge-05/actions/runs/49078511486/artifacts/16660917029). First CI 49078361444 failed only upper size (4126B); 49078471335 failed stale test assertion on CAL byte incl new state flags, fixed 60ed75b; final pass. Arithmetic exact for ADC domain, no algorithm change. Runtime stack/actual auto sequence and report integration with OPI not physically verified.

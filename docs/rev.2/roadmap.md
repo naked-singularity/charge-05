@@ -29,3 +29,5 @@
 13.12: [Adaptive FB v2](adaptive-fb-v2.md) реализован после указания пользователя, CI PASS, bench pending. Rlim и production BOM не изменены. Рекомендации по минимальной развязке LM7805/MCU там же.
 
 13.12: [Автоматические испытания](fb-autotest.md) реализованы отдельным env, CI/bench pending. Текущие конденсаторы 22uF IN, 10uF polymer OUT, 330nF MCU зафиксированы, не менялись.
+
+13.12: optimized manual/auto CI PASS (49078511486); [manual v2 logs and timing](../measurements/2026-12-13-s72-adaptive-v2-bench.md), next agree faster control interval and upper acquisition gap separately; autotest actual OPI integration/bench unverified.
