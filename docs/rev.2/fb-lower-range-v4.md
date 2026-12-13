@@ -11,3 +11,5 @@
 Finish current auto, STOP, verify PWM0, close monitor. On checked-out feature branch git pull --ff-only; `./monitor/run install-opi axon`; `ssh -t axon 'sudo systemctl restart charge05-fb-monitor.service'`; new bridge can read installed v3. Build `pio run -e s72-uart`, then flash only with safe unloaded bench and explicit operator action. Restart monitor. Verify live v4, idle, then 10V SET/STOP and AUTO14.5V. Old bridge cannot decode v4; update axon and local client before upload. No wiring change. Rollback v3 supported by new bridge, with GUI and auto returning to prior12V floor.
 
 Code/test candidate 9869273; C parser all256 codes and legacy rejection, mixed decoder frames, new host range and version isolation, PTY10V SET/STOP/disconnect regression. Actual hardware test not performed. No algorithm change, no release/merge.
+
+Final [CI49170932930](https://github.com/naked-singularity/charge-05/actions/runs/49170932930) PASS, 3504/4096B Flash, 592B free (+22B vs exact ADC, −412B vs working rev-2), SRAM69B, locked2118B. Host and AVR checks all passed; no physical test.
