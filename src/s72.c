@@ -174,7 +174,7 @@ int main(void)
                 if (!target && !duty && start_ready(&start,requested,mv)) {
                     u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
                     if (!adc_restore_failed && start_unloaded(u_current)) {
-                        duty=start_begin(&start,u_vdd,requested); pwm_set(duty);
+                        duty=start_begin(&start,u_vdd,cmd); pwm_set(duty);
                     }
                 }
                 target=requested;
