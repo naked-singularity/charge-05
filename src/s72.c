@@ -1,4 +1,11 @@
 #include "s72_map.h"
+#include "s72_limits.h"
+#include "s72_charge.h"
+/* Experimental bench working margins, NOT revised project ceilings.
+ * Z=2048, G=83.75 counts/A, accepted working calibration.
+ * 9A/90W with ~0.2A/2W release band. No hard instantaneous guarantee. */
+static const LimitConfig working={2048,737,753,42,7370000UL,7537500UL};
+static const ChargeConfig profile_cfg={14200,13600,12800,50,10,7200,14400,60};
 #ifndef F_CPU
 #define F_CPU 20000000UL
 #endif
@@ -40,6 +47,8 @@ static void init(void)
     VREF.CTRLB = VREF_ADC0REFEN_bm; /* force on with VDDREF */
     _delay_us(100);
     uart_init();
+    RTC.CLKSEL=RTC_CLKSEL_INT32K_gc;
+    if (!RTC.PITSTATUS) RTC.PITCTRLA=RTC_PERIOD_CYC32768_gc|RTC_PITEN_bm;
 }
 static void pwm_set(uint16_t d)
 {
@@ -112,6 +121,8 @@ int main(void)
     uint8_t fault=FAULT_NONE, button_release=3;
     uint8_t ticks=0, groups=0;
     MapControl control={0};
+    ChargeProfile profile={0};
+    uint8_t interval=0; /* bit7: a complete RTC interval has begun */
     uint16_t early_mv=UINT16_MAX;
     /* Gate actively discharged through 10k; allow PSU to start. */
     if (read_adc()>1023U) fault=FAULT_ADC; // discard first conversion
@@ -132,6 +143,14 @@ int main(void)
         uint8_t uart_event=0;
         uint16_t mv=fault ? 0 : read_mv();
         if (!fault) fault=sample_fault(mv,0);
+        uint8_t region=LIMIT_CV;
+        if (!fault && ADC_CALIBRATED && (target || u_lease)) {
+            /* Fresh current paired with this voltage sample before any
+             * command can increase PWM. Do not use decimated telemetry. */
+            u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
+            region=limit_region(&working,u_current,mv);
+            if (adc_restore_failed || region>=LIMIT_INVALID) fault=FAULT_ADC;
+        }
         if (fault) {
             if (!u_fault) {
                 u_fault=fault;
@@ -141,6 +160,7 @@ int main(void)
             u_lease=0;
             duty=0;
             target=0; map_reset(&control);
+            charge_enter(&profile,CHARGE_INHIBIT,CHARGE_UNSAFE);
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
@@ -158,18 +178,38 @@ int main(void)
                 if (blocked && (u_lease || target || duty)) uart_event=2;
                 u_lease=0;
                 requested=0;
+                charge_stop(&profile);
             } else if (cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
+            else if (u_lease && cmd==REMOTE_PROFILE) {
+                u_lease=REMOTE_LEASE;
+                if (!target && !duty && (RTC.PITCTRLA&RTC_PITEN_bm) &&
+                    charge_start(&profile,&profile_cfg,mv,region==LIMIT_CV))
+                    interval=0;
+            }
             else if (u_lease && (!cmd || (cmd>=REMOTE_MIN && cmd<=REMOTE_MAX))) {
+                charge_stop(&profile);
                 u_lease=REMOTE_LEASE;
                 requested=(uint16_t)cmd*100U;
+            }
+            /* Explicit leased PROFILE only, resistor-load bench surrogate.
+             * VOUT is NOT a qualified battery measurement. No battery use.
+             * RTC 32k nominal 1s, first partial interval is not credited. */
+            uint8_t tick=RTC.PITINTFLAGS&RTC_PI_bm;
+            if (tick) RTC.PITINTFLAGS=RTC_PI_bm;
+            if (profile.state>=CHARGE_BULK && profile.state<=CHARGE_FLOAT) {
+                if (voltage_error(mv,profile_cfg.abs_mv)>profile_cfg.band_mv) interval&=(uint8_t)~1U;
+                if (u_current<2065U) interval&=(uint8_t)~2U; /* ~0.2A, test qualification only */
+                if (mv>profile_cfg.rebulk_mv) interval&=(uint8_t)~4U;
+                requested=charge_update(&profile,&profile_cfg,mv,1,tick && (interval&128U),
+                                        interval&1U,interval&2U,interval&4U);
+                if (tick) interval=135U;
             }
             if (!target && !duty) map_idle(&control,mv,u_vdd,u_current);
             if (requested!=target || (!requested && duty)) {
                 uint8_t seed=!target && !duty && map_ready(&control,requested,mv);
                 map_reset(&control);
                 if (seed) {
-                    u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
-                    if (!adc_restore_failed && start_unloaded(u_current)) {
+                    if (region==LIMIT_CV && start_unloaded(u_current)) {
                         duty=map_begin(&control,requested); pwm_set(duty);
                     }
                 }
@@ -185,24 +225,28 @@ int main(void)
             if (target && !assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
-                if (map_due(&control,groups,target,mv,early_mv)) {
-                    duty=map_next(&control,duty,target,mv,early_mv); pwm_set(duty);
+                if (region==LIMIT_CC || region==LIMIT_CP || map_due(&control,groups,target,mv,early_mv)) {
+                    duty=limit_pwm(region,duty,map_next(&control,duty,target,mv,early_mv));
+                    if (region!=LIMIT_CV) control.settled=0;
+                    pwm_set(duty);
                     groups=0;
                 }
                 early_mv=mv;
             }
         }
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
-        if (led_healthy(mode)) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
+        if (!fault && target && region!=LIMIT_CV) {
+            mode=(!duty && region>=LIMIT_CC)?LED_LIMIT:(uint8_t)(6U+region);
+        }
+        if (led_healthy(mode) || mode>=7U) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
         if (!fault && ++u_sense_tick>=5) {
             u_sense_tick=0;
-            /* ACS712-20A, shared VDD reference: send four-sample raw sum.
-               Reuses former ADJ slot; no current feedback or MCU arithmetic. */
-            if (u_sense_select) u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
+            /* Keep idle diagnostic samples and existing NTC cadence. */
+            if (u_sense_select) { if (!ADC_CALIBRATED || (!target && !u_lease)) u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4); }
             else u_ntc=adc_mux_sum(ADC_MUXPOS_AIN5_gc,4); /* PA5/pin3, raw ratiometric NTC */
             u_sense_select^=1;
         }
-        uart_capture(target,duty,mode,u_fault,uart_event,control.settled,0);
+        uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(128U|(profile.state<<4)|control.settled),0);
         uart_wait();
     }
 }
