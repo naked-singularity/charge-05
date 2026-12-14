@@ -295,7 +295,7 @@ static void test_map_stress(void)
     assert(model_acquire(&m,12000,-86,4,6,1,0));
 }
 
-static const LimitConfig limit_cfg={2048,821,837,42,8626250UL,8793750UL};
+static const LimitConfig limit_cfg={2048,821,837,42,8626250UL,8793750UL,0,0};
 static void test_limit_math(void)
 {
     for(uint16_t mv=8000;mv<=14800;mv+=100) {
@@ -426,7 +426,7 @@ static void test_charge_profile(void)
  * map cadence. Model only, includes steady operation and unloading. */
 static void test_working_limits(void)
 {
-    const LimitConfig cfg={2048,737,753,42,7370000UL,7537500UL};
+    const LimitConfig cfg={2048,737,753,42,7370000UL,7537500UL,670,6700000UL};
     const uint16_t resistance[]={1050,1700,700};
     unsigned complete=0;
     for(uint8_t k=0;k<3;++k) for(uint8_t lag=2;lag<=8;lag*=2) {
@@ -437,7 +437,7 @@ static void test_working_limits(void)
         uint16_t maxraw=0;
         uint32_t maxp=0;
         unsigned in_band=0,over=0;
-        for(unsigned n=0;n<3000;++n) {
+        for(unsigned n=0;n<6000;++n) {
             q+=((int32_t)plant(d)*256-q)/lag;
             mv=(uint16_t)(q/256);
             uint16_t raw=2048U+(uint16_t)(((uint32_t)mv*335U+2UL*resistance[k])/(4UL*resistance[k]));
@@ -445,14 +445,15 @@ static void test_working_limits(void)
             uint32_t p=(uint32_t)(raw-2048U)*mv;
             if(p>maxp) maxp=p;
             if(raw>maxraw) maxraw=raw;
-            if(n>=2900) {
+            if(n>=5900) {
                 in_band+=region==LIMIT_BAND;
                 over+=region==LIMIT_CC||region==LIMIT_CP;
             }
             ++groups;
             if(region==LIMIT_CC || region==LIMIT_CP || map_due(&state,groups,14200,mv,early)) {
                 uint16_t next=limit_pwm(region,d,map_next(&state,d,14200,mv,early));
-                if(region!=LIMIT_CV) { assert(next<=d); state.settled=0; }
+                if(region>=LIMIT_BAND && region<=LIMIT_CP) { assert(next<=d); state.settled=0; }
+                if(region==LIMIT_APPROACH) assert(next<=d+2U);
                 d=next; groups=0;
             }
             assert(!sample_fault(mv,0)); early=mv;
