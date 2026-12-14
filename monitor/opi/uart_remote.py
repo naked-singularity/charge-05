@@ -189,7 +189,7 @@ class LoadTest:
 class Remote:
     def __init__(self, send, profile_config=None):
         self.send = send
-        self.profile_config = ProfileConfig() if profile_config is None else profile_config
+        self.profile_config = ProfileConfig.bench() if profile_config is None else profile_config
         self.owner = self.last = self.stages = self.held = self.auto_state = None
         self.last_data = self.last_client = self.last_tx = float("-inf")
         self.phase, self.desired, self.index, self.since = "IDLE", 0, 0, 0.
@@ -296,7 +296,7 @@ class Remote:
         self.held, self.index, self.acked = None, 0, False
         self.version = self.last.get("wire_version",3)
         self.profile = is_profile
-        self.profile_engine = ChargeProfile(self.profile_config) if is_profile and self.last.get('profile_external') else None
+        self.profile_engine = ChargeProfile(self.profile_config, bench=True) if is_profile and self.last.get('profile_external') else None
         first = first_target(self.version)
         self.stages = ([first,0,first,0,first] + list(range(first+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)

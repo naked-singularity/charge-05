@@ -35,6 +35,8 @@ class RemoteTest(unittest.TestCase):
         r.observe(sample(),.1)
         r.command(self.a,b"PROFILE",.1)
         self.assertEqual(self.sent[-1],packet(ARM,4))
+        self.assertTrue(r.profile_engine.bench)
+        self.assertEqual(r.profile_engine.config.tail_ma,500)
         r.profile_engine=ChargeProfile(ProfileConfig(bulk_ms=300,abs_valid_ms=300,
                                                       abs_wall_ms=800,rebulk_ms=300))
         out=r.observe(sample(armed=True),.2)

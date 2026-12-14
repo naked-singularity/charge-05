@@ -194,6 +194,14 @@ def profile_timer_text(row, live):
     line+=f" | Stage elapsed {duration(wall)}"
     if limit is not None:
         line+=f" / {duration(limit)} max"
+    if row.get("charge_tail_enabled"):
+        threshold=row.get("charge_tail_ma")
+        threshold_text=f"{threshold/1000:.2f} A" if type(threshold) is int else "--"
+        line+=f" | Tail <= {threshold_text}: {duration(row.get('charge_tail_s'))} / {duration(row.get('charge_tail_goal_s'))}"
+        line+=" | "+(str(row.get("charge_tail_condition") or "") if live else "STALE")
+        line+=f" | Valid max {duration(row.get('charge_abs_valid_limit_s'))}"
+    if row.get("charge_bench"):
+        line="BENCH | "+line
     if row.get("charge_reason"):
         line+=" | "+str(row["charge_reason"])
     line+=" | "+(str(row.get("charge_condition") or "timer detail unavailable") if live else "STALE — not live")
@@ -604,7 +612,7 @@ def run_gui(args,path,raw,hold_log=None):
         value=round(window.setpoint.value()*1000)
         if kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
-                'Resistive test load only. No battery or inverter. Uses VOUT as a bench surrogate; may request 14.2 V. STOP is not a disconnect. Confirm rated load and independent limits.',
+                'Resistive test load only. No battery or inverter. Start with two rated strips; remove one in BULK to reach 14.2 V; keep one until minimum absorption is met, then remove the last to test tail current. Watch the live timers and temperature. STOP is not a disconnect.',
                 QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No)
             if answer!=QtWidgets.QMessageBox.StandardButton.Yes:

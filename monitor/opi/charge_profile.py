@@ -19,6 +19,11 @@ class ProfileConfig:
     rebulk_ms: int = 60000
     own_charge_raw: int = 2065
     max_gap_ms: int = 250
+    # Zero tail threshold preserves the legacy timed candidate.
+    tail_ma: int = 0
+    tail_ms: int = 10000
+    abs_min_ms: int = 0
+    bulk_wall_ms: int = 0
 
     def __post_init__(self):
         if any(type(getattr(self,f.name)) is not int for f in fields(self)):
@@ -29,8 +34,22 @@ class ProfileConfig:
                                             self.float_mv-self.rebulk_mv)
                 and 0 < self.bulk_ms and 0 < self.abs_valid_ms <= self.abs_wall_ms
                 and 0 < self.rebulk_ms and 0 < self.max_gap_ms <= 250
-                and 2048 < self.own_charge_raw < 4092):
+                and 2048 < self.own_charge_raw < 4092
+                and 0 <= self.tail_ma <= 10000
+                and 0 < self.tail_ms
+                and 0 <= self.abs_min_ms <= self.abs_valid_ms
+                and (not self.tail_ma or self.abs_min_ms + self.tail_ms <= self.abs_wall_ms)
+                and (self.bulk_wall_ms == 0 or self.bulk_wall_ms >= self.bulk_ms)):
             raise ValueError("invalid bench profile")
+
+    @classmethod
+    def bench(cls, **overrides):
+        """Explicit resistor-load fixture; never battery operating settings."""
+        defaults = dict(abs_min_ms=20000, tail_ma=500, tail_ms=10000,
+                        abs_valid_ms=120000, abs_wall_ms=180000,
+                        rebulk_ms=10000, bulk_wall_ms=180000)
+        defaults.update(overrides)
+        return cls(**defaults)
 
     @classmethod
     def from_json(cls, path):
@@ -39,16 +58,22 @@ class ProfileConfig:
             data = json.load(f)
         if type(data) is not dict or set(data)-{f.name for f in fields(cls)}:
             raise ValueError("unknown or invalid profile configuration")
-        return cls(**data)
+        return cls.bench(**data)
 
 class ChargeProfile:
-    def __init__(self, config=ProfileConfig()):
+    def __init__(self, config=ProfileConfig(), *, bench=False):
         self.config = config
+        self.bench = bench
+        if config.tail_ma and not bench:
+            raise ValueError("tail current requires a qualified battery-current source; bench only")
         self.state = "OFF"
         self.reason = ""
         self.entered_ms = self.last_ms = None
         self.qualified_ms = 0
         self.last_good = False
+        self.tail_elapsed_ms = 0
+        self.last_tail_good = False
+        self.tail_condition = "waiting for minimum absorption"
         self.condition = 'waiting for qualifying samples'
 
     @property
@@ -61,6 +86,9 @@ class ChargeProfile:
         self.entered_ms = self.last_ms = now_ms
         self.qualified_ms = 0
         self.last_good = False
+        self.tail_elapsed_ms = 0
+        self.last_tail_good = False
+        self.tail_condition = "waiting for minimum absorption"
         self.condition = 'waiting for qualifying samples'
 
     def start(self, vout_mv, now_ms):
@@ -104,10 +132,36 @@ class ChargeProfile:
         elif self.state != "ABSORPTION":
             self.qualified_ms = 0
         self.last_ms, self.last_good = now_ms, good
+        if self.state == "BULK" and c.bulk_wall_ms and now_ms-self.entered_ms >= c.bulk_wall_ms:
+            raise ValueError("Bulk timeout: absorption voltage not reached")
         if self.state == "BULK" and self.qualified_ms >= c.bulk_ms:
             self._enter("ABSORPTION", now_ms)
         elif self.state == "ABSORPTION":
-            if self.qualified_ms >= c.abs_valid_ms:
+            if c.tail_ma:
+                # Bench branch current is a surrogate only; allow zero noise.
+                current_ma = round((raw-2048)*1000/83.75)
+                tail_good = (eligible and lo >= c.abs_mv-c.band_mv
+                             and hi <= c.abs_mv+c.band_mv
+                             and self.qualified_ms >= c.abs_min_ms
+                             and -200 <= current_ma <= c.tail_ma)
+                if self.qualified_ms < c.abs_min_ms:
+                    self.tail_condition = "keep one strip: minimum absorption"
+                elif not eligible or lo < c.abs_mv-c.band_mv or hi > c.abs_mv+c.band_mv:
+                    self.tail_condition = "waiting for absorption voltage"
+                elif not -200 <= current_ma <= c.tail_ma:
+                    self.tail_condition = "disconnect last strip: current outside tail band"
+                else:
+                    self.tail_condition = "counting tail current"
+                if tail_good and self.last_tail_good:
+                    self.tail_elapsed_ms += dt
+                elif not tail_good:
+                    self.tail_elapsed_ms = 0
+                self.last_tail_good = tail_good
+                if self.tail_elapsed_ms >= c.tail_ms:
+                    self._enter("FLOAT", now_ms, "ABS_TAIL")
+                elif self.qualified_ms >= c.abs_valid_ms or now_ms-self.entered_ms >= c.abs_wall_ms:
+                    self._enter("FLOAT", now_ms, "ABS_TIMEOUT")
+            elif self.qualified_ms >= c.abs_valid_ms:
                 self._enter("FLOAT", now_ms, "ABS_COMPLETE")
             elif now_ms-self.entered_ms >= c.abs_wall_ms:
                 self._enter("FLOAT", now_ms, "ABS_TIMEOUT")
@@ -118,8 +172,19 @@ class ChargeProfile:
     def fields(self):
         goal = {"BULK":self.config.bulk_ms, "ABSORPTION":self.config.abs_valid_ms,
                 "FLOAT":self.config.rebulk_ms}.get(self.state)
-        wall_limit = self.config.abs_wall_ms if self.state == "ABSORPTION" else None
-        return dict(charge_goal_s=goal/1000 if goal is not None else None,
+        adaptive = self.state == "ABSORPTION" and bool(self.config.tail_ma)
+        wall_limit = (self.config.abs_wall_ms if self.state == "ABSORPTION" else
+                      (self.config.bulk_wall_ms or None) if self.state == "BULK" else None)
+        if adaptive:
+            goal = self.config.abs_min_ms
+        return dict(charge_bench=self.bench,
+                    charge_tail_enabled=adaptive,
+                    charge_tail_ma=self.config.tail_ma if adaptive else None,
+                    charge_tail_s=self.tail_elapsed_ms/1000 if adaptive else None,
+                    charge_tail_goal_s=self.config.tail_ms/1000 if adaptive else None,
+                    charge_tail_condition=self.tail_condition if adaptive else None,
+                    charge_abs_valid_limit_s=self.config.abs_valid_ms/1000 if adaptive else None,
+                    charge_goal_s=goal/1000 if goal is not None else None,
                     charge_wall_limit_s=wall_limit/1000 if wall_limit is not None else None,
                     charge_condition=self.condition,
                     charge_state=self.state, charge_timeout=self.reason=="ABS_TIMEOUT",

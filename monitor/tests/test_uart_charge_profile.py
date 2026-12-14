@@ -9,6 +9,46 @@ def sample(mv=14200, raw=2132, lo=None, hi=None):
                 interval_max_mv=mv if hi is None else hi)
 
 class ProfileTest(unittest.TestCase):
+    def test_bench_tail_requires_minimum_and_continuous_low_current(self):
+        p=ChargeProfile(ProfileConfig.bench(bulk_ms=200,abs_min_ms=300,
+                         tail_ms=300,abs_valid_ms=3000,abs_wall_ms=4000),bench=True)
+        p.start(8933,0)
+        for t in (100,200,300): p.observe(sample(13300,raw=2600),t,True)
+        self.assertEqual(p.state,"BULK")
+        for t in (400,500,600): p.observe(sample(raw=2350),t,True)
+        self.assertEqual(p.state,"ABSORPTION")
+        for t in (700,800,900,1000,1100): p.observe(sample(raw=2048),t,True)
+        self.assertEqual(p.qualified_ms,0)
+        self.assertEqual(p.tail_elapsed_ms,0)
+        for t in (1200,1300,1400,1500): p.observe(sample(raw=2350),t,True)
+        self.assertEqual(p.qualified_ms,300)
+        self.assertEqual(p.tail_elapsed_ms,0)
+        for t in (1600,1700,1800): p.observe(sample(raw=2048),t,True)
+        self.assertEqual(p.tail_elapsed_ms,200)
+        p.observe(sample(raw=2350),1900,True)
+        self.assertEqual(p.tail_elapsed_ms,0)
+        p.observe(sample(raw=2048),2000,True)
+        p.observe(sample(raw=2048,lo=14149),2100,True)
+        self.assertEqual(p.tail_elapsed_ms,0)
+        for t in (2200,2300,2400,2500): p.observe(sample(raw=2048),t,True)
+        self.assertEqual((p.state,p.reason,p.target_mv),("FLOAT","ABS_TAIL",13600))
+        self.assertFalse(p.fields()["charge_timeout"])
+
+    def test_bench_timeout_and_no_unqualified_tail_source(self):
+        cfg=ProfileConfig.bench(bulk_ms=200,abs_min_ms=100,tail_ms=200,
+                                abs_valid_ms=600,abs_wall_ms=800,bulk_wall_ms=1000)
+        with self.assertRaises(ValueError): ChargeProfile(cfg)
+        p=ChargeProfile(cfg,bench=True)
+        p.start(8933,0)
+        for t in range(100,1000,100): p.observe(sample(13000),t,True)
+        with self.assertRaisesRegex(ValueError,"Bulk timeout"): p.observe(sample(13000),1000,True)
+        p=ChargeProfile(cfg,bench=True)
+        p.start(8933,0)
+        for t in (100,200,300): p.observe(sample(raw=2350),t,True)
+        for t in (400,500,600,700,800,900,1000): p.observe(sample(raw=2350),t,True)
+        self.assertEqual((p.state,p.reason),("FLOAT","ABS_TIMEOUT"))
+        self.assertTrue(p.fields()["charge_timeout"])
+
     def test_display_counters_and_pause_reasons(self):
         p=ChargeProfile(ProfileConfig(bulk_ms=200,abs_valid_ms=500,abs_wall_ms=1000))
         p.start(8933,0)
@@ -30,7 +70,7 @@ class ProfileTest(unittest.TestCase):
     def test_local_configuration_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'profile.json'
-            p.write_text('{"float_mv": 13800, "abs_valid_ms": 600000}')
+            p.write_text('{"float_mv": 13800, "abs_valid_ms": 600000, "abs_wall_ms": 720000}')
             cfg=ProfileConfig.from_json(p)
             self.assertEqual((cfg.float_mv,cfg.abs_valid_ms),(13800,600000))
             for bad in ('{"unknown":1}', '{"abs_mv":14500}', '{"rebulk_ms":true}', '{"abs_wall_ms":1}', '[]', '{"float_mv": 13600.0}'):
