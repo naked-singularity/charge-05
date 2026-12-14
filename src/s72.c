@@ -4,7 +4,7 @@
 /* Experimental bench working margins, NOT revised project ceilings.
  * Z=2048, G=83.75 counts/A, accepted working calibration.
  * 9A/90W with ~0.2A/2W release band. No hard instantaneous guarantee. */
-static const LimitConfig working={2048,737,753,42,7370000UL,7537500UL};
+static const LimitConfig working={2048,737,753,42,7370000UL,7537500UL,670,6700000UL};
 static const ChargeConfig profile_cfg={14200,13600,12800,50,10,7200,14400,60};
 #ifndef F_CPU
 #define F_CPU 20000000UL
@@ -113,6 +113,21 @@ static uint16_t read_mv(void)
     u_raw=sum; u_mv=mv;
     return mv;
 }
+/* Keep profile-only registers out of the fast-loop live range. */
+static __attribute__((noinline)) uint16_t profile_service(ChargeProfile *profile,
+    uint8_t *interval,uint16_t mv)
+{
+    uint8_t tick=RTC.PITINTFLAGS&RTC_PI_bm;
+    if (tick) RTC.PITINTFLAGS=RTC_PI_bm;
+    uint8_t good=profile->state==CHARGE_FLOAT?mv<=profile_cfg.rebulk_mv:
+        (mv>=profile_cfg.abs_mv-profile_cfg.band_mv &&
+         mv<=profile_cfg.abs_mv+profile_cfg.band_mv &&
+         (profile->state!=CHARGE_ABS || u_current>=2065U));
+    if (!good) *interval&=(uint8_t)~1U;
+    uint16_t target=charge_tick(profile,&profile_cfg,*interval&1U,tick && (*interval&128U));
+    if (tick) *interval=129U;
+    return target;
+}
 int main(void)
 {
     init();
@@ -196,16 +211,8 @@ int main(void)
             /* Explicit leased PROFILE only, resistor-load bench surrogate.
              * VOUT is NOT a qualified battery measurement. No battery use.
              * RTC 32k nominal 1s, first partial interval is not credited. */
-            uint8_t tick=RTC.PITINTFLAGS&RTC_PI_bm;
-            if (tick) RTC.PITINTFLAGS=RTC_PI_bm;
-            if (profile.state>=CHARGE_BULK && profile.state<=CHARGE_FLOAT) {
-                uint8_t good=profile.state==CHARGE_FLOAT?mv<=profile_cfg.rebulk_mv:
-                    (mv>=14150U && mv<=14250U &&
-                     (profile.state!=CHARGE_ABS || u_current>=2065U));
-                if (!good) interval&=(uint8_t)~1U;
-                requested=charge_tick(&profile,&profile_cfg,interval&1U,tick && (interval&128U));
-                if (tick) interval=129U;
-            }
+            if (profile.state>=CHARGE_BULK && profile.state<=CHARGE_FLOAT)
+                requested=profile_service(&profile,&interval,mv);
             if (!target && !duty) map_idle(&control,mv,u_vdd,u_current);
             if (requested!=target || (!requested && duty)) {
                 uint8_t seed=!target && !duty && map_ready(&control,requested,mv);
@@ -226,7 +233,7 @@ int main(void)
                 ++groups;
                 if (region==LIMIT_CC || region==LIMIT_CP || map_due(&control,groups,target,mv,early_mv)) {
                     duty=limit_pwm(region,duty,map_feedback(&control,duty,target,mv,early_mv));
-                    if (region!=LIMIT_CV) control.settled=0;
+                    if (region>=LIMIT_BAND && region<=LIMIT_CP) control.settled=0;
                     groups=0;
                 }
                 early_mv=mv;
@@ -234,7 +241,7 @@ int main(void)
         }
         pwm_set(duty); /* one bounded hardware write per loop */
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
-        if (!fault && target && region!=LIMIT_CV) {
+        if (!fault && target && region>=LIMIT_BAND && region<=LIMIT_CP) {
             mode=(!duty && region>=LIMIT_CC)?LED_LIMIT:(uint8_t)(6U+region);
         }
         if (led_healthy(mode) || mode>=7U) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
