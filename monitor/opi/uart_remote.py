@@ -1,5 +1,6 @@
 """OPI-side supervised test sequencer; MCU retains local safety limits."""
 from charge_profile import ChargeProfile, ProfileConfig
+from load_fixture import OFF, A, B, BOTH
 ARM, STOP, PROFILE = 27, 29, 30
 FIRST, LAST = 12000, 14500
 FIRST_V4 = 10000
@@ -187,7 +188,7 @@ class LoadTest:
 
 
 class Remote:
-    def __init__(self, send, profile_config=None):
+    def __init__(self, send, profile_config=None, fixture=None):
         self.send = send
         self.profile_config = ProfileConfig.bench() if profile_config is None else profile_config
         self.owner = self.last = self.stages = self.held = self.auto_state = None
@@ -207,6 +208,47 @@ class Remote:
         self.profile_engine = None
         self.ping_count = 0
         self.timeout_detail = None
+        self.fixture = fixture
+        self.fixture_auto = False
+        self.fixture_owner = None
+        self.fixture_deadline = self.fixture_ping = 0.
+        self.fixture_note = ''
+
+    def fixture_ready(self):
+        return self.fixture is not None and not self.fixture.failed and not self.fixture.closed
+
+    def fixture_off(self):
+        self.fixture_owner = None
+        if self.fixture_ready():
+            try:
+                self.fixture.set(OFF)
+            except (OSError, RuntimeError) as exc:
+                self.fixture_note = 'GPIO failure: '+str(exc)
+
+    def fixture_manual(self, owner, line, now):
+        if line == b'FIXTURE OFF':
+            if self.fixture_auto:
+                self.finish('Operator fixture OFF', now)
+            else:
+                self.fixture_off()
+            return
+        if not self.fixture_ready() or self.owner is not None or self.phase != 'IDLE' or self.fixture_owner is not None:
+            self.fixture_note = 'Rejected: GPIO unavailable or controller busy; OFF first'
+            return
+        r = self.last
+        if (line not in (b'FIXTURE A', b'FIXTURE B') or not self.fresh(now)
+                or load_guard(r) or r.get('remote_armed') or r['target_mv'] or r['pwm_counts']
+                or not 8000 <= r['out_mv'] <= 10300 or type(r.get('interval_max_mv')) is not int
+                or r['interval_max_mv'] > 10300 or abs(r['current_ma']) > LOAD_OFF_MA):
+            self.fixture_note = 'Rejected: passive <=10.3 V and zero calibrated current required'
+            return
+        try:
+            self.fixture.set(A if line == b'FIXTURE A' else B)
+        except (OSError, RuntimeError) as exc:
+            self.fixture_note = 'GPIO failure: '+str(exc)
+            return
+        self.fixture_owner, self.fixture_ping, self.fixture_deadline = owner, now, now+10.
+        self.fixture_note = 'Manual channel active, max 10 s'
 
     def fresh(self, now):
         r = self.last
@@ -222,6 +264,8 @@ class Remote:
         self.last_tx = now
 
     def finish(self, reason, now, *, done=False, transmit=True):
+        self.fixture_off()
+        self.fixture_auto = False
         if self.auto_state == "RUNNING":
             self.auto_state = "DONE" if done else "FAILED"
             self.events.append("TEST_END")
@@ -240,16 +284,32 @@ class Remote:
             self.tx(STOP, now)
 
     def disconnect(self, owner, now):
+        if owner is self.fixture_owner:
+            self.fixture_off()
+            self.fixture_note = 'Manual client disconnected'
         if owner is self.owner:
             self.finish("Controlling client disconnected", now)
 
     def command(self, owner, line, now):
         if line == b"PING":
+            if self.fixture_owner is owner:
+                self.fixture_ping = now
             if self.owner is owner:
                 self.last_client = now
                 self.ping_count += 1
             return
+        if line.startswith(b"FIXTURE "):
+            self.fixture_manual(owner, line, now)
+            return
+        if line == b"STOP":
+            self.fixture_off()
+        elif self.fixture_owner is not None:
+            self.note = "Rejected: switch fixture OFF first"
+            return
         if self.owner is not None and self.owner is not owner:
+            if line == b"STOP" and self.fixture_auto:
+                self.finish("Emergency fixture STOP", now)
+                return
             self.note = "Rejected: another controller owns link"
             return
         if line == b"STOP":
@@ -258,7 +318,8 @@ class Remote:
                     self.version = self.last.get("wire_version",3)
                 self.finish("Operator STOP", now)
             return
-        is_profile = line == b"PROFILE"
+        fixture_auto = line == b"PROFILE GPIO"
+        is_profile = line == b"PROFILE" or fixture_auto
         parts = b"SET 14200".split() if is_profile else line.split(b" ")
         is_load=len(parts)==3 and parts[0]==b"LOAD" and parts[2] in (b"1",b"2")
         if not is_load and (len(parts)!=2 or parts[0] not in (b"SET",b"AUTO")):
@@ -293,13 +354,18 @@ class Remote:
         if is_profile and self.last.get("profile_external") and abs(self.last["current_ma"])>LOAD_OFF_MA:
             self.note = "Rejected: disconnect both strips before Profile test"
             return
+        if fixture_auto and (not self.fixture_ready() or not self.last.get('profile_external')
+                             or not self.profile_config.tail_ma):
+            self.note = "Rejected: automatic fixture requires GPIO and adaptive external profile"
+            return
+        self.fixture_auto = fixture_auto
         self.owner, self.last_client, self.phase, self.since = owner, now, "ARMING", now
         self.ping_count = 0
         self.timeout_detail = None
         self.held, self.index, self.acked = None, 0, False
         self.version = self.last.get("wire_version",3)
         self.profile = is_profile
-        self.profile_engine = ChargeProfile(self.profile_config, bench=True, guided_start=True) if is_profile and self.last.get('profile_external') else None
+        self.profile_engine = ChargeProfile(self.profile_config, bench=True, guided_start=True, fixture_start=fixture_auto) if is_profile and self.last.get('profile_external') else None
         first = first_target(self.version)
         self.stages = ([first,0,first,0,first] + list(range(first+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
@@ -315,6 +381,10 @@ class Remote:
         self.tx(ARM, now)
 
     def poll(self, now):
+        if self.fixture_owner is not None and (now >= self.fixture_deadline
+                or now-self.fixture_ping >= CLIENT_TIMEOUT or not self.fresh(now)):
+            self.fixture_off()
+            self.fixture_note = 'Manual timeout / telemetry lost: OFF'
         if self.phase=="STOPPING":
             if now>=self.stop_deadline:
                 self.phase="IDLE"
@@ -358,6 +428,13 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
+        if self.fixture_owner is not None and (gap or not self.fresh(now) or load_guard(row)
+                or row.get('remote_armed') or row['target_mv'] or row['pwm_counts']
+                or not 8000 <= row['out_mv'] <= 10300 or type(row.get('interval_max_mv')) is not int
+                or row['interval_max_mv'] > 10300 or row['current_ma'] > 4000
+                or any(x in row['event'] for x in ('TOUCH_SHORT','TOUCH_LONG'))):
+            self.fixture_off()
+            self.fixture_note = 'Manual fixture guard: OFF'
         if self.phase=="STOPPING" and not row.get("remote_armed") and not row["target_mv"] and not row["pwm_counts"] and row["fault"]=="NONE" and not row["boot"]:
             self.phase="IDLE"
             self.note += " | PWM 0 confirmed"
@@ -402,6 +479,26 @@ class Remote:
                         except ValueError as exc:
                             self.finish(str(exc),now)
                         else:
+                            if self.fixture_auto:
+                                engine = self.profile_engine
+                                if old_state == 'FLOAT' and engine.state == 'BULK':
+                                    self.finish('Fixture cycle complete; restart explicitly for new Bulk', now, done=True)
+                                else:
+                                    mask = ({'UNLOADED':OFF,'ONE':A,'TWO':BOTH,'SHED':A}[engine.start_phase]
+                                            if engine.state == 'START' else A if engine.state == 'BULK'
+                                            or (engine.state == 'ABSORPTION' and engine.qualified_ms < engine.config.abs_min_ms)
+                                            else OFF)
+                                    try:
+                                        # No new channel may be enabled outside the qualified 10 V START.
+                                        if mask & ~self.fixture.mask and (engine.state != 'START'
+                                                or not self.acked or row['interval_max_mv'] > 10100
+                                                or row['interval_min_mv'] < 9900):
+                                            raise RuntimeError('unsafe fixture enable')
+                                        self.fixture.set(mask)
+                                    except (OSError, RuntimeError) as exc:
+                                        self.finish('Fixture failure: '+str(exc), now)
+                            if self.profile_engine is None:
+                                return self.fixture_fields(row)
                             if self.profile_engine.state!=old_state:
                                 row["event"].append("CHARGE_STATE")
                             if target!=self.desired:
@@ -467,4 +564,11 @@ class Remote:
                 row["test_state"],row["test_source"]=self.auto_state,"opi"
                 row["event"]=row["event"]+self.events
                 self.events=[]
+        return self.fixture_fields(row)
+
+    def fixture_fields(self, row):
+        row['fixture_capable'] = self.fixture_ready()
+        row['fixture_mask'] = self.fixture.mask if self.fixture_ready() else None
+        row['fixture_auto'] = self.fixture_auto
+        row['fixture_note'] = self.fixture_note
         return row

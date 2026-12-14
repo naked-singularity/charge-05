@@ -6,6 +6,7 @@ import os
 import selectors
 import socket
 import sys
+import signal
 import termios
 import tty
 import json
@@ -14,6 +15,7 @@ import time
 from uart_decode import FrameParser, RecordEncoder
 from uart_remote import Remote
 from charge_profile import ProfileConfig
+from load_fixture import Fixture
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -53,7 +55,7 @@ def listen(port):
         raise
 
 
-def serve(fd, server, stop=None, profile_config=None):
+def serve(fd, server, stop=None, profile_config=None, fixture=None):
     parser, encoder = FrameParser(), RecordEncoder()
     clients = set()
     buffers = {}
@@ -62,7 +64,7 @@ def serve(fd, server, stop=None, profile_config=None):
             return os.write(fd, packet)==len(packet)
         except OSError:
             return False # no renewal on the MCU if the link is gone
-    remote = Remote(transmit, profile_config)
+    remote = Remote(transmit, profile_config, fixture)
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")
         sel.register(server, selectors.EVENT_READ, "listen")
@@ -130,6 +132,7 @@ def serve(fd, server, stop=None, profile_config=None):
                             remote.command(conn, bytes(line), time.monotonic())
                 remote.poll(time.monotonic())
         finally:
+            remote.fixture_off()
             for conn in tuple(clients):
                 drop(conn)
 
@@ -140,21 +143,36 @@ def main():
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--profile-config", default=os.environ.get("CHARGE05_PROFILE_CONFIG"),
                     help="local JSON bench profile; no auto-start")
+    ap.add_argument('--fixture-chip', default=os.environ.get('CHARGE05_FIXTURE_CHIP'),
+                    help='explicit H3 GPIO device; absent means disabled')
     args = ap.parse_args()
     try:
         profile_config = ProfileConfig.from_json(args.profile_config) if args.profile_config else None
     except (OSError, ValueError) as exc:
         ap.error(f"invalid profile config: {exc}")
-    fd = open_uart(args.device)
+    fixture = None
+    if args.fixture_chip:
+        try:
+            fixture = Fixture.open(args.fixture_chip)
+        except (ImportError, OSError, ValueError, RuntimeError) as exc:
+            ap.error(f'fixture GPIO unavailable: {exc}')
+    def terminate(signum, frame):
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, terminate)
+    fd = None
     try:
+        fd = open_uart(args.device)
         with listen(args.port) as server:
             print(f"{args.device}: 9600 8N1 -> {HOST}:{args.port} JSONL",
                   file=sys.stderr, flush=True)
-            serve(fd, server, profile_config=profile_config)
+            serve(fd, server, profile_config=profile_config, fixture=fixture)
     except KeyboardInterrupt:
         pass
     finally:
-        os.close(fd)
+        if fixture is not None:
+            fixture.close()
+        if fd is not None:
+            os.close(fd)
 
 
 if __name__ == "__main__":

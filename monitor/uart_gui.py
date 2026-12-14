@@ -353,6 +353,17 @@ class Dashboard(QtWidgets.QWidget):
         self.remote_status.setMinimumWidth(160)
         control.addWidget(self.remote_status,1)
         outer.addLayout(control)
+        fixture_bar=QtWidgets.QHBoxLayout()
+        self.fixture_a=QtWidgets.QPushButton("A (10 s)")
+        self.fixture_b=QtWidgets.QPushButton("B (10 s)")
+        self.fixture_off=QtWidgets.QPushButton("Loads OFF")
+        self.fixture_profile=QtWidgets.QPushButton("Profile + GPIO")
+        self.fixture_status=QtWidgets.QLabel("GPIO disabled")
+        for widget in (self.fixture_a,self.fixture_b,self.fixture_off,self.fixture_profile):
+            widget.setEnabled(False)
+            fixture_bar.addWidget(widget)
+        fixture_bar.addWidget(self.fixture_status,1)
+        outer.addLayout(fixture_bar)
         self.load_prompt=QtWidgets.QLabel()
         self.load_prompt.setWordWrap(True)
         self.load_prompt.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -537,7 +548,23 @@ class Dashboard(QtWidgets.QWidget):
             remaining=r.get('load_remaining_s') if running else None
             countdown='' if remaining is None else f' | {remaining:.1f} s remaining'
             self.load_prompt.setText(f"Load test {r.get('load_strips')} strip(s) | voltage {r.get('load_voltage_index')}/{r.get('load_voltage_count')} | cycle {r.get('load_cycle')}/3 | {voltage(r.get('load_voltage_mv'))} | {r.get('load_prompt','')}{countdown}")
-        self.stop_button.setEnabled(capable)
+        fixture_ok=bool(live and r and r.get('fixture_capable'))
+        mask=(r or {}).get('fixture_mask')
+        fixture_manual=bool(fixture_ok and capable and idle and not active and not running
+                            and mask==0 and r.get('current_calibrated')
+                            and r.get('current_ma') is not None and abs(r['current_ma'])<=300
+                            and r.get('out_mv') is not None and 8000<=r['out_mv']<=10300)
+        self.fixture_a.setEnabled(fixture_manual)
+        self.fixture_b.setEnabled(fixture_manual)
+        self.fixture_off.setEnabled(fixture_ok)
+        self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
+                                             and r.get('profile_external') and r.get('charge_state')=='OFF'))
+        self.fixture_status.setText(('GPIO '+{0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'UNKNOWN')
+                                     +' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable')
+        if fixture_ok and mask:
+            for button in (self.set_button,self.auto_button,self.load_button,self.profile_button):
+                button.setEnabled(False)
+        self.stop_button.setEnabled(capable or fixture_ok)
         self.archive.setEnabled(self.path is not None and self.archive_job is None and not running and s.tests.raw is None)
         reason=('Waiting for fresh compatible telemetry' if not capable else
                 'Autotest running: STOP first' if running else
@@ -615,7 +642,17 @@ def run_gui(args,path,raw,hold_log=None):
     receiver=Receiver(args,state,raw)
     def send(kind):
         value=round(window.setpoint.value()*1000)
-        if kind=='PROFILE':
+        if kind in ('FIXTURE A','FIXTURE B','FIXTURE OFF','PROFILE GPIO'):
+            if kind!='FIXTURE OFF':
+                message=('Supervised bench only, no battery/inverter. Verify VGS, isolation, fuses and independent limits first. '
+                         + ('Both strips initially OFF. A, then A+B at 10 V, shed B and qualify A before ramp; then A OFF for tail. No PWM.'
+                            if kind=='PROFILE GPIO' else 'One channel for at most 10 s at passive output <=10.3 V. Verify physical wiring and rating.'))
+                if QtWidgets.QMessageBox.question(window,'Load fixture',message,
+                        QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
+                        QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
+                    return
+            text=kind
+        elif kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
                 'Resistive test load only. No battery or inverter. Start with BOTH strips disconnected. At 10 V follow prompts to connect one strip, then the second. Never add a second strip at 14.2 V. Remove one in BULK, keep one through minimum absorption, then remove the last to test tail. STOP is not a disconnect.',
                 QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
@@ -642,6 +679,10 @@ def run_gui(args,path,raw,hold_log=None):
     window.load_button.clicked.connect(lambda:send('LOAD'))
     window.profile_button.clicked.connect(lambda:send('PROFILE'))
     window.stop_button.clicked.connect(lambda:send('STOP'))
+    window.fixture_a.clicked.connect(lambda:send('FIXTURE A'))
+    window.fixture_b.clicked.connect(lambda:send('FIXTURE B'))
+    window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
+    window.fixture_profile.clicked.connect(lambda:send('PROFILE GPIO'))
     def rotate():
         if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
             QtWidgets.QMessageBox.warning(window,'Remote active','Stop remote control before rotating session.')

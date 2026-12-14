@@ -85,11 +85,14 @@ class BatteryReading:
 
 
 class ChargeProfile:
-    def __init__(self, config=ProfileConfig(), *, bench=False, battery=False, guided_start=False):
+    def __init__(self, config=ProfileConfig(), *, bench=False, battery=False, guided_start=False, fixture_start=False):
         self.config = config
         self.bench = bench
         self.battery = battery
         self.guided_start = guided_start
+        self.fixture_start = fixture_start
+        if fixture_start and not guided_start:
+            raise ValueError('fixture requires guided start')
         if guided_start and not bench:
             raise ValueError('guided strip start is bench only')
         self.start_phase = None
@@ -158,6 +161,10 @@ class ChargeProfile:
             if current_ma>4000 or current_ma < -300:
                 raise ValueError("Profile START: connect only one strip")
             good_current = 1000 <= current_ma <= 4000
+        elif phase == "SHED":
+            if current_ma>7000 or current_ma < -300:
+                raise ValueError("Profile START: invalid current after shedding B")
+            good_current = 1000 <= current_ma <= 4000
         else:
             if current_ma>7000 or current_ma < 1000:
                 raise ValueError("Profile START: unexpected two-strip current")
@@ -167,9 +174,14 @@ class ChargeProfile:
         self.last_good, self.last_ms = good, now_ms
         self.condition = {"UNLOADED":"Keep both strips disconnected until 10 V settles",
                           "ONE":"Connect one rated strip at 10 V",
-                          "TWO":"Connect the second rated strip at 10 V"}[phase]
+                          "TWO":"Connect the second rated strip at 10 V",
+                          "SHED":"Disconnect B and qualify one strip before ramp"}[phase]
         if self.qualified_ms >= 1000:
-            if phase == "TWO":
+            if phase == "TWO" and self.fixture_start:
+                self._enter("START", now_ms)
+                self.start_phase = "SHED"
+                self.condition = "Disconnect B and qualify one strip before ramp"
+            elif phase in ("TWO", "SHED"):
                 self._enter("BULK", now_ms)
                 self.start_phase = None
             else:
