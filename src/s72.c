@@ -149,7 +149,8 @@ int main(void)
              * command can increase PWM. Do not use decimated telemetry. */
             u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
             region=limit_region(&working,u_current,mv);
-            if (adc_restore_failed || region>=LIMIT_INVALID) fault=FAULT_ADC;
+            if (adc_restore_failed || region==LIMIT_INVALID) fault=FAULT_ADC;
+            else if (region==LIMIT_REVERSE) fault=FAULT_REVERSE;
         }
         if (fault) {
             if (!u_fault) {
