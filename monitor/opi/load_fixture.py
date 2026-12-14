@@ -46,6 +46,8 @@ class Fixture:
         finally:
             try:
                 self.release()
+            except (OSError, RuntimeError):
+                self.failed = True
             finally:
                 self.mask = OFF
 

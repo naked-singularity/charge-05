@@ -231,6 +231,8 @@ class Remote:
                 self.finish('Operator fixture OFF', now)
             else:
                 self.fixture_off()
+                if self.fixture_ready():
+                    self.fixture_note = 'Manual OFF'
             return
         if not self.fixture_ready() or self.owner is not None or self.phase != 'IDLE' or self.fixture_owner is not None:
             self.fixture_note = 'Rejected: GPIO unavailable or controller busy; OFF first'
@@ -466,7 +468,7 @@ class Remote:
                     self.acked=True
                 if not row.get("remote_armed"):
                     self.finish("MCU lease ended",now,transmit=False)
-                elif self.load is None and row.get("limiting_capable") and (reason:=load_guard(row)):
+                elif self.load is None and (row.get("limiting_capable") or self.fixture_auto) and (reason:=load_guard(row)):
                     self.finish(reason,now)
                 elif self.profile_engine is not None:
                     if not row.get("profile_external") or (self.acked and row["target_mv"]!=self.desired):
@@ -497,14 +499,13 @@ class Remote:
                                         self.fixture.set(mask)
                                     except (OSError, RuntimeError) as exc:
                                         self.finish('Fixture failure: '+str(exc), now)
-                            if self.profile_engine is None:
-                                return self.fixture_fields(row)
-                            if self.profile_engine.state!=old_state:
-                                row["event"].append("CHARGE_STATE")
-                            if target!=self.desired:
-                                self.desired,self.since,self.acked=target,now,False
-                                self.tx(target_code(target,self.version),now)
-                            self.note="Supervisor "+self.profile_engine.state
+                            if self.profile_engine is not None:
+                                if self.profile_engine.state!=old_state:
+                                    row["event"].append("CHARGE_STATE")
+                                if target!=self.desired:
+                                    self.desired,self.since,self.acked=target,now,False
+                                    self.tx(target_code(target,self.version),now)
+                                self.note="Supervisor "+self.profile_engine.state
                 elif self.profile and (not row.get("profile_capable") or row.get("charge_state")=="INHIBIT" or (self.acked and row.get("charge_state") not in ("BULK","ABSORPTION","FLOAT"))):
                     self.finish("Profile inhibited or ended",now)
                 elif self.load is not None:

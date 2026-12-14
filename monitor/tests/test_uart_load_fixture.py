@@ -66,3 +66,31 @@ class FixtureTest(unittest.TestCase):
         self.assertIn((1,1,1),self.writes)
         self.r.command(self.a,b"STOP",now)
         self.assertEqual(self.fx.mask,OFF)
+
+    def test_manual_overvoltage_off(self):
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"FIXTURE A",0)
+        self.r.observe(sample(10400,2800),.1)
+        self.assertEqual(self.fx.mask,OFF)
+
+    def test_gpio_write_failure_latches_and_releases(self):
+        released=[]
+        writes=[]
+        def write(*v):
+            writes.append(v)
+            if v[2]:
+                raise OSError("simulated fault")
+        fx=Fixture(write,lambda:released.append(True))
+        with self.assertRaises(OSError):
+            fx.set(A)
+        self.assertTrue(fx.failed and fx.closed)
+        self.assertEqual(writes[-1],(0,0,0))
+        self.assertEqual(released,[True])
+        with self.assertRaises(RuntimeError):
+            fx.set(B)
+
+    def test_manual_stop_does_not_require_fresh_telemetry(self):
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"FIXTURE A",0)
+        self.r.command(self.a,b"STOP",2.)
+        self.assertEqual(self.fx.mask,OFF)
