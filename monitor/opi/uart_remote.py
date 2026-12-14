@@ -358,7 +358,7 @@ class Remote:
             elif self.phase=="ARMING" and row.get("remote_armed"):
                 self.phase,self.since,self.note="ACTIVE",now,"Remote armed"
                 self.acked=False
-                self.tx(target_code(self.desired,self.version),now)
+                self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
             elif self.phase=="ACTIVE":
                 if (row.get("charge_state") in ("BULK", "ABSORPTION", "FLOAT") if self.profile else row["target_mv"]==self.desired):
                     self.acked=True
@@ -404,7 +404,7 @@ class Remote:
                             else:
                                 self.desired,self.held,self.since,self.acked=self.stages[self.index],None,now,False
                                 self.note=f"Auto stage {self.index+1}/{len(self.stages)}: {self.desired} mV"
-                                self.tx(target_code(self.desired,self.version),now)
+                                self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
         if row.get("remote_capable"):
             row["load_test_capable"]=True
             row["remote_host"],row["remote_note"]=self.phase,self.note
