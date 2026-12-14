@@ -115,6 +115,7 @@ def decode(payload):
     profile = (settled >> 4) & 7 if integrated else 0
     return dict(limiting_capable=integrated, profile_capable=integrated,
                 charge_state=("OFF", "BULK", "ABSORPTION", "FLOAT", "INHIBIT")[profile] if profile <= 4 and integrated else None,
+                charge_timeout=bool(integrated and settled & 8),
                 wire_version=4 if v4 else 3 if v3 else 2 if calibrated is not None else 1, ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
                 current_adc_sum=current_sum, current_ma=current_ma,
                 power_mw=power_mw, current_calibrated=True if acs else None,
@@ -135,7 +136,7 @@ def decode(payload):
                 effective_pwm_counts=0 if fault else duty,
                 adc_sum=valid(raw), gate_mv=None if ntc else valid(gate), adj_mv=None if acs else valid(adj),
                 interval_min_mv=valid(lo), interval_max_mv=valid(hi),
-                settled=settled & 15 if integrated else settled, frozen=bool(fault))
+                settled=settled & 7 if integrated else settled, frozen=bool(fault))
 
 class RecordEncoder:
     def __init__(self):
@@ -150,7 +151,7 @@ class RecordEncoder:
         if row["wire_version"] >= 3:
             prev = self.previous_v3
             if prev is not None and prev["wire_version"] == row["wire_version"] and row["seq_gap"] == 0 and not row["boot"] and not prev["boot"]:
-                for field, label in (("target_mv", "TARGET"), ("pwm_counts", "PWM")):
+                for field, label in (("target_mv", "TARGET"), ("pwm_counts", "PWM"), ("charge_state", "CHARGE_STATE")):
                     if row[field] != prev[field]:
                         row["event"].append(label)
             self.previous_v3 = row
