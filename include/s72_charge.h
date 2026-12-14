@@ -62,12 +62,16 @@ static inline void charge_stop(ChargeProfile *s)
 /* Every sample: safety gate acts immediately even without a time tick.
  * second=1 ONLY once per elapsed full second, no replay/catch-up. For
  * qualification, caller must attest conditions held throughout that second:
- * at_abs: actual qualified Vbat in configured band AND own positive charge
- * (not inferred from tail current); below_rebulk: Vbat <= configured threshold.
+ * at_abs: actual qualified Vbat in configured band; own_charge: own
+ * positive charging current above the qualified noise floor throughout
+ * the second. Bulk recognizes voltage even with an external source;
+ * Absorption credits time only when both conditions hold.
+ * below_rebulk: Vbat <= configured threshold.
  * Gaps/unsafe sensing revoke permission. Tick scheduling is NOT integrated.
  * Wall time is independent of qualified time; no false full-SOC assertion. */
 static inline uint16_t charge_update(ChargeProfile *s,const ChargeConfig *c,
-    uint16_t vbat,uint8_t permitted,uint8_t second,uint8_t at_abs,uint8_t below_rebulk)
+    uint16_t vbat,uint8_t permitted,uint8_t second,uint8_t at_abs,
+    uint8_t own_charge,uint8_t below_rebulk)
 {
     if(s->state==CHARGE_OFF || s->state==CHARGE_INHIBIT) return 0;
     if(!permitted || !vbat || vbat==UINT16_MAX) {
@@ -83,7 +87,7 @@ static inline uint16_t charge_update(ChargeProfile *s,const ChargeConfig *c,
             charge_enter(s,CHARGE_ABS,CHARGE_NONE);
     } else if(s->state==CHARGE_ABS && second) {
         ++s->wall_s;
-        if(at) ++s->qualified_s;
+        if(at && own_charge) ++s->qualified_s;
         if(s->qualified_s>=c->abs_valid_s)
             charge_enter(s,CHARGE_FLOAT,CHARGE_ABS_COMPLETE);
         else if(s->wall_s>=c->abs_wall_s)
