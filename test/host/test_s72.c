@@ -454,48 +454,49 @@ static void test_charge_profile(void)
     assert(charge_config_ok(c));
     assert(sizeof(s)==6);
     assert(charge_target(&s,c)==0);
-    assert(charge_update(&s,c,12500,1,1,0,1)==0);
+    assert(charge_update(&s,c,12500,1,1,0,0,1)==0);
     assert(charge_start(&s,c,12500,1));
     assert(s.state==CHARGE_BULK && charge_target(&s,c)==14200);
     assert(!charge_start(&s,c,13000,1)); /* no timer reset by repeated ARM */
     for(unsigned n=0;n<9;++n)
-        assert(charge_update(&s,c,14200,1,1,1,0)==14200);
+        assert(charge_update(&s,c,14200,1,1,1,1,0)==14200);
     assert(s.state==CHARGE_BULK && s.qualified_s==9);
-    charge_update(&s,c,14149,1,0,1,0);
+    charge_update(&s,c,14149,1,0,1,1,0);
     assert(s.qualified_s==0); /* interruption, even without second tick */
-    for(unsigned n=0;n<10;++n) charge_update(&s,c,14200,1,1,1,0);
+    for(unsigned n=0;n<10;++n) charge_update(&s,c,14200,1,1,1,1,0);
     assert(s.state==CHARGE_ABS && !s.qualified_s && !s.wall_s);
-    for(unsigned n=0;n<3600;++n) charge_update(&s,c,14200,1,1,1,0);
-    for(unsigned n=0;n<3600;++n) charge_update(&s,c,14200,1,1,0,0);
+    for(unsigned n=0;n<3600;++n) charge_update(&s,c,14200,1,1,1,1,0);
+    for(unsigned n=0;n<3600;++n) charge_update(&s,c,14200,1,1,1,0,0);
     assert(s.state==CHARGE_ABS && s.qualified_s==3600 && s.wall_s==7200);
     /* External source at target without own charging cannot finish absorption. */
-    for(unsigned n=0;n<3599;++n) charge_update(&s,c,14200,1,1,1,0);
+    for(unsigned n=0;n<3599;++n) charge_update(&s,c,14200,1,1,1,1,0);
     assert(s.state==CHARGE_ABS);
-    assert(charge_update(&s,c,14200,1,1,1,0)==13600);
+    assert(charge_update(&s,c,14200,1,1,1,1,0)==13600);
     assert(s.state==CHARGE_FLOAT && s.reason==CHARGE_ABS_COMPLETE);
-    for(unsigned n=0;n<59;++n) charge_update(&s,c,12800,1,1,0,1);
+    for(unsigned n=0;n<59;++n) charge_update(&s,c,12800,1,1,0,0,1);
     assert(s.state==CHARGE_FLOAT && s.qualified_s==59);
-    charge_update(&s,c,12801,1,0,0,1);
+    charge_update(&s,c,12801,1,0,0,0,1);
     assert(s.qualified_s==0);
-    for(unsigned n=0;n<59;++n) charge_update(&s,c,12800,1,1,0,1);
-    assert(charge_update(&s,c,12800,1,1,0,1)==14200);
+    for(unsigned n=0;n<59;++n) charge_update(&s,c,12800,1,1,0,0,1);
+    assert(charge_update(&s,c,12800,1,1,0,0,1)==14200);
     assert(s.state==CHARGE_BULK);
     /* Wall timeout even when charge-valid time is zero; reason differs. */
-    for(unsigned n=0;n<10;++n) charge_update(&s,c,14200,1,1,1,0);
-    for(unsigned n=0;n<14399;++n) charge_update(&s,c,14200,1,1,0,0);
+    for(unsigned n=0;n<10;++n) charge_update(&s,c,14200,1,1,1,0,0);
+    assert(s.state==CHARGE_ABS); /* external source reaches voltage, but no own current */
+    for(unsigned n=0;n<14399;++n) charge_update(&s,c,14200,1,1,1,0,0);
     assert(s.state==CHARGE_ABS && s.qualified_s==0);
-    assert(charge_update(&s,c,14200,1,1,0,0)==13600);
+    assert(charge_update(&s,c,14200,1,1,1,0,0)==13600);
     assert(s.state==CHARGE_FLOAT && s.reason==CHARGE_ABS_TIMEOUT);
     /* No automatic start after STOP/reset or fault. */
     charge_stop(&s);
-    assert(s.state==CHARGE_OFF && !charge_update(&s,c,12500,1,1,0,1));
+    assert(s.state==CHARGE_OFF && !charge_update(&s,c,12500,1,1,0,0,1));
     assert(charge_start(&s,c,13500,1));
     assert(s.state==CHARGE_FLOAT);
-    assert(!charge_update(&s,c,13500,0,0,0,0));
+    assert(!charge_update(&s,c,13500,0,0,0,0,0));
     assert(s.state==CHARGE_INHIBIT && s.reason==CHARGE_UNSAFE);
     charge_stop(&s);
     assert(!charge_start(&s,c,12500,1));
-    assert(!charge_update(&s,c,12500,1,1,0,1));
+    assert(!charge_update(&s,c,12500,1,1,0,0,1));
     s=(ChargeProfile){0};
     assert(!charge_start(&s,c,UINT16_MAX,1));
     assert(s.state==CHARGE_INHIBIT);
@@ -510,12 +511,12 @@ static void test_charge_profile(void)
     /* Counters can reach uint16_t maximum without wrap on transition. */
     ChargeConfig edge=*c; edge.abs_valid_s=65535; edge.abs_wall_s=65535;
     s=(ChargeProfile){.state=CHARGE_ABS,.qualified_s=65534,.wall_s=65534};
-    assert(charge_update(&s,&edge,14200,1,1,1,0)==13600);
+    assert(charge_update(&s,&edge,14200,1,1,1,1,0)==13600);
     assert(s.reason==CHARGE_ABS_COMPLETE);
     /* All active states: unsafe gate has priority even without timer tick. */
     for(uint8_t st=CHARGE_BULK;st<=CHARGE_FLOAT;++st) {
         s=(ChargeProfile){.state=st};
-        assert(charge_update(&s,c,13000,0,0,0,0)==0);
+        assert(charge_update(&s,c,13000,0,0,0,0,0)==0);
         assert(s.state==CHARGE_INHIBIT);
         s=(ChargeProfile){.state=st};
         charge_stop(&s);
