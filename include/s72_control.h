@@ -65,7 +65,7 @@ static inline uint8_t button_pressed(uint8_t pin_high)
 #define ADAPT_UPPER_MV 13000U
 #define ADAPT_UPPER_WINDOW 8U /* accumulated quiet positive counts */
 #define ADAPT_UPPER_BOOST 3U /* 1, 2, 4, 8 counts */
-enum { FAULT_NONE, FAULT_OVERVOLT, FAULT_LOW, FAULT_ADC };
+enum { FAULT_NONE, FAULT_OVERVOLT, FAULT_LOW, FAULT_ADC, FAULT_REVERSE };
 /* Low voltage is allowed only during the existing startup grace. */
 static uint8_t sample_fault(uint16_t mv, uint8_t startup)
 {
