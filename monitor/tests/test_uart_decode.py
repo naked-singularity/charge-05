@@ -56,6 +56,18 @@ class UARTTest(unittest.TestCase):
         self.assertEqual(json.loads(e.encode(b))["event"],["TOUCH_SHORT","TARGET","PWM"])
         self.assertEqual(json.loads(e.encode(payload(10, 12200, 2645)))["event"],[])
         self.assertEqual(decode(payload(11, 12000, 2640, fault=1, mode=4))["effective_pwm_counts"],0)
+    def test_integrated_profile_telemetry(self):
+        p=struct.pack("<10H4BHB",1,20,13600,13600,2660,8000,2046,2500,
+                      13590,13610,9,0,0,128|48|8|4,8048,251)
+        r=decode(p)
+        self.assertEqual(r["wire_version"],4)
+        self.assertTrue(r["profile_capable"] and r["limiting_capable"])
+        self.assertEqual((r["mode"],r["charge_state"],r["settled"]),("CP","FLOAT",4))
+        self.assertTrue(r["charge_timeout"])
+        old=p[:23]+bytes([4])+p[24:]
+        self.assertFalse(decode(old)["profile_capable"])
+        self.assertIsNone(decode(old)["charge_state"])
+
     def test_v4_marker_and_legacy_frames(self):
         from uart_decode import SYNC_V3, SYNC_V4
         p=struct.pack("<10H4BHB",1,20,10000,10000,2500,8000,4092,2048,9980,10010,2,0,0,4,8048,251)
