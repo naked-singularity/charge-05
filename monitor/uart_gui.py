@@ -302,8 +302,9 @@ class Dashboard(QtWidgets.QWidget):
         self.set_button=QtWidgets.QPushButton('Set voltage')
         self.auto_button=QtWidgets.QPushButton('Run autotest')
         self.load_button=QtWidgets.QPushButton('Load autotest')
+        self.profile_button=QtWidgets.QPushButton('Profile test')
         self.stop_button=QtWidgets.QPushButton('STOP / PWM 0')
-        for button in (self.set_button,self.auto_button,self.load_button,self.stop_button):
+        for button in (self.set_button,self.auto_button,self.load_button,self.profile_button,self.stop_button):
             button.setEnabled(False)
             control.addWidget(button)
         self.remote_status=QtWidgets.QLabel('Read only')
@@ -474,11 +475,14 @@ class Dashboard(QtWidgets.QWidget):
         active=remote in ('ARMING','ACTIVE','STOPPING')
         running=(r or {}).get('test_state')=='RUNNING'
         idle=bool(r and not r['target_mv'] and not r['pwm_counts'] and not r.get('remote_armed'))
-        can_set=capable and not running and (idle and not active or remote=='ACTIVE')
+        profile_active=bool(r and (r.get('remote_profile') or r.get('charge_state') in ('BULK','ABSORPTION','FLOAT')))
+        can_set=capable and not profile_active and not running and (idle and not active or remote=='ACTIVE')
         self.set_button.setEnabled(can_set)
         self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
         load_ready=bool(capable and r.get('load_test_capable') and r.get('current_calibrated') and r.get('current_ma') is not None and idle and not active and not running and self.path is not None)
         self.load_button.setEnabled(load_ready)
+        self.profile_button.setVisible(bool(r and r.get('profile_capable')))
+        self.profile_button.setEnabled(bool(load_ready and r.get('profile_capable') and r.get('charge_state')=='OFF'))
         self.load_button.setToolTip('Run supervised heating-strip cycles' if load_ready else 'Requires updated OPI bridge, current telemetry, recording and passive IDLE')
         self.load_prompt.setVisible(bool(r and r.get('test_kind')=='load' and (running or r.get('load_prompt'))))
         if r and r.get('test_kind')=='load':
@@ -517,7 +521,7 @@ class Dashboard(QtWidgets.QWidget):
             set_value(self.values[key],text,color if live else "dim")
         if r is not None:
             style=value_styles(r,live)
-            for key,text in (("out",voltage(r["out_mv"])),("target",voltage(r["target_mv"])),("error",signed(r["error_mv"])),("mode",r["mode"]+(" / "+r["test_state"] if r.get("test_state") else "")),("fault",r["fault"])):
+            for key,text in (("out",voltage(r["out_mv"])),("target",voltage(r["target_mv"])),("error",signed(r["error_mv"])),("mode",r["mode"]+(" / "+r["charge_state"]+(" TIMEOUT" if r.get("charge_timeout") else "") if profile_active else "")+(" / "+r["test_state"] if r.get("test_state") else "")),("fault",r["fault"])):
                 show(key,text,style[key])
             est="" if r.get("current_calibrated") else " EST"
             p=r.get("power_mw")
@@ -563,7 +567,15 @@ def run_gui(args,path,raw,hold_log=None):
     receiver=Receiver(args,state,raw)
     def send(kind):
         value=round(window.setpoint.value()*1000)
-        if kind=='LOAD':
+        if kind=='PROFILE':
+            answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
+                'Resistive test load only. No battery or inverter. Uses VOUT as a bench surrogate; may request 14.2 V. STOP is not a disconnect. Confirm rated load and independent limits.',
+                QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No)
+            if answer!=QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+            text='PROFILE'
+        elif kind=='LOAD':
             config=window.confirm_load()
             if config is None:
                 return
@@ -580,6 +592,7 @@ def run_gui(args,path,raw,hold_log=None):
     window.set_button.clicked.connect(lambda:send('SET'))
     window.auto_button.clicked.connect(lambda:send('AUTO'))
     window.load_button.clicked.connect(lambda:send('LOAD'))
+    window.profile_button.clicked.connect(lambda:send('PROFILE'))
     window.stop_button.clicked.connect(lambda:send('STOP'))
     def rotate():
         if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
