@@ -210,11 +210,8 @@ int main(void)
             if (requested!=target || (!requested && duty)) {
                 uint8_t seed=!target && !duty && map_ready(&control,requested,mv);
                 map_reset(&control);
-                if (seed) {
-                    if (region==LIMIT_CV && start_unloaded(u_current)) {
-                        duty=map_begin(&control,requested);
-                    }
-                }
+                /* map_idle just validated this fresh current/VDD sample. */
+                if (seed) duty=map_begin(&control,requested);
                 target=requested;
                 if (!target) duty=0;
                 ticks=groups=0; early_mv=UINT16_MAX;
@@ -228,7 +225,7 @@ int main(void)
                 ticks=0;
                 ++groups;
                 if (region==LIMIT_CC || region==LIMIT_CP || map_due(&control,groups,target,mv,early_mv)) {
-                    duty=limit_pwm(region,duty,map_next(&control,duty,target,mv,early_mv));
+                    duty=limit_pwm(region,duty,map_feedback(&control,duty,target,mv,early_mv));
                     if (region!=LIMIT_CV) control.settled=0;
                     groups=0;
                 }
