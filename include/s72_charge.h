@@ -59,16 +59,33 @@ static inline void charge_stop(ChargeProfile *s)
 {
     if(s->state!=CHARGE_INHIBIT) charge_enter(s,CHARGE_OFF,CHARGE_STOP);
 }
+/* One state-specific qualified interval and independent wall timer.
+ * Caller must check safety on every sample, not just at one-second ticks.
+ * A false condition resets continuous BULK/FLOAT qualification immediately;
+ * in ABS it pauses accumulated qualified time. */
+static inline uint16_t charge_tick(ChargeProfile *s,const ChargeConfig *c,
+                                    uint8_t qualified,uint8_t second)
+{
+    if(s->state==CHARGE_ABS) {
+        if(second) {
+            ++s->wall_s;
+            if(qualified) ++s->qualified_s;
+            if(s->qualified_s>=c->abs_valid_s)
+                charge_enter(s,CHARGE_FLOAT,CHARGE_ABS_COMPLETE);
+            else if(s->wall_s>=c->abs_wall_s)
+                charge_enter(s,CHARGE_FLOAT,CHARGE_ABS_TIMEOUT);
+        }
+    } else if(s->state==CHARGE_BULK || s->state==CHARGE_FLOAT) {
+        uint8_t bulk=s->state==CHARGE_BULK;
+        if(!qualified) s->qualified_s=0;
+        else if(second && ++s->qualified_s>=(bulk?c->bulk_s:c->rebulk_s))
+            charge_enter(s,bulk?CHARGE_ABS:CHARGE_BULK,CHARGE_NONE);
+    }
+    return charge_target(s,c);
+}
 /* Every sample: safety gate acts immediately even without a time tick.
- * second=1 ONLY once per elapsed full second, no replay/catch-up. For
- * qualification, caller must attest conditions held throughout that second:
- * at_abs: actual qualified Vbat in configured band; own_charge: own
- * positive charging current above the qualified noise floor throughout
- * the second. Bulk recognizes voltage even with an external source;
- * Absorption credits time only when both conditions hold.
- * below_rebulk: Vbat <= configured threshold.
- * Gaps/unsafe sensing revoke permission. Tick scheduling is NOT integrated.
- * Wall time is independent of qualified time; no false full-SOC assertion. */
+ * second=1 ONLY once per elapsed full second. For time credit, caller
+ * attests the condition held throughout the second. */
 static inline uint16_t charge_update(ChargeProfile *s,const ChargeConfig *c,
     uint16_t vbat,uint8_t permitted,uint8_t second,uint8_t at_abs,
     uint8_t own_charge,uint8_t below_rebulk)
@@ -77,26 +94,9 @@ static inline uint16_t charge_update(ChargeProfile *s,const ChargeConfig *c,
     if(!permitted || !vbat || vbat==UINT16_MAX) {
         charge_enter(s,CHARGE_INHIBIT,CHARGE_UNSAFE); return 0;
     }
-    /* Configuration is immutable between start and stop. */
-    uint16_t lo=c->abs_mv-c->band_mv, hi=c->abs_mv+c->band_mv;
-    uint8_t at=at_abs && vbat>=lo && vbat<=hi;
+    uint8_t at=at_abs && vbat>=c->abs_mv-c->band_mv && vbat<=c->abs_mv+c->band_mv;
     uint8_t low=below_rebulk && vbat<=c->rebulk_mv;
-    if(s->state==CHARGE_BULK) {
-        if(!at) s->qualified_s=0;
-        else if(second && ++s->qualified_s>=c->bulk_s)
-            charge_enter(s,CHARGE_ABS,CHARGE_NONE);
-    } else if(s->state==CHARGE_ABS && second) {
-        ++s->wall_s;
-        if(at && own_charge) ++s->qualified_s;
-        if(s->qualified_s>=c->abs_valid_s)
-            charge_enter(s,CHARGE_FLOAT,CHARGE_ABS_COMPLETE);
-        else if(s->wall_s>=c->abs_wall_s)
-            charge_enter(s,CHARGE_FLOAT,CHARGE_ABS_TIMEOUT);
-    } else if(s->state==CHARGE_FLOAT) {
-        if(!low) s->qualified_s=0;
-        else if(second && ++s->qualified_s>=c->rebulk_s)
-            charge_enter(s,CHARGE_BULK,CHARGE_NONE);
-    }
-    return charge_target(s,c);
+    return charge_tick(s,c,s->state==CHARGE_FLOAT?low:
+                        at && (s->state!=CHARGE_ABS || own_charge),second);
 }
 #endif
