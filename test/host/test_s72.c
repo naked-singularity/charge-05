@@ -522,6 +522,25 @@ static void test_charge_profile(void)
         charge_stop(&s);
         assert(s.state==CHARGE_OFF && charge_target(&s,c)==0);
     }
+    /* Use the existing voltage controller for the Absorption->Float
+     * target change, without adding a second PWM loop. This is the
+     * unloaded synthetic PSU, NOT a battery/load qualification. */
+    for(uint8_t lag=2;lag<=8;lag*=2) {
+        Model m={.duty=2501,.q=9981L*256};
+        model_reset(&m,0);
+        assert(model_acquire(&m,c->abs_mv,0,lag,6,1,0));
+        s=(ChargeProfile){.state=CHARGE_ABS,.qualified_s=7199,.wall_s=7199};
+        uint16_t target=charge_update(&s,c,14200,1,1,1,1,0);
+        assert(target==13600 && s.state==CHARGE_FLOAT);
+        model_reset(&m,0);
+        unsigned n=model_acquire(&m,target,0,lag,6,1,0);
+        assert(n && !m.faults && voltage_error((uint16_t)(m.q/256),target)<=EXIT_MV);
+        /* External source above Float cannot request another absorption. */
+        for(unsigned k=0;k<120;++k)
+            assert(charge_update(&s,c,14000,1,1,0,0,0)==13600);
+        assert(s.state==CHARGE_FLOAT);
+        printf("CHARGE Float target transition lag=%u groups=%u peak=%u mV\n",lag,n,m.peak);
+    }
     puts("CHARGE profile transitions, timeout, rebulk, no auto-arm and safety gate PASS");
 }
 
