@@ -22,6 +22,65 @@ class RemoteTest(unittest.TestCase):
         self.a=object()
         self.r.observe(row(),0)
 
+    def test_external_profile_uses_only_bounded_set_and_stops_on_gap(self):
+        from charge_profile import ChargeProfile, ProfileConfig
+        r=self.r
+        def sample(target=0,armed=False,mv=8933,ma=0,**kw):
+            opts=dict(wire_version=4,limiting_capable=True,profile_capable=True,
+                      profile_external=True,charge_state="OFF",current_calibrated=True,
+                      current_adc_sum=2048+round(ma*83.75/1000),current_ma=ma,
+                      out_mv=mv,interval_min_mv=mv,interval_max_mv=mv)
+            opts.update(kw)
+            return row(target,armed,"HOLD" if target else "IDLE",**opts)
+        r.observe(sample(),.1)
+        r.command(self.a,b"PROFILE",.1)
+        self.assertEqual(self.sent[-1],packet(ARM,4))
+        r.profile_engine=ChargeProfile(ProfileConfig(bulk_ms=300,abs_valid_ms=300,
+                                                      abs_wall_ms=800,rebulk_ms=300))
+        out=r.observe(sample(armed=True),.2)
+        self.assertEqual(out["charge_state"],"BULK")
+        self.assertEqual(self.sent[-1],packet(142,4))
+        for n in range(3,12):
+            now=n/10
+            r.command(self.a,b"PING",now)
+            out=r.observe(sample(r.desired,True,r.desired,1000),now)
+            r.poll(now)
+        self.assertEqual(out["charge_state"],"FLOAT")
+        self.assertEqual(r.desired,13600)
+        self.assertIn(packet(136,4),self.sent)
+        self.assertNotIn(packet(PROFILE,4),self.sent)
+        r.command(self.a,b"SET 12000",1.2)
+        self.assertEqual(r.desired,13600)
+        r.observe(sample(13600,True,13600,1000),1.5)
+        self.assertEqual(r.phase,"STOPPING")
+        self.assertEqual(self.sent[-1],packet(STOP,4))
+        self.assertIsNone(r.profile_engine)
+        self.assertIn("timing gap",r.note)
+
+    def test_external_profile_refuses_bad_samples_and_disconnects(self):
+        r=self.r
+        opts=dict(wire_version=4,limiting_capable=True,profile_external=True,
+                  profile_capable=True,charge_state="OFF",current_calibrated=True,
+                  current_adc_sum=2048,current_ma=0,out_mv=8933,
+                  interval_min_mv=8933,interval_max_mv=8933)
+        r.observe(row(**opts),.1)
+        r.command(self.a,b"PROFILE",.1)
+        r.observe(row(armed=True,**opts),.2)
+        self.assertEqual(self.sent[-1],packet(142,4))
+        opts.update(out_mv=14200,current_ma=1000,current_adc_sum=2132,
+                    interval_min_mv=None,interval_max_mv=14200)
+        r.observe(row(14200,True,"HOLD",**opts),.3)
+        self.assertEqual(r.phase,"STOPPING")
+        self.assertIn("invalid profile",r.note)
+        opts.update(out_mv=8933,current_ma=0,current_adc_sum=2048,
+                    interval_min_mv=8933,interval_max_mv=8933)
+        r.observe(row(**opts),.4)
+        r.command(self.a,b"PROFILE",.4)
+        r.observe(row(armed=True,**opts),.5)
+        r.disconnect(self.a,.6)
+        self.assertEqual(self.sent[-1],packet(STOP,4))
+        self.assertIsNone(r.profile_engine)
+
     def test_explicit_profile_keepalive_and_limit_guard(self):
         r=self.r
         r.command(self.a,b"PROFILE",0)  # old firmware must not arm

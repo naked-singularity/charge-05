@@ -56,6 +56,15 @@ class UARTTest(unittest.TestCase):
         self.assertEqual(json.loads(e.encode(b))["event"],["TOUCH_SHORT","TARGET","PWM"])
         self.assertEqual(json.loads(e.encode(payload(10, 12200, 2645)))["event"],[])
         self.assertEqual(decode(payload(11, 12000, 2640, fault=1, mode=4))["effective_pwm_counts"],0)
+    def test_external_profile_marker(self):
+        p=struct.pack("<10H4BHB",1,20,13600,13600,2660,8000,2046,2500,
+                      13590,13610,9,0,0,0xd4,8048,251)
+        r=decode(p)
+        self.assertTrue(r["limiting_capable"] and r["profile_external"])
+        self.assertEqual((r["charge_state"],r["settled"]),("OFF",4))
+        self.assertFalse(r["charge_timeout"])
+        self.assertFalse(decode(p[:23]+bytes([0xc4])+p[24:])["profile_external"])
+
     def test_integrated_profile_telemetry(self):
         p=struct.pack("<10H4BHB",1,20,13600,13600,2660,8000,2046,2500,
                       13590,13610,9,0,0,128|48|8|4,8048,251)

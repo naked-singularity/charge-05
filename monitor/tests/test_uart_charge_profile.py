@@ -1,0 +1,61 @@
+import unittest
+from charge_profile import ChargeProfile, ProfileConfig
+
+def sample(mv=14200, raw=2132, lo=None, hi=None):
+    return dict(out_mv=mv,current_adc_sum=raw,
+                interval_min_mv=mv if lo is None else lo,
+                interval_max_mv=mv if hi is None else hi)
+
+class ProfileTest(unittest.TestCase):
+    def test_timing_qualification_and_rebulk(self):
+        p=ChargeProfile(ProfileConfig(bulk_ms=300,abs_valid_ms=400,
+                                      abs_wall_ms=1600,rebulk_ms=300))
+        self.assertEqual(p.start(8933,0),14200)
+        for t in (100,200,300): p.observe(sample(),t,True)
+        self.assertEqual(p.state,"BULK")
+        p.observe(sample(lo=14149),400,True)
+        for t in (500,600,700,800): p.observe(sample(),t,True)
+        self.assertEqual(p.state,"ABSORPTION")
+        for t in (900,1000,1100): p.observe(sample(),t,True)
+        self.assertEqual(p.qualified_ms,200)
+        for t in (1200,1300): p.observe(sample(raw=2048),t,True)
+        self.assertEqual(p.qualified_ms,200)
+        for t in (1400,1500,1600): p.observe(sample(),t,True)
+        self.assertEqual((p.state,p.target_mv,p.reason),("FLOAT",13600,"ABS_COMPLETE"))
+        for t in (1700,1800,1900): p.observe(sample(12800),t,True)
+        p.observe(sample(12800,hi=12801),2000,True)
+        for t in (2100,2200,2300,2400): p.observe(sample(12800),t,True)
+        self.assertEqual((p.state,p.target_mv),("BULK",14200))
+
+    def test_timeout_not_completion_and_no_credit_without_ack(self):
+        p=ChargeProfile(ProfileConfig(bulk_ms=200,abs_valid_ms=200,abs_wall_ms=500))
+        p.start(12000,0)
+        for t in (100,200,300): p.observe(sample(),t,False)
+        self.assertEqual(p.qualified_ms,0)
+        for t in (400,500,600): p.observe(sample(raw=2048),t,True)
+        self.assertEqual(p.state,"ABSORPTION")
+        for t in (700,800,900,1000,1100): p.observe(sample(raw=2048),t,True)
+        self.assertEqual((p.state,p.reason),("FLOAT","ABS_TIMEOUT"))
+        self.assertTrue(p.fields()["charge_timeout"])
+
+    def test_reset_start_and_invalid_timing(self):
+        p=ChargeProfile()
+        self.assertEqual(p.start(13400,0),13600)
+        with self.assertRaises(ValueError): p.start(12000,1)
+        with self.assertRaises(ValueError): p.observe(sample(13600),251,True)
+        with self.assertRaises(ValueError): p.observe(sample(13600),-1,True)
+        with self.assertRaises(ValueError): p.observe(sample(raw=65535),100,True)
+        with self.assertRaises(ValueError): ProfileConfig(abs_mv=14500)
+        with self.assertRaises(ValueError): ProfileConfig(abs_wall_ms=1)
+
+    def test_real_default_intervals(self):
+        p=ChargeProfile()
+        p.start(8933,0)
+        for t in range(200,10201,200): p.observe(sample(),t,True)
+        self.assertEqual(p.state,"ABSORPTION")
+        start=p.entered_ms
+        for t in range(start+200,start+7200201,200): p.observe(sample(),t,True)
+        self.assertEqual((p.state,p.reason),("FLOAT","ABS_COMPLETE"))
+        start=p.entered_ms
+        for t in range(start+200,start+60201,200): p.observe(sample(12800),t,True)
+        self.assertEqual(p.state,"BULK")
