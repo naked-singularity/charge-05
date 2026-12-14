@@ -109,4 +109,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0057 | [Map feedforward plus single feedback](0057-s72-map-feedback-simple.md) | isolated implementation; hardware validation open |
 
+| ADR-0058 | [Configurable charge profile kernel](0058-charge-profile-kernel.md) | implemented host prototype; active integration and physical qualification open |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
