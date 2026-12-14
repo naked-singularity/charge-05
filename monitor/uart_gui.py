@@ -195,6 +195,7 @@ def profile_timer_text(row, live):
     if limit is not None:
         line+=f" / {duration(limit)} max"
     if row.get("charge_tail_enabled"):
+        line=line.replace("Qualified absorption:", "Minimum qualified absorption:",1)
         threshold=row.get("charge_tail_ma")
         threshold_text=f"{threshold/1000:.2f} A" if type(threshold) is int else "--"
         line+=f" | Tail <= {threshold_text}: {duration(row.get('charge_tail_s'))} / {duration(row.get('charge_tail_goal_s'))}"
@@ -202,6 +203,10 @@ def profile_timer_text(row, live):
         line+=f" | Valid max {duration(row.get('charge_abs_valid_limit_s'))}"
     if row.get("charge_bench"):
         line="BENCH | "+line
+        if state=="BULK":
+            line+=" | Remove one strip after CP stabilizes"
+        elif state=="FLOAT":
+            line+=" | Verify configured float voltage; STOP when done"
     if row.get("charge_reason"):
         line+=" | "+str(row["charge_reason"])
     line+=" | "+(str(row.get("charge_condition") or "timer detail unavailable") if live else "STALE — not live")

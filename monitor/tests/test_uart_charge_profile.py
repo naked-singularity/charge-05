@@ -1,7 +1,7 @@
 import unittest
 import tempfile
 from pathlib import Path
-from charge_profile import ChargeProfile, ProfileConfig
+from charge_profile import BatteryReading, ChargeProfile, ProfileConfig
 
 def sample(mv=14200, raw=2132, lo=None, hi=None):
     return dict(out_mv=mv,current_adc_sum=raw,
@@ -9,6 +9,53 @@ def sample(mv=14200, raw=2132, lo=None, hi=None):
                 interval_max_mv=mv if hi is None else hi)
 
 class ProfileTest(unittest.TestCase):
+    def test_future_battery_policy_requires_net_current_and_voltage(self):
+        cfg=ProfileConfig(bulk_ms=200,abs_min_ms=200,tail_ma=500,tail_ms=200,
+                          abs_valid_ms=3000,abs_wall_ms=4000)
+        p=ChargeProfile(cfg,battery=True)
+        def battery(v=14200,ma=1000,valid=True,permitted=True):
+            return BatteryReading(v,v,v,ma,valid,permitted)
+        with self.assertRaises(ValueError): p.start(8933,0)
+        p.start(8933,0,battery_sample=battery(12000))
+        for t in (100,200,300):
+            p.observe(sample(14300,raw=2350),t,True,battery_sample=battery())
+        self.assertEqual(p.state,"ABSORPTION")
+        for t in (400,500,600):
+            p.observe(sample(14300,raw=2350),t,True,battery_sample=battery())
+        self.assertEqual(p.qualified_ms,200)
+        # Local branch current falls, but another charger supplies the bank.
+        for t in (700,800,900,1000):
+            p.observe(sample(14300,raw=2048),t,True,battery_sample=battery(ma=3000))
+        self.assertEqual((p.state,p.tail_elapsed_ms),("ABSORPTION",0))
+        with self.assertRaises(ValueError):
+            p.observe(sample(),1100,True)
+        with self.assertRaises(ValueError):
+            p.observe(sample(),1100,True,battery_sample=battery(permitted=False))
+        with self.assertRaises(ValueError):
+            p.observe(sample(),1100,True,battery_sample=battery(valid=False))
+        p.observe(sample(14300,raw=2048),1100,True,battery_sample=battery(ma=-1))
+        self.assertEqual(p.tail_elapsed_ms,0)
+        for t in (1200,1300,1400):
+            p.observe(sample(14300,raw=2048),t,True,battery_sample=battery(ma=300))
+        self.assertEqual((p.state,p.reason),("FLOAT","ABS_TAIL"))
+
+    def test_bench_default_timing_with_two_one_zero_strips(self):
+        p=ChargeProfile(ProfileConfig.bench(),bench=True)
+        p.start(8933,0)
+        for t in range(200,20001,200):
+            p.observe(sample(13400,raw=2600),t,True)
+        self.assertEqual((p.state,p.qualified_ms),("BULK",0))
+        for t in range(20200,30401,200):
+            p.observe(sample(raw=2350),t,True)
+        self.assertEqual(p.state,"ABSORPTION")
+        start=p.entered_ms
+        for t in range(start+200,start+20201,200):
+            p.observe(sample(raw=2350),t,True)
+        self.assertEqual(p.qualified_ms,20000)
+        for t in range(start+20400,start+30401,200):
+            p.observe(sample(raw=2048),t,True)
+        self.assertEqual((p.state,p.reason),("FLOAT","ABS_TAIL"))
+
     def test_bench_tail_requires_minimum_and_continuous_low_current(self):
         p=ChargeProfile(ProfileConfig.bench(bulk_ms=200,abs_min_ms=300,
                          tail_ms=300,abs_valid_ms=3000,abs_wall_ms=4000),bench=True)

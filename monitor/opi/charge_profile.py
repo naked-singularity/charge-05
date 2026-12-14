@@ -1,5 +1,6 @@
-"""Portable supervised bench charge policy, no UART/socket/GPIO dependencies.
+"""Portable supervised charge policy, no UART/socket/GPIO dependencies.
 VOUT is only a bench surrogate for V_BAT; no battery permission.
+Battery mode is an unwired kernel interface requiring independent qualified readings.
 The transport must enforce fresh CRC-checked ordered frames, local limits,
 explicit ARM/STOP and lease. Time credit uses observed intervals, not a
 claim of continuous current between telemetry samples.
@@ -38,7 +39,8 @@ class ProfileConfig:
                 and 0 <= self.tail_ma <= 10000
                 and 0 < self.tail_ms
                 and 0 <= self.abs_min_ms <= self.abs_valid_ms
-                and (not self.tail_ma or self.abs_min_ms + self.tail_ms <= self.abs_wall_ms)
+                and (not self.tail_ma or 0 < self.abs_min_ms and
+                     self.abs_min_ms + self.tail_ms <= self.abs_valid_ms)
                 and (self.bulk_wall_ms == 0 or self.bulk_wall_ms >= self.bulk_ms)):
             raise ValueError("invalid bench profile")
 
@@ -60,12 +62,39 @@ class ProfileConfig:
             raise ValueError("unknown or invalid profile configuration")
         return cls.bench(**data)
 
+@dataclass(frozen=True)
+class BatteryReading:
+    """Future hardware adapter contract, NOT supplied by the present UART.
+    Voltage extrema and signed net battery current must be measured independently
+    of the PSU output; validity and permission are attested by that adapter.
+    Positive current means charge into the entire battery bank.
+    """
+    voltage_mv: int
+    min_mv: int
+    max_mv: int
+    net_ma: int
+    valid: bool
+    permitted: bool
+
+    def checked(self):
+        if not (self.valid is True and self.permitted is True and
+                all(type(x) is int for x in (self.voltage_mv,self.min_mv,self.max_mv,self.net_ma))
+                and 8000 <= self.min_mv <= self.voltage_mv <= self.max_mv < 14800):
+            raise ValueError("qualified battery reading/permission unavailable")
+        return self.voltage_mv, self.min_mv, self.max_mv, self.net_ma
+
+
 class ChargeProfile:
-    def __init__(self, config=ProfileConfig(), *, bench=False):
+    def __init__(self, config=ProfileConfig(), *, bench=False, battery=False):
         self.config = config
         self.bench = bench
-        if config.tail_ma and not bench:
-            raise ValueError("tail current requires a qualified battery-current source; bench only")
+        self.battery = battery
+        if bench and battery:
+            raise ValueError("conflicting current sources")
+        if config.tail_ma and not (bench or battery):
+            raise ValueError("tail current requires an explicit current source")
+        if battery and not config.tail_ma:
+            raise ValueError("battery adaptive policy requires explicit tail settings")
         self.state = "OFF"
         self.reason = ""
         self.entered_ms = self.last_ms = None
@@ -91,13 +120,19 @@ class ChargeProfile:
         self.tail_condition = "waiting for minimum absorption"
         self.condition = 'waiting for qualifying samples'
 
-    def start(self, vout_mv, now_ms):
+    def _battery_values(self, sample):
+        if not isinstance(sample,BatteryReading):
+            raise ValueError("qualified battery reading required")
+        return sample.checked()
+
+    def start(self, vout_mv, now_ms, *, battery_sample=None):
         if self.state != "OFF" or type(vout_mv) is not int or not 8000 <= vout_mv < 14800:
             raise ValueError("profile start not permitted")
-        self._enter("BULK" if vout_mv <= self.config.rebulk_mv else "FLOAT", now_ms)
+        voltage = self._battery_values(battery_sample)[0] if self.battery else vout_mv
+        self._enter("BULK" if voltage <= self.config.rebulk_mv else "FLOAT", now_ms)
         return self.target_mv
 
-    def observe(self, row, now_ms, eligible):
+    def observe(self, row, now_ms, eligible, *, battery_sample=None):
         """Return target. Caller stops on ValueError or transport/guard failure.
         Voltage checks include MCU interval extrema. Both adjacent current
         samples must qualify; unobserved within-frame current is not known.
@@ -113,9 +148,13 @@ class ChargeProfile:
         if not (all(type(x) is int for x in (v,lo,hi,raw)) and
                 0 < raw < 4092 and 8000 <= lo <= v <= hi < 14800):
             raise ValueError("invalid profile sample/extrema")
+        current_ma = round((raw-2048)*1000/83.75)
+        if self.battery:
+            v, lo, hi, current_ma = self._battery_values(battery_sample)
+        own_good = raw >= c.own_charge_raw and (not self.battery or current_ma > 0)
         good = eligible and (hi <= c.rebulk_mv if self.state == "FLOAT" else
                 lo >= c.abs_mv-c.band_mv and hi <= c.abs_mv+c.band_mv and
-                (self.state != "ABSORPTION" or raw >= c.own_charge_raw))
+                (self.state != "ABSORPTION" or own_good))
         # Explain qualification without changing the transition predicates.
         if not eligible:
             self.condition = "waiting for target acknowledgment"
@@ -123,7 +162,7 @@ class ChargeProfile:
             self.condition = "voltage above rebulk threshold"
         elif self.state != "FLOAT" and (lo < c.abs_mv-c.band_mv or hi > c.abs_mv+c.band_mv):
             self.condition = "voltage outside absorption band"
-        elif self.state == "ABSORPTION" and raw < c.own_charge_raw:
+        elif self.state == "ABSORPTION" and not own_good:
             self.condition = "own current below qualification threshold"
         else:
             self.condition = "counting" if self.last_good else "waiting for next qualifying sample"
@@ -138,18 +177,20 @@ class ChargeProfile:
             self._enter("ABSORPTION", now_ms)
         elif self.state == "ABSORPTION":
             if c.tail_ma:
-                # Bench branch current is a surrogate only; allow zero noise.
-                current_ma = round((raw-2048)*1000/83.75)
+                # Only the bench surrogate permits the measured zero noise.
+                tail_low = -200 if self.bench else 0
                 tail_good = (eligible and lo >= c.abs_mv-c.band_mv
                              and hi <= c.abs_mv+c.band_mv
                              and self.qualified_ms >= c.abs_min_ms
-                             and -200 <= current_ma <= c.tail_ma)
+                             and tail_low <= current_ma <= c.tail_ma)
                 if self.qualified_ms < c.abs_min_ms:
-                    self.tail_condition = "keep one strip: minimum absorption"
+                    self.tail_condition = ("keep one strip: minimum absorption" if self.bench
+                                           else "waiting for minimum qualified absorption")
                 elif not eligible or lo < c.abs_mv-c.band_mv or hi > c.abs_mv+c.band_mv:
                     self.tail_condition = "waiting for absorption voltage"
-                elif not -200 <= current_ma <= c.tail_ma:
-                    self.tail_condition = "disconnect last strip: current outside tail band"
+                elif not tail_low <= current_ma <= c.tail_ma:
+                    self.tail_condition = ("disconnect last strip: current outside tail band" if self.bench
+                                           else "net battery current outside tail band")
                 else:
                     self.tail_condition = "counting tail current"
                 if tail_good and self.last_tail_good:
@@ -178,6 +219,7 @@ class ChargeProfile:
         if adaptive:
             goal = self.config.abs_min_ms
         return dict(charge_bench=self.bench,
+                    charge_current_source='battery_net' if self.battery else 'bench_branch' if self.bench else 'branch_timed',
                     charge_tail_enabled=adaptive,
                     charge_tail_ma=self.config.tail_ma if adaptive else None,
                     charge_tail_s=self.tail_elapsed_ms/1000 if adaptive else None,
