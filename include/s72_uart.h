@@ -8,6 +8,10 @@
  * Settled high nibble 0xD: CC/CP local, charge profile external.
  * Legacy PROFILE (F2) rejected; supervisor issues bounded SET only.
  */
+#include <string.h>
+#if __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
+#error "UART snapshot uses little-endian words"
+#endif
 #define UART_BAUD 9600UL
 #define UART_SIZE 30
 static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
@@ -15,9 +19,14 @@ static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
 static uint16_t u_seq,u_tick;
 static uint8_t u_last_sent;
-static uint16_t u_mv=UINT16_MAX,u_raw=UINT16_MAX;
-static uint16_t u_ntc=UINT16_MAX,u_current=UINT16_MAX;
-static uint16_t u_min=UINT16_MAX,u_max,u_fault_target,u_fault_duty;
+static uint16_t u_mv=UINT16_MAX,u_fault_target,u_fault_duty;
+/* Contiguous measurement words, already in wire order (bytes 12..21). */
+static uint16_t u_measure[5]={UINT16_MAX,UINT16_MAX,UINT16_MAX,UINT16_MAX,0};
+#define u_raw u_measure[0]
+#define u_ntc u_measure[1]
+#define u_current u_measure[2]
+#define u_min u_measure[3]
+#define u_max u_measure[4]
 static uint8_t u_last_fault,u_last_mode=255,u_pending;
 /* v4: A7, command, bitwise complement. No arbitrary PWM or threshold writes.
  * Targets in decivolts (100..145), 0 passive, ARM=240, STOP=241.
@@ -97,7 +106,7 @@ static uint8_t uart_crc(uint8_t crc,uint8_t b)
         crc=(uint8_t)((crc<<1)^((crc&0x80U)?7U:0U));
     return crc;
 }
-static __attribute__((noinline)) void uart_word(uint8_t at,uint16_t v)
+static void uart_word(uint8_t at,uint16_t v)
 {
     u_frame[at]=(uint8_t)v; u_frame[at+1]=(uint8_t)(v>>8);
 }
@@ -120,8 +129,8 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[0]=0xa5; u_frame[1]=0x5d;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
-    uart_word(12,u_raw); uart_word(14,u_ntc); uart_word(16,u_current);
-    uart_word(18,u_min); uart_word(20,u_min==UINT16_MAX?UINT16_MAX:u_max);
+    if (u_min==UINT16_MAX) u_max=UINT16_MAX;
+    memcpy(u_frame+12,u_measure,sizeof(u_measure));
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_ref);
