@@ -79,10 +79,9 @@ static inline uint8_t map_due(const MapControl *s,uint8_t groups,
  * prediction or automatic rewriting of the map. Outside its lower domain,
  * use bounded voltage-error correction, not fictitious inverse values.
  * A global conservative error-derived cap limits model mismatch. */
-static inline uint16_t map_next(MapControl *s,uint16_t duty,uint16_t target,
+static inline uint16_t map_feedback(MapControl *s,uint16_t duty,uint16_t target,
                                 uint16_t mv,uint16_t early)
 {
-    if (!target || sample_fault(mv,0)) { map_reset(s); return 0; }
     uint16_t e=voltage_error(mv,target);
     uint8_t stable=early!=UINT16_MAX && voltage_error(mv,early)<=ADAPT_STABLE_MV;
     if (s->settled>=SETTLE_TICKS && e<=EXIT_MV) return duty;
@@ -104,5 +103,13 @@ static inline uint16_t map_next(MapControl *s,uint16_t duty,uint16_t target,
     if (step>cap) step=cap;
     if (mv>target) return duty>step?duty-step:0;
     return duty>COUNTS-step?COUNTS:duty+step;
+}
+/* Public checked entry for host regression. MCU calls map_feedback only
+ * after the same independent voltage fault check and nonzero target. */
+static inline uint16_t map_next(MapControl *s,uint16_t duty,uint16_t target,
+                                uint16_t mv,uint16_t early)
+{
+    if (!target || sample_fault(mv,0)) { map_reset(s); return 0; }
+    return map_feedback(s,duty,target,mv,early);
 }
 #endif
