@@ -2,7 +2,7 @@ import unittest
 import tempfile
 import zipfile
 from pathlib import Path
-from uart_remote import Remote, LoadTest, packet, ARM, STOP, target_code, load_guard
+from uart_remote import Remote, LoadTest, packet, ARM, STOP, PROFILE, target_code, load_guard
 from report_zip import export_session, snapshot_session
 
 
@@ -21,6 +21,47 @@ class RemoteTest(unittest.TestCase):
         self.r=Remote(self.sent.append)
         self.a=object()
         self.r.observe(row(),0)
+
+    def test_explicit_profile_keepalive_and_limit_guard(self):
+        r=self.r
+        r.command(self.a,b"PROFILE",0)  # old firmware must not arm
+        self.assertEqual(self.sent,[])
+        def sample(target=0,armed=False,mode="IDLE",state="OFF",ma=0,**extra):
+            return row(target,armed,mode,wire_version=4,profile_capable=True,
+                       limiting_capable=True,charge_state=state,current_calibrated=True,
+                       current_adc_sum=2048+round(ma*83.75/1000),current_ma=ma,**extra)
+        r.observe(sample(),.1)
+        r.command(self.a,b"PROFILE",.1)
+        self.assertEqual(self.sent[-1],packet(ARM,4))
+        r.observe(sample(armed=True),.2)
+        self.assertEqual(self.sent[-1],packet(PROFILE,4))
+        r.observe(sample(14200,True,"CP","BULK",6000,out_mv=12500),.3)
+        self.assertTrue(r.acked)
+        self.assertEqual(r.phase,"ACTIVE")
+        r.command(self.a,b"SET 12000",.4)
+        self.assertTrue(r.profile)
+        r.command(self.a,b"PING",.5)
+        r.poll(.6)
+        self.assertEqual(self.sent[-1],packet(PROFILE,4))
+        r.observe(sample(13600,True,"HOLD","FLOAT",1000),.7)
+        self.assertTrue(r.acked)
+        r.observe(sample(13600,True,"CP","FLOAT",9000),.8)
+        self.assertEqual(r.phase,"STOPPING")
+        self.assertEqual(self.sent[-1],packet(STOP,4))
+        self.assertIn("Power limit",r.note)
+
+    def test_manual_cc_cp_not_actuator_fault(self):
+        r=self.r
+        opts=dict(wire_version=4,limiting_capable=True,current_calibrated=True,
+                  current_adc_sum=2048,current_ma=0)
+        r.observe(row(**opts),.1)
+        r.command(self.a,b"SET 14000",.1)
+        r.observe(row(armed=True,**opts),.2)
+        opts.update(current_adc_sum=2630,current_ma=6950)
+        r.observe(row(14000,True,"CP",out_mv=12800,**opts),.3)
+        self.assertEqual(r.phase,"ACTIVE")
+        r.observe(row(14000,True,"LIMIT",out_mv=8933,**opts),.4)
+        self.assertEqual(r.phase,"STOPPING")
 
     def test_distinct_timeouts_and_ping_diagnostics(self):
         r=self.r
