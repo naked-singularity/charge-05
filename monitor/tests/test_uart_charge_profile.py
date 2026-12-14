@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 from charge_profile import ChargeProfile, ProfileConfig
 
 def sample(mv=14200, raw=2132, lo=None, hi=None):
@@ -7,6 +9,16 @@ def sample(mv=14200, raw=2132, lo=None, hi=None):
                 interval_max_mv=mv if hi is None else hi)
 
 class ProfileTest(unittest.TestCase):
+    def test_local_configuration_validation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p=Path(tmp)/'profile.json'
+            p.write_text('{"float_mv": 13800, "abs_valid_ms": 600000}')
+            cfg=ProfileConfig.from_json(p)
+            self.assertEqual((cfg.float_mv,cfg.abs_valid_ms),(13800,600000))
+            for bad in ('{"unknown":1}', '{"abs_mv":14500}', '{"rebulk_ms":true}', '{"abs_wall_ms":1}', '[]', '{"float_mv": 13600.0}'):
+                p.write_text(bad)
+                with self.assertRaises(ValueError): ProfileConfig.from_json(p)
+
     def test_timing_qualification_and_rebulk(self):
         p=ChargeProfile(ProfileConfig(bulk_ms=300,abs_valid_ms=400,
                                       abs_wall_ms=1600,rebulk_ms=300))

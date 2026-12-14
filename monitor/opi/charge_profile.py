@@ -4,7 +4,8 @@ The transport must enforce fresh CRC-checked ordered frames, local limits,
 explicit ARM/STOP and lease. Time credit uses observed intervals, not a
 claim of continuous current between telemetry samples.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
+import json
 
 @dataclass(frozen=True)
 class ProfileConfig:
@@ -20,6 +21,8 @@ class ProfileConfig:
     max_gap_ms: int = 250
 
     def __post_init__(self):
+        if any(type(getattr(self,f.name)) is not int for f in fields(self)):
+            raise ValueError('profile parameters must be integers')
         if not (10000 <= self.rebulk_mv < self.float_mv < self.abs_mv <= 14200
                 and self.abs_mv % 100 == self.float_mv % 100 == 0
                 and 0 < self.band_mv < min(self.abs_mv-self.float_mv,
@@ -28,6 +31,15 @@ class ProfileConfig:
                 and 0 < self.rebulk_ms and 0 < self.max_gap_ms <= 250
                 and 2048 < self.own_charge_raw < 4092):
             raise ValueError("invalid bench profile")
+
+    @classmethod
+    def from_json(cls, path):
+        """Explicit local bench configuration; reject unknown/invalid keys."""
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if type(data) is not dict or set(data)-{f.name for f in fields(cls)}:
+            raise ValueError("unknown or invalid profile configuration")
+        return cls(**data)
 
 class ChargeProfile:
     def __init__(self, config=ProfileConfig()):

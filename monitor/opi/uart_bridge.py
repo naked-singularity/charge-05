@@ -13,6 +13,7 @@ import time
 
 from uart_decode import FrameParser, RecordEncoder
 from uart_remote import Remote
+from charge_profile import ProfileConfig
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -52,7 +53,7 @@ def listen(port):
         raise
 
 
-def serve(fd, server, stop=None):
+def serve(fd, server, stop=None, profile_config=None):
     parser, encoder = FrameParser(), RecordEncoder()
     clients = set()
     buffers = {}
@@ -61,7 +62,7 @@ def serve(fd, server, stop=None):
             return os.write(fd, packet)==len(packet)
         except OSError:
             return False # no renewal on the MCU if the link is gone
-    remote = Remote(transmit)
+    remote = Remote(transmit, profile_config)
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")
         sel.register(server, selectors.EVENT_READ, "listen")
@@ -137,13 +138,18 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--device", default="/dev/ttyS3")
     ap.add_argument("--port", type=int, default=PORT)
+    ap.add_argument("--profile-config", help="local JSON bench profile; no auto-start")
     args = ap.parse_args()
+    try:
+        profile_config = ProfileConfig.from_json(args.profile_config) if args.profile_config else None
+    except (OSError, ValueError) as exc:
+        ap.error(f"invalid profile config: {exc}")
     fd = open_uart(args.device)
     try:
         with listen(args.port) as server:
             print(f"{args.device}: 9600 8N1 -> {HOST}:{args.port} JSONL",
                   file=sys.stderr, flush=True)
-            serve(fd, server)
+            serve(fd, server, profile_config=profile_config)
     except KeyboardInterrupt:
         pass
     finally:
