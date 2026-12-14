@@ -187,8 +187,7 @@ int main(void)
                     charge_start(&profile,&profile_cfg,mv,region==LIMIT_CV))
                     interval=0;
             }
-            else if (u_lease && (!cmd || (cmd>=REMOTE_MIN && cmd<=REMOTE_MAX))) {
-                charge_stop(&profile);
+            else if (u_lease && profile.state==CHARGE_OFF && (!cmd || (cmd>=REMOTE_MIN && cmd<=REMOTE_MAX))) {
                 u_lease=REMOTE_LEASE;
                 requested=(uint16_t)cmd*100U;
             }
@@ -247,7 +246,7 @@ int main(void)
             else u_ntc=adc_mux_sum(ADC_MUXPOS_AIN5_gc,4); /* PA5/pin3, raw ratiometric NTC */
             u_sense_select^=1;
         }
-        uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(128U|(profile.state<<4)|control.settled),0);
+        uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(128U|(profile.state<<4)|(profile.reason==CHARGE_ABS_TIMEOUT?8U:0U)|control.settled),0);
         uart_wait();
     }
 }
