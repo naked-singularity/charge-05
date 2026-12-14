@@ -16,7 +16,7 @@ static const ChargeConfig profile_cfg={14200,13600,12800,50,10,7200,14400,60};
 #include <avr/cpufunc.h>
 #include <util/delay.h>
 #include "s72_uart.h"
-static uint8_t u_fault, u_sense_tick, u_sense_select;
+static uint8_t u_fault, u_sense_tick;
 
 #define PWM PIN1_bm
 #define LED PIN2_bm
@@ -144,13 +144,15 @@ int main(void)
         uint16_t mv=fault ? 0 : read_mv();
         if (!fault) fault=sample_fault(mv,0);
         uint8_t region=LIMIT_CV;
-        if (!fault && ADC_CALIBRATED && (target || u_lease)) {
+        if (!fault) {
             /* Fresh current paired with this voltage sample before any
              * command can increase PWM. Do not use decimated telemetry. */
             u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
-            region=limit_region(&working,u_current,mv);
-            if (adc_restore_failed || region==LIMIT_INVALID) fault=FAULT_ADC;
-            else if (region==LIMIT_REVERSE) fault=FAULT_REVERSE;
+            if (ADC_CALIBRATED && u_lease) {
+                region=limit_region(&working,u_current,mv);
+                if (adc_restore_failed || region==LIMIT_INVALID) fault=FAULT_ADC;
+                else if (region==LIMIT_REVERSE) fault=FAULT_REVERSE;
+            }
         }
         if (fault) {
             if (!u_fault) {
@@ -161,11 +163,11 @@ int main(void)
             u_lease=0;
             duty=0;
             target=0; map_reset(&control);
-            charge_enter(&profile,CHARGE_INHIBIT,CHARGE_UNSAFE);
+            profile.state=CHARGE_INHIBIT;
             // Detach timer output on latched fault; GPIO holds gate command low.
             PORTB.OUTCLR=PWM;
             TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
-            pwm_set(0); /* RC still needs time to discharge; PSU remains on */
+            /* RC still needs time to discharge; PSU remains on. */
         } else {
             uint8_t blocked=button_blocked(&button_release, button_pressed(PORTA.IN & BTN));
             /* Calibration-only build: never raise PWM. */
@@ -179,7 +181,7 @@ int main(void)
                 if (blocked && (u_lease || target || duty)) uart_event=2;
                 u_lease=0;
                 requested=0;
-                charge_stop(&profile);
+                if (profile.state!=CHARGE_INHIBIT) profile.state=CHARGE_OFF;
             } else if (cmd==REMOTE_ARM && !target && !duty) u_lease=REMOTE_LEASE;
             else if (u_lease && cmd==REMOTE_PROFILE) {
                 u_lease=REMOTE_LEASE;
@@ -197,12 +199,12 @@ int main(void)
             uint8_t tick=RTC.PITINTFLAGS&RTC_PI_bm;
             if (tick) RTC.PITINTFLAGS=RTC_PI_bm;
             if (profile.state>=CHARGE_BULK && profile.state<=CHARGE_FLOAT) {
-                if (voltage_error(mv,profile_cfg.abs_mv)>profile_cfg.band_mv) interval&=(uint8_t)~1U;
-                if (u_current<2065U) interval&=(uint8_t)~2U; /* ~0.2A, test qualification only */
-                if (mv>profile_cfg.rebulk_mv) interval&=(uint8_t)~4U;
-                requested=charge_update(&profile,&profile_cfg,mv,1,tick && (interval&128U),
-                                        interval&1U,interval&2U,interval&4U);
-                if (tick) interval=135U;
+                uint8_t good=profile.state==CHARGE_FLOAT?mv<=profile_cfg.rebulk_mv:
+                    (mv>=14150U && mv<=14250U &&
+                     (profile.state!=CHARGE_ABS || u_current>=2065U));
+                if (!good) interval&=(uint8_t)~1U;
+                requested=charge_tick(&profile,&profile_cfg,interval&1U,tick && (interval&128U));
+                if (tick) interval=129U;
             }
             if (!target && !duty) map_idle(&control,mv,u_vdd,u_current);
             if (requested!=target || (!requested && duty)) {
@@ -210,16 +212,16 @@ int main(void)
                 map_reset(&control);
                 if (seed) {
                     if (region==LIMIT_CV && start_unloaded(u_current)) {
-                        duty=map_begin(&control,requested); pwm_set(duty);
+                        duty=map_begin(&control,requested);
                     }
                 }
                 target=requested;
-                if (!target) { duty=0; pwm_set(0); }
+                if (!target) duty=0;
                 ticks=groups=0; early_mv=UINT16_MAX;
             }
             uint8_t assist=target?map_wait(&control,target,mv,u_vdd,u_current):0;
             if (assist==2) {
-                duty=0; pwm_set(0);
+                duty=0;
                 ticks=groups=0; map_reset(&control); early_mv=UINT16_MAX;
             }
             if (target && !assist && ++ticks==CONTROL_GROUP_LOOPS) {
@@ -228,25 +230,22 @@ int main(void)
                 if (region==LIMIT_CC || region==LIMIT_CP || map_due(&control,groups,target,mv,early_mv)) {
                     duty=limit_pwm(region,duty,map_next(&control,duty,target,mv,early_mv));
                     if (region!=LIMIT_CV) control.settled=0;
-                    pwm_set(duty);
                     groups=0;
                 }
                 early_mv=mv;
             }
         }
+        pwm_set(duty); /* one bounded hardware write per loop */
         uint8_t mode=auto_led_mode(fault,target,mv,duty,control.settled);
         if (!fault && target && region!=LIMIT_CV) {
             mode=(!duty && region>=LIMIT_CC)?LED_LIMIT:(uint8_t)(6U+region);
         }
         if (led_healthy(mode) || mode>=7U) PORTA.OUTSET=LED; else PORTA.OUTCLR=LED;
-        if (!fault && ++u_sense_tick>=5) {
+        if (!fault && ++u_sense_tick>=10) {
             u_sense_tick=0;
-            /* Keep idle diagnostic samples and existing NTC cadence. */
-            if (u_sense_select) { if (!ADC_CALIBRATED || (!target && !u_lease)) u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4); }
-            else u_ntc=adc_mux_sum(ADC_MUXPOS_AIN5_gc,4); /* PA5/pin3, raw ratiometric NTC */
-            u_sense_select^=1;
+            u_ntc=adc_mux_sum(ADC_MUXPOS_AIN5_gc,4); /* preserve NTC cadence */
         }
-        uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(128U|(profile.state<<4)|(profile.reason==CHARGE_ABS_TIMEOUT?8U:0U)|control.settled),0);
+        uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(128U|(profile.state<<4)|(profile.state==CHARGE_FLOAT && profile.reason==CHARGE_ABS_TIMEOUT?8U:0U)|control.settled),0);
         uart_wait();
     }
 }
