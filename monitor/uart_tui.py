@@ -16,8 +16,8 @@ MAX_LINE = 65536
 NUMERIC = ("out_mv", "target_mv", "error_mv", "pwm_counts", "pwm_pct",
            "effective_pwm_counts", "adc_sum", "gate_mv", "adj_mv",
            "interval_min_mv", "interval_max_mv", "settled", "seq", "loop", "seq_gap")
-MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL", "UNKNOWN")
-FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC", "UNKNOWN")
+MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL", "CC/CP", "CC", "CP", "UNKNOWN")
+FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC", "REVERSE", "UNKNOWN")
 
 
 def clean(value):

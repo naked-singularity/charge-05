@@ -23,6 +23,30 @@ def row(seq=1, **changes):
 
 
 class TUITest(unittest.TestCase):
+    def test_all_decoder_modes_and_faults_accepted(self):
+        from uart_decode import MODES, FAULTS
+        for mode in MODES:
+            self.assertEqual(validate(row(mode=mode))["mode"],mode)
+        for fault in FAULTS:
+            self.assertEqual(validate(row(fault=fault))["fault"],fault)
+        with self.assertRaises(ValueError):
+            validate(row(mode="UNRECOGNIZED"))
+        with self.assertRaises(ValueError):
+            validate(row(fault="UNRECOGNIZED"))
+
+    def test_continuous_limiting_telemetry_remains_live(self):
+        s=State()
+        s.link(True,"connected")
+        s.ingest(row(1,mode="ADJUST"),0,None)
+        for i in range(2,62):
+            now=(i-1)*.06
+            s.ingest(row(i,mode=("CC/CP","CC","CP")[i%3],
+                         remote_capable=True,remote_armed=True),now,None)
+            self.assertEqual(s.health(now),"LIVE")
+        self.assertEqual(s.total,61)
+        self.assertEqual(s.invalid,0)
+        self.assertEqual(s.health(now+2.1),"STALE / NO DATA")
+
     def test_latched_test_result(self):
         s=State()
         s.link(True,"connected")

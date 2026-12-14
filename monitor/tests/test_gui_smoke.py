@@ -68,12 +68,12 @@ class GUI(unittest.TestCase):
                 received=b""
                 start=time.monotonic()
                 seq=0
-                while time.monotonic()-start<1.7:
+                while time.monotonic()-start<3.7:
                     seq+=1
                     conn.sendall(row(seq,wire_version=4,remote_capable=True,
                                      remote_armed=True,adc_calibrated=True,
                                      remote_host="ACTIVE",target_mv=10000,
-                                     mode="ADJUST",pwm_counts=100))
+                                     mode="ADJUST" if seq==1 else ("CC/CP","CP","CC")[seq%3],pwm_counts=100))
                     self.app.processEvents()
                     recv.tick()
                     self.app.processEvents()
@@ -82,8 +82,10 @@ class GUI(unittest.TestCase):
                     except BlockingIOError:
                         pass
                     time.sleep(.05)
-                self.assertGreaterEqual(received.count(b"PING\n"),4)
-                self.assertGreater(s.total,10)
+                self.assertGreaterEqual(received.count(b"PING\n"),10)
+                self.assertGreater(s.total,50)
+                self.assertEqual(s.invalid,0)
+                self.assertEqual(s.health(time.monotonic()),"LIVE")
             finally:
                 if conn:
                     conn.close()
