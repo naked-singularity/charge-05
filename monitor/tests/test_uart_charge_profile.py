@@ -9,6 +9,27 @@ def sample(mv=14200, raw=2132, lo=None, hi=None):
                 interval_max_mv=mv if hi is None else hi)
 
 class ProfileTest(unittest.TestCase):
+    def test_guided_start_rejects_early_load_and_two_at_once(self):
+        p=ChargeProfile(ProfileConfig.bench(),bench=True,guided_start=True)
+        self.assertEqual(p.start(8933,0),10000)
+        with self.assertRaisesRegex(ValueError,"disconnect both"):
+            p.observe(sample(9000,raw=2450),100,False)
+        p=ChargeProfile(ProfileConfig.bench(),bench=True,guided_start=True)
+        p.start(8933,0)
+        for t in range(100,1200,100): p.observe(sample(10000,raw=2048),t,True)
+        self.assertEqual(p.start_phase,"ONE")
+        with self.assertRaisesRegex(ValueError,"only one"):
+            p.observe(sample(10000,raw=2517),1200,True)
+
+    def test_guided_start_timeout_and_voltage_guard(self):
+        p=ChargeProfile(ProfileConfig.bench(),bench=True,guided_start=True)
+        p.start(8933,0)
+        with self.assertRaisesRegex(ValueError,"voltage excursion"):
+            p.observe(sample(10400,raw=2048),100,True)
+        for t in range(200,45000,200): p.observe(sample(9500,raw=2048),t,True)
+        with self.assertRaisesRegex(ValueError,"START timeout"):
+            p.observe(sample(9500,raw=2048),45000,True)
+
     def test_future_battery_policy_requires_net_current_and_voltage(self):
         cfg=ProfileConfig(bulk_ms=200,abs_min_ms=200,tail_ma=500,tail_ms=200,
                           abs_valid_ms=3000,abs_wall_ms=4000)

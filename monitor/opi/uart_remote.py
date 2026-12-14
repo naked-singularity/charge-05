@@ -290,13 +290,16 @@ class Remote:
         if self.phase!="IDLE" or self.last["target_mv"] or self.last["pwm_counts"] or self.last.get("remote_armed"):
             self.note = "Rejected: STOP and wait for passive IDLE first"
             return
+        if is_profile and self.last.get("profile_external") and abs(self.last["current_ma"])>LOAD_OFF_MA:
+            self.note = "Rejected: disconnect both strips before Profile test"
+            return
         self.owner, self.last_client, self.phase, self.since = owner, now, "ARMING", now
         self.ping_count = 0
         self.timeout_detail = None
         self.held, self.index, self.acked = None, 0, False
         self.version = self.last.get("wire_version",3)
         self.profile = is_profile
-        self.profile_engine = ChargeProfile(self.profile_config, bench=True) if is_profile and self.last.get('profile_external') else None
+        self.profile_engine = ChargeProfile(self.profile_config, bench=True, guided_start=True) if is_profile and self.last.get('profile_external') else None
         first = first_target(self.version)
         self.stages = ([first,0,first,0,first] + list(range(first+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
@@ -368,6 +371,8 @@ class Remote:
                 self.acked=False
                 if self.profile_engine is not None:
                     reason=load_guard(row)
+                    if not reason and self.profile_engine.guided_start and abs(row["current_ma"])>LOAD_OFF_MA:
+                        reason="Profile START: disconnect both strips"
                     if reason or not row.get("profile_external"):
                         self.finish(reason or "Supervisor capability lost",now)
                     else:

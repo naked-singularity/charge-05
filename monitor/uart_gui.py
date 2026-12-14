@@ -186,7 +186,7 @@ def profile_timer_text(row, live):
         return f"{seconds//3600:02d}:{seconds//60%60:02d}:{seconds%60:02d}"
     elapsed,goal=row.get("charge_valid_s"),row.get("charge_goal_s")
     wall,limit=row.get("charge_wall_s"),row.get("charge_wall_limit_s")
-    name={"BULK":"Voltage qualification","ABSORPTION":"Qualified absorption",
+    name={"START":"Load/voltage qualification", "BULK":"Voltage qualification","ABSORPTION":"Qualified absorption",
           "FLOAT":"Rebulk qualification"}.get(state,"Qualification")
     remaining=(max(0,goal-elapsed) if type(goal) in (int,float)
                and type(elapsed) in (int,float) else None)
@@ -617,7 +617,7 @@ def run_gui(args,path,raw,hold_log=None):
         value=round(window.setpoint.value()*1000)
         if kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
-                'Resistive test load only. No battery or inverter. Start with two rated strips; remove one in BULK to reach 14.2 V; keep one until minimum absorption is met, then remove the last to test tail current. Watch the live timers and temperature. STOP is not a disconnect.',
+                'Resistive test load only. No battery or inverter. Start with BOTH strips disconnected. At 10 V follow prompts to connect one strip, then the second. Never add a second strip at 14.2 V. Remove one in BULK, keep one through minimum absorption, then remove the last to test tail. STOP is not a disconnect.',
                 QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No)
             if answer!=QtWidgets.QMessageBox.StandardButton.Yes:

@@ -59,6 +59,33 @@ class RemoteTest(unittest.TestCase):
         self.assertIsNone(r.profile_engine)
         self.assertIn("timing gap",r.note)
 
+    def test_guided_profile_uses_low_voltage_until_two_strips_detected(self):
+        r=self.r
+        def sample(target=0,armed=False,mv=8933,ma=0):
+            return row(target,armed,"HOLD" if target else "IDLE",wire_version=4,
+                       profile_external=True,profile_capable=True,limiting_capable=True,
+                       current_calibrated=True,current_ma=ma,
+                       current_adc_sum=2048+round(ma*83.75/1000),
+                       out_mv=mv,interval_min_mv=mv,interval_max_mv=mv)
+        r.observe(sample(ma=4900),.1)
+        r.command(self.a,b"PROFILE",.1)
+        self.assertEqual(r.phase,"IDLE")
+        self.assertEqual(self.sent,[])
+        r.observe(sample(),.2)
+        r.command(self.a,b"PROFILE",.2)
+        r.observe(sample(armed=True),.3)
+        self.assertEqual(r.desired,10000)
+        for n in range(4,44):
+            now=n/10
+            ma=0 if n<16 else 2800 if n<28 else 5600
+            r.command(self.a,b"PING",now)
+            out=r.observe(sample(r.desired,True,r.desired,ma),now)
+            r.poll(now)
+        self.assertEqual(r.desired,14200)
+        self.assertEqual(out["charge_state"],"BULK")
+        self.assertIn(packet(100,4),self.sent)
+        self.assertIn(packet(142,4),self.sent)
+
     def test_external_profile_refuses_bad_samples_and_disconnects(self):
         r=self.r
         opts=dict(wire_version=4,limiting_capable=True,profile_external=True,
@@ -68,10 +95,10 @@ class RemoteTest(unittest.TestCase):
         r.observe(row(**opts),.1)
         r.command(self.a,b"PROFILE",.1)
         r.observe(row(armed=True,**opts),.2)
-        self.assertEqual(self.sent[-1],packet(142,4))
-        opts.update(out_mv=14200,current_ma=1000,current_adc_sum=2132,
-                    interval_min_mv=None,interval_max_mv=14200)
-        r.observe(row(14200,True,"HOLD",**opts),.3)
+        self.assertEqual(self.sent[-1],packet(100,4))
+        opts.update(out_mv=10000,current_ma=1000,current_adc_sum=2132,
+                    interval_min_mv=None,interval_max_mv=10000)
+        r.observe(row(10000,True,"HOLD",**opts),.3)
         self.assertEqual(r.phase,"STOPPING")
         self.assertIn("invalid profile",r.note)
         opts.update(out_mv=8933,current_ma=0,current_adc_sum=2048,

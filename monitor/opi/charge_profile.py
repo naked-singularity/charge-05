@@ -85,10 +85,14 @@ class BatteryReading:
 
 
 class ChargeProfile:
-    def __init__(self, config=ProfileConfig(), *, bench=False, battery=False):
+    def __init__(self, config=ProfileConfig(), *, bench=False, battery=False, guided_start=False):
         self.config = config
         self.bench = bench
         self.battery = battery
+        self.guided_start = guided_start
+        if guided_start and not bench:
+            raise ValueError('guided strip start is bench only')
+        self.start_phase = None
         if bench and battery:
             raise ValueError("conflicting current sources")
         if config.tail_ma and not (bench or battery):
@@ -107,7 +111,7 @@ class ChargeProfile:
 
     @property
     def target_mv(self):
-        return (self.config.float_mv if self.state == "FLOAT" else
+        return (10000 if self.state == "START" else self.config.float_mv if self.state == "FLOAT" else
                 self.config.abs_mv if self.state in ("BULK", "ABSORPTION") else 0)
 
     def _enter(self, state, now_ms, reason=""):
@@ -129,7 +133,50 @@ class ChargeProfile:
         if self.state != "OFF" or type(vout_mv) is not int or not 8000 <= vout_mv < 14800:
             raise ValueError("profile start not permitted")
         voltage = self._battery_values(battery_sample)[0] if self.battery else vout_mv
-        self._enter("BULK" if voltage <= self.config.rebulk_mv else "FLOAT", now_ms)
+        if self.guided_start:
+            self._enter("START", now_ms)
+            self.start_phase = "UNLOADED"
+        else:
+            self._enter("BULK" if voltage <= self.config.rebulk_mv else "FLOAT", now_ms)
+        return self.target_mv
+
+    def _observe_start(self, now_ms, dt, eligible, lo, hi, current_ma):
+        """Attach each strip at 10V, not at the final 14.2V target.
+        Candidate windows from existing strip measurements, not certified
+        load identification. Independent host guards remain in force.
+        """
+        if now_ms-self.entered_ms >= 45000:
+            raise ValueError("Profile START timeout: verify load")
+        phase = self.start_phase
+        if hi > 10300:
+            raise ValueError("Profile START voltage excursion")
+        if phase == "UNLOADED":
+            if abs(current_ma)>300:
+                raise ValueError("Profile START: disconnect both strips")
+            good_current = True
+        elif phase == "ONE":
+            if current_ma>4000 or current_ma < -300:
+                raise ValueError("Profile START: connect only one strip")
+            good_current = 1000 <= current_ma <= 4000
+        else:
+            if current_ma>7000 or current_ma < 1000:
+                raise ValueError("Profile START: unexpected two-strip current")
+            good_current = 4500 <= current_ma <= 7000
+        good = eligible and 9900 <= lo <= hi <= 10100 and good_current
+        self.qualified_ms = self.qualified_ms+dt if good and self.last_good else (self.qualified_ms if good else 0)
+        self.last_good, self.last_ms = good, now_ms
+        self.condition = {"UNLOADED":"Keep both strips disconnected until 10 V settles",
+                          "ONE":"Connect one rated strip at 10 V",
+                          "TWO":"Connect the second rated strip at 10 V"}[phase]
+        if self.qualified_ms >= 1000:
+            if phase == "TWO":
+                self._enter("BULK", now_ms)
+                self.start_phase = None
+            else:
+                self._enter("START", now_ms)
+                self.start_phase = "ONE" if phase == "UNLOADED" else "TWO"
+                self.condition = ("Connect one rated strip at 10 V" if self.start_phase=="ONE"
+                                  else "Connect the second rated strip at 10 V")
         return self.target_mv
 
     def observe(self, row, now_ms, eligible, *, battery_sample=None):
@@ -149,6 +196,8 @@ class ChargeProfile:
                 0 < raw < 4092 and 8000 <= lo <= v <= hi < 14800):
             raise ValueError("invalid profile sample/extrema")
         current_ma = round((raw-2048)*1000/83.75)
+        if self.state == 'START':
+            return self._observe_start(now_ms, dt, eligible, lo, hi, current_ma)
         if self.battery:
             v, lo, hi, current_ma = self._battery_values(battery_sample)
         own_good = raw >= c.own_charge_raw and (not self.battery or current_ma > 0)
@@ -211,14 +260,15 @@ class ChargeProfile:
         return self.target_mv
 
     def fields(self):
-        goal = {"BULK":self.config.bulk_ms, "ABSORPTION":self.config.abs_valid_ms,
+        goal = {"START":1000, "BULK":self.config.bulk_ms, "ABSORPTION":self.config.abs_valid_ms,
                 "FLOAT":self.config.rebulk_ms}.get(self.state)
         adaptive = self.state == "ABSORPTION" and bool(self.config.tail_ma)
-        wall_limit = (self.config.abs_wall_ms if self.state == "ABSORPTION" else
+        wall_limit = (45000 if self.state=="START" else self.config.abs_wall_ms if self.state == "ABSORPTION" else
                       (self.config.bulk_wall_ms or None) if self.state == "BULK" else None)
         if adaptive:
             goal = self.config.abs_min_ms
         return dict(charge_bench=self.bench,
+                    charge_start_phase=self.start_phase,
                     charge_current_source='battery_net' if self.battery else 'bench_branch' if self.bench else 'branch_timed',
                     charge_tail_enabled=adaptive,
                     charge_tail_ma=self.config.tail_ma if adaptive else None,
