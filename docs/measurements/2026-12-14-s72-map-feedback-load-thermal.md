@@ -1,0 +1,27 @@
+# 14.12 — simple map feedback: physical load and forced thermal tests
+
+User supplied three archives and reports tests look very good. All ZIP CRC checks pass. Firmware identity inferred from ongoing feature/map-feedback-simple trial and observed seed2438, not readback. Active source unchanged from 66cd5cb (3322B). NTC connected; TTC05 estimate of sensor/case temperature, not junction or battery temperature. No independently measured DMM current or oscilloscope in archives. ACS values and power above2.1A extrapolate previous calibration. No battery/inverter qualification. Times below from raw telemetry, not wall-clock stopwatch.
+
+| Archive (local start) | Scope | Frames | Duration s | Fault/gap/RX/TX error |
+|---|---|---:|---:|---|
+| s72-20261214-015756-889361-20261214-020708-090.zip | one strip, guided load test DONE |9233|540.386021|0/0/0/0|
+| s72-20261214-020826-842230-20261214-023307-409.zip | two strips, guided load test DONE |25028|1464.735276|0/0/0/0|
+| s72-20261214-023415-625379-20261214-024427-461.zip | manual thermal/load changes |10480|611.705265|0/0/0/0|
+
+Total44741 samples from two test-specific raw logs and full thermal session, no duplicated full session counts. Maximum interframe62.786ms. Final target/duty zero each, final passive8946/8955/8953mV. No claim of electrical isolation at STOP. Wire v4.
+
+## Load
+One strip: targets12/13/13.5/14.2V, first12V direct seed2438 at25.731C, first HOLD3.033226s. 25 reacquisitions median0.878287s max1.229337s; first HOLD4/4. Active HOLD94.31%. Peak measured estimate4.012A/56.509W; sampled interval max14.327V. HOLD frame error -130..+127mV, interval -146..+127mV: mode can remain HOLD during disturbance until next control decision. Not a continuous ±45mV guarantee. NTC25.645..26.098C. Loaded mean currents3.415/3.462/3.526/3.688A and mean power40.965/45.017/47.604/52.323W by target.
+
+Two strips: 12/13V, direct seed2438 at26.163C, first HOLD2.740810s. 21 reacquisitions median0.878260s max3.511664s, first HOLD2/2. Active HOLD98.17%. Peak estimate7.069A/91.034W, sampled interval max13.146V. HOLD frame/interval error -103..+132mV; NTC26.163..28.812C. Mean LOADED12V6.342A/76.067W,13V6.080A/79.092W. Longest contiguous LOADED at13V t227.635521..1438.765496s (1211.129975s),20695 frames of which20507 HOLD (99.09%); sampled12925..13049mV, interval -75..+54mV, mean78.855W, peak88.278W, PWM2664..2678, NTC26.250..28.812C. Normal operation under tested load, not evidence for continuous105W or maximum current calibration.
+
+## Thermal
+Manual session t6.778808 SET12V seed2438 at27.206C, first HOLD2.798119s; t188.558681 change to13V, first HOLD1.666829s; t609.016793 STOP. No hot idle-to-active start in archive. Temperature27.119..57.676C, peak at t218.014407:13.026V, PWM2562, estimated6.233A. Maximum estimated6.627A/82.764W, interval max13.113V. Active HOLD77.43%, 96 REHOLD median0.876543s max8.250816s, HOLD frame error -116..+57mV, interval -116..+60mV. Active positive excursion across all phases+139mV, not a fault. At12V cold unloaded HOLD PWM2630,27.206C,11.997V; hot minimum HOLD2524 at54.007C,11.997V,6.030A, difference106 counts (4.03% of cold duty), and -114 counts vs fixed map2638 (4.32%). At13V minimum HOLD2557 at54.299C,13.005V,estimated -48mA; map2678 minus121 (4.52%). At13V cool loaded near end2639 at32.318C,12.985V,2.830A. Prior two-strip test cool loaded PWM2679 at beginning13V; operating conditions differ. Drift combines temperature, load, VDD and other factors; not an isolated temperature coefficient or universal bound. Strong warming/cooling causes frequent reacquisition, no runaway. Cooling 13V 30s bins t210/270/330/390/450/510/570s median temperature55.796/44.591/38.624/35.828/34.003/33.062/32.411C and median duty2561/2584/2608/2621/2630/2635/2639. Temp at end32.041C. No heat on/off annotations, no claim of actual thermal equilibrium or rated maximum.
+
+## Consequences
+* Confirm simple map physical voltage regulation under scoped load/thermal tests; previous unloaded pass remains valid. User has not explicitly authorized final freeze/merge; no firmware changes. No need to introduce gain estimator, thermal model or temperature correction of PWM: feedback compensates observed drift. NTC temperature not battery temperature.
+* Retain MAP_START_MARGIN200. Historical86-count drift was not bound; now observed residual -121 vs map. Worst observed hot HOLD difference leaves79 counts of nominal200 margin before additional supply/uncertainty, not a certified startup reserve. No hot 10V restart or high-target hot seed observed, so reducing margin now is unjustified. Direct12V starts cold passed; direct14.5V/hot starts remain untested.
+* Prior candidate adjacent-setpoint feedforward is +214B, 3536B; not tested here. Need separate measured comparison to justify cost. Prefer current/power functionality over optional speed-up.
+* Current calibration: raw median2048 at target0/PWM0 in all three archives, zero raw range2048/2047..2048/2048, supports repeatable zero in those final/start samples but no independent current reference, no fitted gain update. Collect paired DMM zero and stable load reference windows, particularly above2.1A; no unsupported extrapolation accuracy. Existing host guards unchanged. 91.034W is max estimate in these tests, not validated105W ceiling. Active CC/CP and Float remain host-only until calibrated sensing, real time, operating reserve, independent protection and compatible battery settings are agreed; do not connect battery on this evidence.
+
+No upload, merge, new threshold or parameter change.
