@@ -16,8 +16,8 @@ SYNC_V4 = b"\xa5\x5d"
 SIZE_V4 = SIZE_V3
 # Matches the active s72-uart build; new INTREF calibration requires decoder update.
 INTREF_MV_V3 = 2498
-MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL")
-FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC")
+MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL", "CC/CP", "CC", "CP")
+FAULTS = ("NONE", "OVERVOLT", "LOW", "ADC", "REVERSE")
 EVENTS = ("TOUCH_SHORT", "TOUCH_LONG", "MODE", "TARGET", "FAULT", "PWM", "TEST_START", "TEST_END")
 
 # S72 bench ACS712-20A on PB0, pin 9, measured 2026-12-13.
@@ -111,7 +111,11 @@ def decode(payload):
     ntc = calibrated is not None and bool(calibrated & 16)
     ntc_sum = valid(gate) if ntc else None
     ntc_ohm, temp_mc = ntc_estimate(ntc_sum) if not fault and not mode & 128 else (None, None)
-    return dict(wire_version=4 if v4 else 3 if v3 else 2 if calibrated is not None else 1, ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
+    integrated = bool(v4 and settled & 128)
+    profile = (settled >> 4) & 7 if integrated else 0
+    return dict(limiting_capable=integrated, profile_capable=integrated,
+                charge_state=("OFF", "BULK", "ABSORPTION", "FLOAT", "INHIBIT")[profile] if profile <= 4 and integrated else None,
+                wire_version=4 if v4 else 3 if v3 else 2 if calibrated is not None else 1, ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
                 current_adc_sum=current_sum, current_ma=current_ma,
                 power_mw=power_mw, current_calibrated=True if acs else None,
                 current_calibration_id=ACS_CALIBRATION_ID if acs else None,
@@ -131,7 +135,7 @@ def decode(payload):
                 effective_pwm_counts=0 if fault else duty,
                 adc_sum=valid(raw), gate_mv=None if ntc else valid(gate), adj_mv=None if acs else valid(adj),
                 interval_min_mv=valid(lo), interval_max_mv=valid(hi),
-                settled=settled, frozen=bool(fault))
+                settled=settled & 15 if integrated else settled, frozen=bool(fault))
 
 class RecordEncoder:
     def __init__(self):
