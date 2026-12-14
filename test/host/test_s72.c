@@ -1,4 +1,6 @@
 #include "s72_map.h"
+#include "s72_limits.h"
+#include "s72_charge.h"
 #include <assert.h>
 #include <stdio.h>
 #ifndef TEST_VDD_MV
@@ -293,8 +295,188 @@ static void test_map_stress(void)
     assert(model_acquire(&m,12000,-86,4,6,1,0));
 }
 
+static const LimitConfig limit_cfg={2048,821,837,42,8626250UL,8793750UL};
+static void test_limit_math(void)
+{
+    for(uint16_t mv=8000;mv<=14800;mv+=100) {
+        for(uint16_t raw=1;raw<4092;++raw) {
+            int32_t i=(int32_t)raw-2048;
+            uint8_t region=limit_region(&limit_cfg,raw,mv);
+            if(i<0) assert(region==(i< -42?LIMIT_REVERSE:LIMIT_CV));
+            else if(4*i>3350) assert(region==LIMIT_CC);
+            else if((uint32_t)(4*i)*mv>35175000UL) assert(region==LIMIT_CP);
+            else if(i>=821 || (uint32_t)i*mv>=8626250UL) assert(region==LIMIT_BAND);
+            else assert(region==LIMIT_CV);
+            if(region!=LIMIT_CV) assert(limit_pwm(region,2500,2548)<=2500);
+        }
+    }
+    assert(limit_region(&limit_cfg,0,12000)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,4092,12000)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,UINT16_MAX,12000)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,2048,UINT16_MAX)==LIMIT_INVALID);
+    assert(limit_region(&limit_cfg,2048,0)==LIMIT_INVALID);
+    assert(limit_pwm(LIMIT_CC,3,4096)==0);
+    assert(limit_pwm(LIMIT_CP,2500,2480)==2480);
+    assert(limit_pwm(LIMIT_BAND,2500,2501)==2500);
+    assert(limit_pwm(LIMIT_CV,2500,2501)==2501);
+    assert(limit_pwm(LIMIT_INVALID,2500,2501)==0);
+    assert(limit_pwm(LIMIT_REVERSE,2500,2501)==0);
+}
+
+static const ChargeConfig charge_cfg={14200,13600,12800,50,10,7200,14400,60};
+static void test_charge_profile(void)
+{
+    const ChargeConfig *c=&charge_cfg;
+    ChargeProfile s={0};
+    assert(charge_config_ok(c));
+    assert(sizeof(s)==6);
+    assert(charge_target(&s,c)==0);
+    assert(charge_update(&s,c,12500,1,1,0,0,1)==0);
+    assert(charge_start(&s,c,12500,1));
+    assert(s.state==CHARGE_BULK && charge_target(&s,c)==14200);
+    assert(!charge_start(&s,c,13000,1)); /* no timer reset by repeated ARM */
+    for(unsigned n=0;n<9;++n)
+        assert(charge_update(&s,c,14200,1,1,1,1,0)==14200);
+    assert(s.state==CHARGE_BULK && s.qualified_s==9);
+    charge_update(&s,c,14149,1,0,1,1,0);
+    assert(s.qualified_s==0); /* interruption, even without second tick */
+    for(unsigned n=0;n<10;++n) charge_update(&s,c,14200,1,1,1,1,0);
+    assert(s.state==CHARGE_ABS && !s.qualified_s && !s.wall_s);
+    for(unsigned n=0;n<3600;++n) charge_update(&s,c,14200,1,1,1,1,0);
+    for(unsigned n=0;n<3600;++n) charge_update(&s,c,14200,1,1,1,0,0);
+    assert(s.state==CHARGE_ABS && s.qualified_s==3600 && s.wall_s==7200);
+    /* External source at target without own charging cannot finish absorption. */
+    for(unsigned n=0;n<3599;++n) charge_update(&s,c,14200,1,1,1,1,0);
+    assert(s.state==CHARGE_ABS);
+    assert(charge_update(&s,c,14200,1,1,1,1,0)==13600);
+    assert(s.state==CHARGE_FLOAT && s.reason==CHARGE_ABS_COMPLETE);
+    for(unsigned n=0;n<59;++n) charge_update(&s,c,12800,1,1,0,0,1);
+    assert(s.state==CHARGE_FLOAT && s.qualified_s==59);
+    charge_update(&s,c,12801,1,0,0,0,1);
+    assert(s.qualified_s==0);
+    for(unsigned n=0;n<59;++n) charge_update(&s,c,12800,1,1,0,0,1);
+    assert(charge_update(&s,c,12800,1,1,0,0,1)==14200);
+    assert(s.state==CHARGE_BULK);
+    /* Wall timeout even when charge-valid time is zero; reason differs. */
+    for(unsigned n=0;n<10;++n) charge_update(&s,c,14200,1,1,1,0,0);
+    assert(s.state==CHARGE_ABS); /* external source reaches voltage, but no own current */
+    for(unsigned n=0;n<14399;++n) charge_update(&s,c,14200,1,1,1,0,0);
+    assert(s.state==CHARGE_ABS && s.qualified_s==0);
+    assert(charge_update(&s,c,14200,1,1,1,0,0)==13600);
+    assert(s.state==CHARGE_FLOAT && s.reason==CHARGE_ABS_TIMEOUT);
+    /* No automatic start after STOP/reset or fault. */
+    charge_stop(&s);
+    assert(s.state==CHARGE_OFF && !charge_update(&s,c,12500,1,1,0,0,1));
+    assert(charge_start(&s,c,13500,1));
+    assert(s.state==CHARGE_FLOAT);
+    assert(!charge_update(&s,c,13500,0,0,0,0,0));
+    assert(s.state==CHARGE_INHIBIT && s.reason==CHARGE_UNSAFE);
+    charge_stop(&s);
+    assert(!charge_start(&s,c,12500,1));
+    assert(!charge_update(&s,c,12500,1,1,0,0,1));
+    s=(ChargeProfile){0};
+    assert(!charge_start(&s,c,UINT16_MAX,1));
+    assert(s.state==CHARGE_INHIBIT);
+    ChargeConfig bad=*c;
+    bad.float_mv=bad.abs_mv;
+    s=(ChargeProfile){0};
+    assert(!charge_start(&s,&bad,12500,1) && s.reason==CHARGE_BAD_CONFIG);
+    bad=*c; bad.abs_mv=14500;
+    assert(!charge_config_ok(&bad));
+    bad=*c; bad.abs_wall_s=7199;
+    assert(!charge_config_ok(&bad));
+    /* Counters can reach uint16_t maximum without wrap on transition. */
+    ChargeConfig edge=*c; edge.abs_valid_s=65535; edge.abs_wall_s=65535;
+    s=(ChargeProfile){.state=CHARGE_ABS,.qualified_s=65534,.wall_s=65534};
+    assert(charge_update(&s,&edge,14200,1,1,1,1,0)==13600);
+    assert(s.reason==CHARGE_ABS_COMPLETE);
+    /* All active states: unsafe gate has priority even without timer tick. */
+    for(uint8_t st=CHARGE_BULK;st<=CHARGE_FLOAT;++st) {
+        s=(ChargeProfile){.state=st};
+        assert(charge_update(&s,c,13000,0,0,0,0,0)==0);
+        assert(s.state==CHARGE_INHIBIT);
+        s=(ChargeProfile){.state=st};
+        charge_stop(&s);
+        assert(s.state==CHARGE_OFF && charge_target(&s,c)==0);
+    }
+    /* Use the existing voltage controller for the Absorption->Float
+     * target change, without adding a second PWM loop. This is the
+     * unloaded synthetic PSU, NOT a battery/load qualification. */
+    for(uint8_t lag=2;lag<=8;lag*=2) {
+        Model m={.duty=2501,.q=9981L*256};
+        model_reset(&m,0);
+        assert(model_acquire(&m,c->abs_mv,0,lag,6,1,0));
+        s=(ChargeProfile){.state=CHARGE_ABS,.qualified_s=7199,.wall_s=7199};
+        uint16_t target=charge_update(&s,c,14200,1,1,1,1,0);
+        assert(target==13600 && s.state==CHARGE_FLOAT);
+        model_reset(&m,0);
+        unsigned n=model_acquire(&m,target,0,lag,6,1,0);
+        assert(n && !m.faults && voltage_error((uint16_t)(m.q/256),target)<=EXIT_MV);
+        /* External source above Float cannot request another absorption. */
+        for(unsigned k=0;k<120;++k)
+            assert(charge_update(&s,c,14000,1,1,0,0,0)==13600);
+        assert(s.state==CHARGE_FLOAT);
+        printf("CHARGE Float target transition lag=%u groups=%u peak=%u mV\n",lag,n,m.peak);
+    }
+    puts("CHARGE profile transitions, timeout, rebulk, no auto-arm and safety gate PASS");
+}
+
+
+/* Actual integration cadence: over-limit correction each group, CV at
+ * map cadence. Model only, includes steady operation and unloading. */
+static void test_working_limits(void)
+{
+    const LimitConfig cfg={2048,737,753,42,7370000UL,7537500UL};
+    const uint16_t resistance[]={1050,1700,700};
+    unsigned complete=0;
+    for(uint8_t k=0;k<3;++k) for(uint8_t lag=2;lag<=8;lag*=2) {
+        uint16_t d=0,mv=8933,early=mv;
+        int32_t q=8933L*256;
+        MapControl state={0};
+        uint8_t groups=0,region=LIMIT_CV;
+        uint16_t maxraw=0;
+        uint32_t maxp=0;
+        unsigned in_band=0,over=0;
+        for(unsigned n=0;n<3000;++n) {
+            q+=((int32_t)plant(d)*256-q)/lag;
+            mv=(uint16_t)(q/256);
+            uint16_t raw=2048U+(uint16_t)(((uint32_t)mv*335U+2UL*resistance[k])/(4UL*resistance[k]));
+            region=limit_region(&cfg,raw,mv);
+            uint32_t p=(uint32_t)(raw-2048U)*mv;
+            if(p>maxp) maxp=p;
+            if(raw>maxraw) maxraw=raw;
+            if(n>=2900) {
+                in_band+=region==LIMIT_BAND;
+                over+=region==LIMIT_CC||region==LIMIT_CP;
+            }
+            ++groups;
+            if(region==LIMIT_CC || region==LIMIT_CP || map_due(&state,groups,14200,mv,early)) {
+                uint16_t next=limit_pwm(region,d,map_next(&state,d,14200,mv,early));
+                if(region!=LIMIT_CV) { assert(next<=d); state.settled=0; }
+                d=next; groups=0;
+            }
+            assert(!sample_fault(mv,0)); early=mv;
+        }
+        printf("WORKING R=%u lag=%u mv=%u PWM=%u band=%u/100 over=%u/100 peakraw=%u peakp=%lu\n",
+            resistance[k],lag,mv,d,in_band,over,maxraw,(unsigned long)maxp);
+        if(k==2) assert(d==0 && (region==LIMIT_CC||region==LIMIT_CP));
+        else {
+            assert(d>0 && mv<14200U && in_band>0);
+            /* Recovery after removal, same PWM state and voltage feedback. */
+            Model m={.duty=d,.q=q};
+            model_reset(&m,0);
+            assert(model_acquire(&m,14200,0,lag,0,1,0));
+            ++complete;
+        }
+    }
+    assert(complete==6);
+}
+
 int main(void)
 {
+    test_charge_profile();
+    test_limit_math();
+    test_working_limits();
     test_start_assist();
     test_map_feedback();
     test_map_stress();
