@@ -42,8 +42,10 @@ int main(void) {
     for(unsigned i=0;i<256;i++) {
         u_command=255; uart_rx_byte(REMOTE_SYNC); uart_rx_byte((uint8_t)i);
         uart_rx_byte((uint8_t)~i);
-        assert(u_command==(!i || (i>=REMOTE_MIN && i<=REMOTE_MAX) || i==REMOTE_ARM || i==REMOTE_STOP || i==REMOTE_PROFILE ? i : 255U));
+        assert(u_command==(!i || (i>=REMOTE_MIN && i<=REMOTE_MAX) || i==REMOTE_ARM || i==REMOTE_STOP ? i : 255U));
     }
+    u_command=255; uart_rx_byte(REMOTE_SYNC); uart_rx_byte(242); uart_rx_byte(13);
+    assert(u_command==255); /* old onboard PROFILE is not a valid SET */
     u_command=255; uart_rx_byte(0xa6); uart_rx_byte(27); uart_rx_byte(228);
     assert(u_command==255); /* legacy ARM cannot arm v4 */
     uart_rx_byte(REMOTE_SYNC); uart_rx_byte(100); uart_rx_byte(0);

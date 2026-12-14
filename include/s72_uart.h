@@ -5,6 +5,8 @@
  * A 3.3V pullup at receiver is mandatory. RX internal pull-up; bounded polling.
  * 30-byte v4 frame: A5 5D, 27 payload bytes, CRC-8/ATM.
  * Target/PWM transition labels and VDD reconstruction are host-side.
+ * Settled high nibble 0xD: CC/CP local, charge profile external.
+ * Legacy PROFILE (F2) rejected; supervisor issues bounded SET only.
  */
 #define UART_BAUD 9600UL
 #define UART_SIZE 30
@@ -25,7 +27,6 @@ static uint8_t u_last_fault,u_last_mode=255,u_pending;
 #define REMOTE_MAX (LAST_MV/100U)
 #define REMOTE_ARM 240U
 #define REMOTE_STOP 241U
-#define REMOTE_PROFILE 242U /* explicit supervised resistor-load profile */
 #define REMOTE_SYNC 0xa7U
 #define REMOTE_LEASE 160U
 #if REMOTE_MIN != 100U || REMOTE_MAX != 145U
@@ -38,7 +39,7 @@ static inline void uart_rx_byte(uint8_t b)
     if (b==REMOTE_SYNC) { u_rx_state=REMOTE_SYNC; return; }
     if (u_rx_state==REMOTE_SYNC) {
         u_rx_state=(!b || (b>=REMOTE_MIN && b<=REMOTE_MAX) ||
-                    b==REMOTE_ARM || b==REMOTE_STOP || b==REMOTE_PROFILE) ? b+1U : 0U;
+                    b==REMOTE_ARM || b==REMOTE_STOP) ? b+1U : 0U;
         return;
     }
     if (u_rx_state && (uint8_t)(b+u_rx_state)==0U &&

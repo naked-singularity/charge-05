@@ -112,10 +112,14 @@ def decode(payload):
     ntc_sum = valid(gate) if ntc else None
     ntc_ohm, temp_mc = ntc_estimate(ntc_sum) if not fault and not mode & 128 else (None, None)
     integrated = bool(v4 and settled & 128)
+    external = bool(v4 and settled & 0xf0 == 0xd0)
     profile = (settled >> 4) & 7 if integrated else 0
     return dict(limiting_capable=integrated, profile_capable=integrated,
-                charge_state=("OFF", "BULK", "ABSORPTION", "FLOAT", "INHIBIT")[profile] if profile <= 4 and integrated else None,
-                charge_timeout=bool(integrated and settled & 8),
+                profile_external=external,
+                charge_state=("OFF" if external else
+                    ("OFF", "BULK", "ABSORPTION", "FLOAT", "INHIBIT")[profile]
+                    if profile <= 4 and integrated else None),
+                charge_timeout=bool(integrated and not external and settled & 8),
                 wire_version=4 if v4 else 3 if v3 else 2 if calibrated is not None else 1, ntc_present=ntc, ntc_adc_sum=ntc_sum, ntc_ohm=ntc_ohm, temp_mc=temp_mc,
                 current_adc_sum=current_sum, current_ma=current_ma,
                 power_mw=power_mw, current_calibrated=True if acs else None,

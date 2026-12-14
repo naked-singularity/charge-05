@@ -1,4 +1,5 @@
-"""OPI-side supervised test sequencer; MCU retains all safety limits."""
+"""OPI-side supervised test sequencer; MCU retains local safety limits."""
+from charge_profile import ChargeProfile
 ARM, STOP, PROFILE = 27, 29, 30
 FIRST, LAST = 12000, 14500
 FIRST_V4 = 10000
@@ -202,6 +203,7 @@ class Remote:
         self.load_tx_start = 0
         self.version = 3
         self.profile = False
+        self.profile_engine = None
         self.ping_count = 0
         self.timeout_detail = None
 
@@ -230,6 +232,7 @@ class Remote:
         self.owner = self.stages = self.held = None
         self.desired = 0
         self.profile = False
+        self.profile_engine = None
         self.phase = "STOPPING" if transmit else "IDLE"
         self.stop_deadline = now + 1.
         if transmit:
@@ -292,6 +295,7 @@ class Remote:
         self.held, self.index, self.acked = None, 0, False
         self.version = self.last.get("wire_version",3)
         self.profile = is_profile
+        self.profile_engine = ChargeProfile() if is_profile and self.last.get('profile_external') else None
         first = first_target(self.version)
         self.stages = ([first,0,first,0,first] + list(range(first+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
@@ -314,6 +318,9 @@ class Remote:
             elif now-self.last_tx>=KEEPALIVE:
                 self.tx(STOP,now)
         if self.owner is None:
+            return
+        if self.profile_engine is not None and self.tx_errors!=self.load_tx_start:
+            self.finish('UART write failed during profile',now)
             return
         if self.load is not None and self.tx_errors!=self.load_tx_start:
             self.finish("UART write failed during load test",now)
@@ -342,7 +349,7 @@ class Remote:
             self.finish("Stage timeout",now)
             return
         if now-self.last_tx>=KEEPALIVE:
-            self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
+            self.tx(PROFILE if self.profile and self.profile_engine is None else target_code(self.desired,self.version),now)
 
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
@@ -358,14 +365,43 @@ class Remote:
             elif self.phase=="ARMING" and row.get("remote_armed"):
                 self.phase,self.since,self.note="ACTIVE",now,"Remote armed"
                 self.acked=False
-                self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
+                if self.profile_engine is not None:
+                    reason=load_guard(row)
+                    if reason or not row.get("profile_external"):
+                        self.finish(reason or "Supervisor capability lost",now)
+                    else:
+                        try:
+                            self.desired=self.profile_engine.start(row["out_mv"],round(now*1000))
+                        except ValueError as exc:
+                            self.finish(str(exc),now)
+                        else:
+                            self.tx(target_code(self.desired,self.version),now)
+                else:
+                    self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
             elif self.phase=="ACTIVE":
-                if (row.get("charge_state") in ("BULK", "ABSORPTION", "FLOAT") if self.profile else row["target_mv"]==self.desired):
+                if (row.get("charge_state") in ("BULK", "ABSORPTION", "FLOAT") if self.profile and self.profile_engine is None else row["target_mv"]==self.desired):
                     self.acked=True
                 if not row.get("remote_armed"):
                     self.finish("MCU lease ended",now,transmit=False)
                 elif self.load is None and row.get("limiting_capable") and (reason:=load_guard(row)):
                     self.finish(reason,now)
+                elif self.profile_engine is not None:
+                    if not row.get("profile_external") or (self.acked and row["target_mv"]!=self.desired):
+                        self.finish("Supervisor capability/target mismatch",now)
+                    else:
+                        old_state=self.profile_engine.state
+                        try:
+                            target=self.profile_engine.observe(row,round(now*1000),
+                                                               self.acked and row["target_mv"]==self.desired)
+                        except ValueError as exc:
+                            self.finish(str(exc),now)
+                        else:
+                            if self.profile_engine.state!=old_state:
+                                row["event"].append("CHARGE_STATE")
+                            if target!=self.desired:
+                                self.desired,self.since,self.acked=target,now,False
+                                self.tx(target_code(target,self.version),now)
+                            self.note="Supervisor "+self.profile_engine.state
                 elif self.profile and (not row.get("profile_capable") or row.get("charge_state")=="INHIBIT" or (self.acked and row.get("charge_state") not in ("BULK","ABSORPTION","FLOAT"))):
                     self.finish("Profile inhibited or ended",now)
                 elif self.load is not None:
@@ -404,11 +440,13 @@ class Remote:
                             else:
                                 self.desired,self.held,self.since,self.acked=self.stages[self.index],None,now,False
                                 self.note=f"Auto stage {self.index+1}/{len(self.stages)}: {self.desired} mV"
-                                self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
+                                self.tx(PROFILE if self.profile and self.profile_engine is None else target_code(self.desired,self.version),now)
         if row.get("remote_capable"):
             row["load_test_capable"]=True
             row["remote_host"],row["remote_note"]=self.phase,self.note
             row["remote_profile"]=self.profile
+            if self.profile_engine is not None:
+                row.update(self.profile_engine.fields())
             if self.test_kind is not None:
                 row["test_kind"]=self.test_kind
             if self.load is not None:
