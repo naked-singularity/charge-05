@@ -10,13 +10,39 @@ from unittest.mock import patch
 from PySide6 import QtWidgets
 
 import pyqtgraph as pg
-from uart_gui import Dashboard, LiveState, Receiver
+from uart_gui import Dashboard, LiveState, Receiver, profile_timer_text
 from test_uart_tui import row
 
 class GUI(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.app=pg.mkQApp("test")
+
+    def test_profile_timer_display_even_when_paused(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        s=LiveState()
+        w=Dashboard(args,s,None)
+        try:
+            s.link(True,"connected")
+            w.pause.setChecked(True)
+            s.ingest(row(remote_profile=True,charge_state="ABSORPTION",
+                         charge_valid_s=35,charge_goal_s=60,charge_wall_s=50,
+                         charge_wall_limit_s=180,charge_condition="voltage outside absorption band"),
+                     time.monotonic(),None)
+            w.render()
+            self.assertFalse(w.profile_timer.isHidden())
+            self.assertIn("00:00:35 / 00:01:00",w.profile_timer.text())
+            self.assertIn("remaining 00:00:25",w.profile_timer.text())
+            self.assertIn("00:00:50 / 00:03:00 max",w.profile_timer.text())
+            self.assertIn("voltage outside absorption band",w.profile_timer.text())
+            self.assertIn("STALE",profile_timer_text(s.row,False))
+            s.ingest(row(2,remote_profile=False),time.monotonic(),None)
+            w.render()
+            self.assertTrue(w.profile_timer.isHidden())
+            self.assertIn("--",profile_timer_text(dict(remote_profile=True),True))
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
 
     def test_default_setpoint_10v_and_legacy_range(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)

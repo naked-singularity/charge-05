@@ -49,6 +49,7 @@ class ChargeProfile:
         self.entered_ms = self.last_ms = None
         self.qualified_ms = 0
         self.last_good = False
+        self.condition = 'waiting for qualifying samples'
 
     @property
     def target_mv(self):
@@ -60,6 +61,7 @@ class ChargeProfile:
         self.entered_ms = self.last_ms = now_ms
         self.qualified_ms = 0
         self.last_good = False
+        self.condition = 'waiting for qualifying samples'
 
     def start(self, vout_mv, now_ms):
         if self.state != "OFF" or type(vout_mv) is not int or not 8000 <= vout_mv < 14800:
@@ -86,6 +88,17 @@ class ChargeProfile:
         good = eligible and (hi <= c.rebulk_mv if self.state == "FLOAT" else
                 lo >= c.abs_mv-c.band_mv and hi <= c.abs_mv+c.band_mv and
                 (self.state != "ABSORPTION" or raw >= c.own_charge_raw))
+        # Explain qualification without changing the transition predicates.
+        if not eligible:
+            self.condition = "waiting for target acknowledgment"
+        elif self.state == "FLOAT" and hi > c.rebulk_mv:
+            self.condition = "voltage above rebulk threshold"
+        elif self.state != "FLOAT" and (lo < c.abs_mv-c.band_mv or hi > c.abs_mv+c.band_mv):
+            self.condition = "voltage outside absorption band"
+        elif self.state == "ABSORPTION" and raw < c.own_charge_raw:
+            self.condition = "own current below qualification threshold"
+        else:
+            self.condition = "counting" if self.last_good else "waiting for next qualifying sample"
         if good and self.last_good:
             self.qualified_ms += dt
         elif self.state != "ABSORPTION":
@@ -103,7 +116,13 @@ class ChargeProfile:
         return self.target_mv
 
     def fields(self):
-        return dict(charge_state=self.state, charge_timeout=self.reason=="ABS_TIMEOUT",
+        goal = {"BULK":self.config.bulk_ms, "ABSORPTION":self.config.abs_valid_ms,
+                "FLOAT":self.config.rebulk_ms}.get(self.state)
+        wall_limit = self.config.abs_wall_ms if self.state == "ABSORPTION" else None
+        return dict(charge_goal_s=goal/1000 if goal is not None else None,
+                    charge_wall_limit_s=wall_limit/1000 if wall_limit is not None else None,
+                    charge_condition=self.condition,
+                    charge_state=self.state, charge_timeout=self.reason=="ABS_TIMEOUT",
                     charge_reason=self.reason, charge_source="supervisor",
                     charge_valid_s=self.qualified_ms/1000,
                     charge_wall_s=(self.last_ms-self.entered_ms)/1000 if self.last_ms is not None else 0)

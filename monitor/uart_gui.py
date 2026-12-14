@@ -174,6 +174,32 @@ def set_value(label,text,color="text"):
     label.setStyleSheet("color:"+COLORS[color])
 
 
+def profile_timer_text(row, live):
+    """Display source counters, never extrapolate time from the GUI clock."""
+    if not row or not row.get("remote_profile"):
+        return ""
+    state=row.get("charge_state") or "ARMING"
+    def duration(value):
+        if type(value) not in (int,float) or not np.isfinite(value) or value<0:
+            return "--"
+        seconds=int(value)
+        return f"{seconds//3600:02d}:{seconds//60%60:02d}:{seconds%60:02d}"
+    elapsed,goal=row.get("charge_valid_s"),row.get("charge_goal_s")
+    wall,limit=row.get("charge_wall_s"),row.get("charge_wall_limit_s")
+    name={"BULK":"Voltage qualification","ABSORPTION":"Qualified absorption",
+          "FLOAT":"Rebulk qualification"}.get(state,"Qualification")
+    remaining=(max(0,goal-elapsed) if type(goal) in (int,float)
+               and type(elapsed) in (int,float) else None)
+    line=f"{state} | {name}: {duration(elapsed)} / {duration(goal)} | remaining {duration(remaining)}"
+    line+=f" | Stage elapsed {duration(wall)}"
+    if limit is not None:
+        line+=f" / {duration(limit)} max"
+    if row.get("charge_reason"):
+        line+=" | "+str(row["charge_reason"])
+    line+=" | "+(str(row.get("charge_condition") or "timer detail unavailable") if live else "STALE — not live")
+    return line
+
+
 class Dashboard(QtWidgets.QWidget):
     def __init__(self,args,state,path):
         super().__init__()
@@ -320,6 +346,11 @@ class Dashboard(QtWidgets.QWidget):
         self.load_prompt.setStyleSheet('color:#ffaf5f; font-weight:bold;')
         self.load_prompt.hide()
         outer.addWidget(self.load_prompt)
+        self.profile_timer=QtWidgets.QLabel()
+        self.profile_timer.setWordWrap(True)
+        self.profile_timer.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        self.profile_timer.hide()
+        outer.addWidget(self.profile_timer)
         self.test_result=QtWidgets.QLabel()
         self.test_result.setWordWrap(True)
         self.test_result.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -481,6 +512,10 @@ class Dashboard(QtWidgets.QWidget):
         self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
         load_ready=bool(capable and r.get('load_test_capable') and r.get('current_calibrated') and r.get('current_ma') is not None and idle and not active and not running and self.path is not None)
         self.load_button.setEnabled(load_ready)
+        timer_text=profile_timer_text(r,live)
+        self.profile_timer.setText(timer_text)
+        self.profile_timer.setVisible(bool(timer_text))
+        self.profile_timer.setStyleSheet('color:'+COLORS['target' if live else 'dim'])
         self.profile_button.setVisible(bool(r and r.get('profile_capable')))
         self.profile_button.setEnabled(bool(load_ready and r.get('profile_capable') and r.get('charge_state')=='OFF'))
         self.load_button.setToolTip('Run supervised heating-strip cycles' if load_ready else 'Requires updated OPI bridge, current telemetry, recording and passive IDLE')
@@ -521,7 +556,7 @@ class Dashboard(QtWidgets.QWidget):
             set_value(self.values[key],text,color if live else "dim")
         if r is not None:
             style=value_styles(r,live)
-            for key,text in (("out",voltage(r["out_mv"])),("target",voltage(r["target_mv"])),("error",signed(r["error_mv"])),("mode",r["mode"]+(" / "+r["charge_state"]+(" TIMEOUT" if r.get("charge_timeout") else "") if profile_active else "")+(" / "+r["test_state"] if r.get("test_state") else "")),("fault",r["fault"])):
+            for key,text in (("out",voltage(r["out_mv"])),("target",voltage(r["target_mv"])),("error",signed(r["error_mv"])),("mode",r["mode"]+(" / "+(r.get("charge_state") or "ARMING")+(" TIMEOUT" if r.get("charge_timeout") else "") if profile_active else "")+(" / "+r["test_state"] if r.get("test_state") else "")),("fault",r["fault"])):
                 show(key,text,style[key])
             est="" if r.get("current_calibrated") else " EST"
             p=r.get("power_mw")

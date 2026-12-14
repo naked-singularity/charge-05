@@ -9,6 +9,24 @@ def sample(mv=14200, raw=2132, lo=None, hi=None):
                 interval_max_mv=mv if hi is None else hi)
 
 class ProfileTest(unittest.TestCase):
+    def test_display_counters_and_pause_reasons(self):
+        p=ChargeProfile(ProfileConfig(bulk_ms=200,abs_valid_ms=500,abs_wall_ms=1000))
+        p.start(8933,0)
+        p.observe(sample(13000),100,True)
+        self.assertEqual(p.fields()['charge_goal_s'],.2)
+        self.assertEqual(p.fields()['charge_condition'],'voltage outside absorption band')
+        for t in (200,300,400): p.observe(sample(),t,True)
+        self.assertEqual(p.state,'ABSORPTION')
+        self.assertEqual(p.fields()['charge_wall_limit_s'],1)
+        p.observe(sample(),500,True)
+        p.observe(sample(),600,True)
+        self.assertEqual(p.fields()['charge_condition'],'counting')
+        self.assertEqual(p.fields()['charge_valid_s'],.1)
+        p.observe(sample(raw=2048),700,True)
+        self.assertEqual(p.fields()['charge_valid_s'],.1)
+        self.assertEqual(p.fields()['charge_condition'],'own current below qualification threshold')
+        self.assertEqual(p.fields()['charge_wall_s'],.3)
+
     def test_local_configuration_validation(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/'profile.json'
