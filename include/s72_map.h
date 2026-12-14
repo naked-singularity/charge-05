@@ -24,12 +24,6 @@ static inline uint8_t map_offset(uint16_t mv)
     if (mv>=14500U) return 234U;
     return MAP_GET(map_offsets+(uint8_t)((mv-9950U)/100U));
 }
-/* Same inverse characteristic difference in the initial correction and
- * closed-loop feedback; only one lookup pair in linked code. */
-static __attribute__((noinline)) int16_t map_delta(uint16_t target,uint16_t mv)
-{
-    return (int16_t)map_offset(target)-(int16_t)map_offset(mv);
-}
 /* No estimated gain, accumulated search evidence, secondary regulator or
  * learned temperature model. One idle/initial-wait counter, one HOLD counter.
  * Actual duty is the persistent integral correction to the inverse map. */
@@ -89,7 +83,7 @@ static inline uint16_t map_retarget(const MapControl *s,uint16_t duty,
     if (s->settled<SETTLE_TICKS || old<FIRST_MV || target<FIRST_MV ||
         voltage_error(old,target)!=100U || voltage_error(mv,old)>ENTER_MV ||
         voltage_error(mv,early)>ADAPT_STABLE_MV) return duty;
-    int16_t next=(int16_t)duty+map_delta(target,old);
+    int16_t next=(int16_t)duty+(int16_t)map_offset(target)-(int16_t)map_offset(old);
     return next<0?0:next>(int16_t)COUNTS?COUNTS:(uint16_t)next;
 }
 /* One damped relative inverse-map correction. A common PWM shift from
@@ -113,8 +107,7 @@ static inline uint16_t map_next(MapControl *s,uint16_t duty,uint16_t target,
     if (!stable && (early==UINT16_MAX || mv<=target || mv<=early)) return duty;
     uint16_t step=e>>5;
     if (mv>=10000U) {
-        int16_t delta=map_delta(target,mv);
-        uint16_t model=((uint16_t)(delta<0?-delta:delta)+1U)>>1;
+        uint16_t model=(voltage_error(map_offset(target),map_offset(mv))+1U)>>1;
         if (step>model) step=model;
     }
     if (!step) step=1;
