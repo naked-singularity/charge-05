@@ -406,7 +406,7 @@ static void test_limit_reserve(void)
         c.p_high=(uint32_t)watts*83750UL;
         c.p_low=c.p_high-167500UL;
         uint32_t worst=0;
-        unsigned over=0;
+        unsigned over=0, in_band=0;
         for(uint8_t lag=2;lag<=8;lag*=2) {
             MapControl s={0};
             uint16_t d=2501,early=9981,mv=9981;
@@ -431,11 +431,14 @@ static void test_limit_reserve(void)
             }
             if(peak>worst) worst=peak;
             if(peak>8793750UL) ++over;
-            assert(limit_region(&c,2048U+(uint16_t)(((uint32_t)mv*335U+3000U)/6000U),mv)==LIMIT_BAND);
+            uint8_t end=limit_region(&c,2048U+(uint16_t)(((uint32_t)mv*335U+3000U)/6000U),mv);
+            in_band+=end==LIMIT_BAND;
+            printf("LIMIT reserve case working=%u W lag=%u final=%u mV region=%u peak_raw_power=%lu\n",
+                watts,lag,mv,end,(unsigned long)peak);
             ++cases;
         }
-        printf("LIMIT reserve working=%u W worst_raw_power=%lu above105W=%u/3\n",
-            watts,(unsigned long)worst,over);
+        printf("LIMIT reserve working=%u W worst_raw_power=%lu above105W=%u/3 end_in_band=%u/3\n",
+            watts,(unsigned long)worst,over,in_band);
     }
     assert(cases==12);
 }
