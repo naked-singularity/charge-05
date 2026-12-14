@@ -272,7 +272,7 @@ class Remote:
         except ValueError:
             self.note = "Rejected: invalid target"
             return
-        if not self.fresh(now) or (is_profile and not self.last.get("profile_capable")):
+        if not self.fresh(now) or (is_profile and (self.last.get("wire_version")!=4 or not self.last.get("profile_capable") or not load_current_valid(self.last))):
             self.note = "Rejected: MCU not ready / stale / incompatible"
             return
         if self.profile and self.owner is owner:
@@ -366,8 +366,8 @@ class Remote:
                     self.finish("MCU lease ended",now,transmit=False)
                 elif self.load is None and row.get("limiting_capable") and (reason:=load_guard(row)):
                     self.finish(reason,now)
-                elif self.profile and row.get("charge_state")=="INHIBIT":
-                    self.finish("Profile inhibited",now)
+                elif self.profile and (not row.get("profile_capable") or row.get("charge_state")=="INHIBIT" or (self.acked and row.get("charge_state") not in ("BULK","ABSORPTION","FLOAT"))):
+                    self.finish("Profile inhibited or ended",now)
                 elif self.load is not None:
                     # Guard even before target acknowledgment; never wait out
                     # an invalid or excessive current while sending keepalives.
@@ -408,6 +408,7 @@ class Remote:
         if row.get("remote_capable"):
             row["load_test_capable"]=True
             row["remote_host"],row["remote_note"]=self.phase,self.note
+            row["remote_profile"]=self.profile
             if self.test_kind is not None:
                 row["test_kind"]=self.test_kind
             if self.load is not None:
