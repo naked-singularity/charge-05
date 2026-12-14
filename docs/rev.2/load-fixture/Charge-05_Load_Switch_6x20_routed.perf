@@ -1,0 +1,633 @@
+{
+  "formatVersion": 1,
+  "meta": {
+    "name": "Charge-05 dual UF3205L 6x20 - noncrossing wiring",
+    "created": "2026-12-14T00:00:00Z",
+    "modified": "2026-12-14T00:00:00Z"
+  },
+  "board": {
+    "type": "pad-per-hole",
+    "cols": 20,
+    "rows": 6,
+    "pitch": 2.54,
+    "thickness": 1.6,
+    "material": "FR4",
+    "padDiameter": 1.9,
+    "drillDiameter": 0.9,
+    "borderXMm": 1.5,
+    "borderYMm": 1.5,
+    "labels": {
+      "face": "both",
+      "rowDigits": 1,
+      "allEdges": true
+    }
+  },
+  "components": [
+    {
+      "id": "j1",
+      "ref": "J1",
+      "value": "L298N OUT1 / GND / OUT3",
+      "footprintId": "hdr-1x3",
+      "anchor": {
+        "col": 15,
+        "row": 1
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "DRIVE_A",
+        "2": "GND",
+        "3": "DRIVE_B"
+      },
+      "note": "Orange terminal, assumed pitch 2.54 mm; generic 3-pin footprint. Measure actual pitch."
+    },
+    {
+      "id": "j2",
+      "ref": "J2",
+      "value": "LOAD A- / PSU- / LOAD B-",
+      "footprintId": "screw-terminal-3",
+      "anchor": {
+        "col": 8,
+        "row": 2
+      },
+      "rotation": 0,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "DRAIN_A",
+        "2": "GND",
+        "3": "DRAIN_B"
+      },
+      "note": "5.08 mm terminal, common contact rated >=10 A (prefer 15 A). Strip positive leads external."
+    },
+    {
+      "id": "q1",
+      "ref": "Q1",
+      "value": "UF3205L",
+      "footprintId": "to220",
+      "anchor": {
+        "col": 5,
+        "row": 5
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "note": "External heatsink; isolate tab AND screw. Front marking faces up with pins pointing toward board."
+    },
+    {
+      "id": "q2",
+      "ref": "Q2",
+      "value": "UF3205L",
+      "footprintId": "to220",
+      "anchor": {
+        "col": 14,
+        "row": 5
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false,
+      "pinNames": {
+        "1": "G",
+        "2": "D",
+        "3": "S"
+      },
+      "note": "External heatsink; isolate tab AND screw. Six unused holes between pin groups."
+    },
+    {
+      "id": "r1",
+      "ref": "R1",
+      "value": "100R",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 6,
+        "row": 0
+      },
+      "rotation": 90,
+      "mirrored": false,
+      "locked": false
+    },
+    {
+      "id": "r2",
+      "ref": "R2",
+      "value": "100R",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 18,
+        "row": 5
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false
+    },
+    {
+      "id": "r3",
+      "ref": "R3",
+      "value": "10k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 5,
+        "row": 3
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false
+    },
+    {
+      "id": "r4",
+      "ref": "R4",
+      "value": "10k",
+      "footprintId": "r-axial-3",
+      "anchor": {
+        "col": 18,
+        "row": 3
+      },
+      "rotation": 180,
+      "mirrored": false,
+      "locked": false
+    }
+  ],
+  "conductors": [
+    {
+      "id": "w01",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 15,
+          "row": 1
+        },
+        {
+          "col": 15,
+          "row": 0
+        },
+        {
+          "col": 6,
+          "row": 0
+        }
+      ],
+      "side": "bottom",
+      "netId": "drive_a",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#287ed5"
+    },
+    {
+      "id": "w02",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 17,
+          "row": 1
+        },
+        {
+          "col": 19,
+          "row": 1
+        },
+        {
+          "col": 19,
+          "row": 5
+        },
+        {
+          "col": 18,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "drive_b",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#00a6a0"
+    },
+    {
+      "id": "w03",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 6,
+          "row": 3
+        },
+        {
+          "col": 5,
+          "row": 3
+        }
+      ],
+      "side": "bottom",
+      "netId": "gate_a",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#287ed5"
+    },
+    {
+      "id": "w04",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 5,
+          "row": 3
+        },
+        {
+          "col": 5,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "gate_a",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#287ed5"
+    },
+    {
+      "id": "w05",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 14,
+          "row": 5
+        },
+        {
+          "col": 15,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "gate_b",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#00a6a0"
+    },
+    {
+      "id": "w06",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 15,
+          "row": 5
+        },
+        {
+          "col": 16,
+          "row": 5
+        },
+        {
+          "col": 16,
+          "row": 3
+        },
+        {
+          "col": 18,
+          "row": 3
+        }
+      ],
+      "side": "bottom",
+      "netId": "gate_b",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#00a6a0"
+    },
+    {
+      "id": "w07",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 8,
+          "row": 2
+        },
+        {
+          "col": 4,
+          "row": 2
+        },
+        {
+          "col": 4,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "drain_a",
+      "layerZ": 1,
+      "gaugeAwg": 18,
+      "color": "#d83932"
+    },
+    {
+      "id": "w08",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 12,
+          "row": 2
+        },
+        {
+          "col": 13,
+          "row": 2
+        },
+        {
+          "col": 13,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "drain_b",
+      "layerZ": 1,
+      "gaugeAwg": 18,
+      "color": "#e28b24"
+    },
+    {
+      "id": "w09",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 3,
+          "row": 5
+        },
+        {
+          "col": 3,
+          "row": 1
+        },
+        {
+          "col": 10,
+          "row": 1
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 18,
+      "color": "#202020"
+    },
+    {
+      "id": "w10",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 10,
+          "row": 1
+        },
+        {
+          "col": 10,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 18,
+      "color": "#202020"
+    },
+    {
+      "id": "w11",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 10,
+          "row": 2
+        },
+        {
+          "col": 10,
+          "row": 4
+        },
+        {
+          "col": 12,
+          "row": 4
+        },
+        {
+          "col": 12,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 18,
+      "color": "#202020"
+    },
+    {
+      "id": "w12",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 2,
+          "row": 3
+        },
+        {
+          "col": 2,
+          "row": 5
+        },
+        {
+          "col": 3,
+          "row": 5
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#858585"
+    },
+    {
+      "id": "w13",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 10,
+          "row": 1
+        },
+        {
+          "col": 14,
+          "row": 1
+        },
+        {
+          "col": 14,
+          "row": 2
+        },
+        {
+          "col": 15,
+          "row": 2
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#858585"
+    },
+    {
+      "id": "w14",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 15,
+          "row": 2
+        },
+        {
+          "col": 16,
+          "row": 2
+        },
+        {
+          "col": 16,
+          "row": 1
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#858585"
+    },
+    {
+      "id": "w15",
+      "kind": "insulated-wire",
+      "path": [
+        {
+          "col": 15,
+          "row": 2
+        },
+        {
+          "col": 15,
+          "row": 3
+        }
+      ],
+      "side": "bottom",
+      "netId": "gnd",
+      "layerZ": 1,
+      "gaugeAwg": 24,
+      "color": "#858585"
+    }
+  ],
+  "cuts": [],
+  "nets": [
+    {
+      "id": "drive_a",
+      "name": "DRIVE_A",
+      "nodes": [
+        {
+          "componentRef": "J1",
+          "pin": "1"
+        },
+        {
+          "componentRef": "R1",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "drive_b",
+      "name": "DRIVE_B",
+      "nodes": [
+        {
+          "componentRef": "J1",
+          "pin": "3"
+        },
+        {
+          "componentRef": "R2",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "gate_a",
+      "name": "GATE_A",
+      "nodes": [
+        {
+          "componentRef": "R1",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R3",
+          "pin": "1"
+        },
+        {
+          "componentRef": "Q1",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "gate_b",
+      "name": "GATE_B",
+      "nodes": [
+        {
+          "componentRef": "R2",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R4",
+          "pin": "1"
+        },
+        {
+          "componentRef": "Q2",
+          "pin": "1"
+        }
+      ],
+      "class": "signal"
+    },
+    {
+      "id": "drain_a",
+      "name": "DRAIN_A",
+      "nodes": [
+        {
+          "componentRef": "Q1",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J2",
+          "pin": "1"
+        }
+      ],
+      "class": "power",
+      "currentA": 4
+    },
+    {
+      "id": "drain_b",
+      "name": "DRAIN_B",
+      "nodes": [
+        {
+          "componentRef": "Q2",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J2",
+          "pin": "3"
+        }
+      ],
+      "class": "power",
+      "currentA": 4
+    },
+    {
+      "id": "gnd",
+      "name": "GND",
+      "nodes": [
+        {
+          "componentRef": "J1",
+          "pin": "2"
+        },
+        {
+          "componentRef": "J2",
+          "pin": "2"
+        },
+        {
+          "componentRef": "Q1",
+          "pin": "3"
+        },
+        {
+          "componentRef": "Q2",
+          "pin": "3"
+        },
+        {
+          "componentRef": "R3",
+          "pin": "2"
+        },
+        {
+          "componentRef": "R4",
+          "pin": "2"
+        }
+      ],
+      "class": "ground",
+      "currentA": 10
+    }
+  ]
+}
