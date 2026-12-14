@@ -393,10 +393,58 @@ static void test_limit_model(void)
     }
 }
 
+/* A working reserve is a distinct design decision from the hard ceiling.
+ * Sweep only on the host. Illustrative 90/95/100/105W working targets,
+ * with identical feedback, to quantify delayed overshoot. No battery,
+ * physical limit guarantee, or new production parameters. */
+static void test_limit_reserve(void)
+{
+    unsigned cases=0;
+    for(uint8_t watts=90;watts<=105;watts+=5) {
+        LimitConfig c=limit_cfg;
+        c.i_high=795; c.i_low=778; /* illustrative ~9.5/9.3A */
+        c.p_high=(uint32_t)watts*83750UL;
+        c.p_low=c.p_high-167500UL;
+        uint32_t worst=0;
+        unsigned over=0;
+        for(uint8_t lag=2;lag<=8;lag*=2) {
+            MapControl s={0};
+            uint16_t d=2501,early=9981,mv=9981;
+            int32_t q=9981L*256;
+            uint8_t groups=0;
+            uint32_t peak=0;
+            for(unsigned n=0;n<900;++n) {
+                q+=((int32_t)plant(d)*256-q)/lag;
+                mv=(uint16_t)(q/256);
+                uint16_t raw=2048U+(uint16_t)(((uint32_t)mv*335U+3000U)/6000U);
+                uint32_t power=(uint32_t)(raw-2048U)*mv;
+                if(power>peak) peak=power;
+                uint8_t region=limit_region(&c,raw,mv);
+                if(map_due(&s,++groups,14200,mv,early)) {
+                    uint16_t cv=map_next(&s,d,14200,mv,early);
+                    d=limit_pwm(region,d,cv);
+                    if(region!=LIMIT_CV) s.settled=0;
+                    groups=0;
+                }
+                assert(!sample_fault(mv,0));
+                early=mv;
+            }
+            if(peak>worst) worst=peak;
+            if(peak>8793750UL) ++over;
+            assert(limit_region(&c,2048U+(uint16_t)(((uint32_t)mv*335U+3000U)/6000U),mv)==LIMIT_BAND);
+            ++cases;
+        }
+        printf("LIMIT reserve working=%u W worst_raw_power=%lu above105W=%u/3\n",
+            watts,(unsigned long)worst,over);
+    }
+    assert(cases==12);
+}
+
 int main(void)
 {
     test_limit_math();
     test_limit_model();
+    test_limit_reserve();
     test_start_assist();
     test_map_feedback();
     test_map_stress();
