@@ -1,0 +1,28 @@
+# S72 replaceable supervisor experiment — 2026-12-14
+
+Branch `feature/axon-supervisor` created from `feature/charge-profile` at 0e4e9746b2c48a12a9fbb3834b7f7e7ddc07af83, the latest documentation commit over 4092-byte firmware source 7f559e9. User explicitly requested isolated implementation and measurement. Not merged into rev-2/main; no physical wiring, upload, installation on axon or battery permission.
+
+## Measured resource results
+
+| Revision | Flash, bytes | Static SRAM, bytes | CI |
+|---|---:|---:|---|
+| Integrated local profile 7f559e9 |4092|68|[49192586506](https://github.com/naked-singularity/charge-05/actions/runs/49192586506) PASS|
+| Profile moved to supervisor dc1bbb7 |3612|68|[49261575343](https://github.com/naked-singularity/charge-05/actions/runs/49261575343) PASS|
+| Shared noinline word serializer afc1d13 (rejected) |3624|68|[49305566514](https://github.com/naked-singularity/charge-05/actions/runs/49305566514) PASS|
+| Contiguous ADC snapshot serializer 3017a8a |3556|68|[49305764631](https://github.com/naked-singularity/charge-05/actions/runs/49305764631) PASS|
+
+Net saving536B (13.10% of former Flash footprint), 540B free. Charge migration480B, serializer56B. Static SRAM unchanged; calibration-locked build2150B. No stack or real-time hardware measurement. The rejected noinline candidate added12B relative to3612B and was replaced, not accumulated. UART snapshot keeps all former fields, little-endian contiguous raw/NTC/current/min/max words, CRC, interval extrema, event aggregation, fault snapshots, sequence and sampling cadence. No protocol payload field removed. Host-only configuration has no AVR code changes.
+
+## Interface and software
+
+ATtiny retains existing map FB/start margin200, fresh ADC/VDD/current, local CC/CP working envelope9A/90W, latched ADC/voltage/reverse faults, local button and leased ARM/SET/STOP. Hard project limits unchanged; host diagnostic guards10A/105W not standalone protection. Existing NTC remains diagnostic (thermal protection not yet implemented). Pinmap and 9600 8N1 unchanged. UART v4 30B, marker high nibble 0xD in settled byte denotes external profile capability, low 3 bits remain settled. Legacy F2 PROFILE is rejected on MCU. Host PROFILE is a localhost TCP command to axon; axon alone generates bounded SET commands (10–14.5V protocol range, profile maximum14.2V). No direct duty or unrestricted threshold writes. Old decoder/bridge must not be used to control new firmware; updated host retains old onboard-profile compatibility. Portable policy in monitor/opi/charge_profile.py, independent of UART/socket/GPIO. Python bridge invokes it after explicit owner ARM acknowledgment; it does not start at boot, automatically resume after restart, or continue after owner disconnect/client PING timeout. A final autonomous device policy requires separate agreement/qualification.
+
+Profile uses same test candidates14.2/13.6/12.8V, bulk10s, valid absorption2h, wall4h, rebulk60s, raw own-charge threshold2065. Host monotonic timestamps in integer ms, no AVR RTC; interval voltage min/max within band and adjacent qualifying current samples, only after correct target acknowledgment. Cannot prove current continuously between transmitted samples; the 250ms profile gap limit is stricter than generic750ms telemetry timeout. STOP on gaps/reset, invalid values, transport errors, wrong acknowledged target or lost capability. Complete vs timeout distinction retained. No battery SOC inference. Actual VOUT not qualified V_BAT. Profile state/reason/timers injected into existing JSONL/Qt fields. No auto restart; disconnect, lost lease, STOP/local button end active test. PWM0 does not disconnect physical current.
+
+## Operator setup (not executed here)
+
+Current independently powered axon uses existing wiring. See [connector proposal](s72-supervisor-options.md). Install updated bridge on axon and monitor together before running new firmware; start service only after passive bench conditions verified. Close old monitor, STOP, verify passive output. Use `git fetch origin; git switch --track origin/feature/axon-supervisor` (or switch existing local branch, then fast-forward only). Build `pio run -e s72-uart`. Axon installation `./monitor/run install-opi axon`; start/restart `charge05-fb-monitor.service` after checking connection. Upload only operator-authorized, supervised with resistor load, no battery/inverter. Verify manual SET10V, STOP, link loss, then CC/CP under independent limits, then PROFILE with previously qualified load. Keep old firmware available.
+
+Optional local JSON config (default unchanged): `/etc/charge05-profile.json`, readable by service account, e.g. `{"abs_mv":14200,"float_mv":13600,"rebulk_mv":12800,"bulk_ms":10000,"abs_valid_ms":7200000,"abs_wall_ms":14400000,"rebulk_ms":60000}`. Other allowed fields band_mv, own_charge_raw, max_gap_ms. Integer validation, voltage bounds, order, time ranges and unknown key rejection; not permission to change battery parameters. Set `CHARGE05_PROFILE_CONFIG=/etc/charge05-profile.json` in existing `/etc/default/charge05-fb-monitor` (or CLI --profile-config), restart service after STOP; no AVR rebuild. Configuration loaded at service start only.
+
+Future work: actual dual V_PSU/V_BAT, independent local thermal/fault/disconnect and WDT, safe startup and mains signal; power-backed modular connector; autonomous supervisor session; ESP port and LAN notifications/fan not implemented. Estimated remaining local330–680B before further optimization; 540B free does not guarantee complete production fit. No new thresholds/hardware pin choices adopted beyond isolated software experiment.

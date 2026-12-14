@@ -138,7 +138,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--device", default="/dev/ttyS3")
     ap.add_argument("--port", type=int, default=PORT)
-    ap.add_argument("--profile-config", help="local JSON bench profile; no auto-start")
+    ap.add_argument("--profile-config", default=os.environ.get("CHARGE05_PROFILE_CONFIG"),
+                    help="local JSON bench profile; no auto-start")
     args = ap.parse_args()
     try:
         profile_config = ProfileConfig.from_json(args.profile_config) if args.profile_config else None
