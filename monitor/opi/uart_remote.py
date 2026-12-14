@@ -1,5 +1,5 @@
 """OPI-side supervised test sequencer; MCU retains all safety limits."""
-ARM, STOP = 27, 29
+ARM, STOP, PROFILE = 27, 29, 30
 FIRST, LAST = 12000, 14500
 FIRST_V4 = 10000
 
@@ -17,9 +17,9 @@ def target_code(mv, version=3):
 
 def packet(code, version=3):
     if version == 4:
-        if type(code) is not int or not (code in (0, ARM, STOP) or 100 <= code <= 145):
+        if type(code) is not int or not (code in (0, ARM, STOP, PROFILE) or 100 <= code <= 145):
             raise ValueError("invalid command")
-        code = {ARM: 240, STOP: 241}.get(code, code)
+        code = {ARM: 240, STOP: 241, PROFILE: 242}.get(code, code)
         return bytes((0xa7, code, code ^ 255))
     if type(code) is not int or not (0 <= code <= ARM or code == STOP):
         raise ValueError("invalid command")
@@ -201,6 +201,7 @@ class Remote:
         self.load_fields = {}
         self.load_tx_start = 0
         self.version = 3
+        self.profile = False
         self.ping_count = 0
         self.timeout_detail = None
 
@@ -228,6 +229,7 @@ class Remote:
             self.load=None
         self.owner = self.stages = self.held = None
         self.desired = 0
+        self.profile = False
         self.phase = "STOPPING" if transmit else "IDLE"
         self.stop_deadline = now + 1.
         if transmit:
@@ -252,7 +254,8 @@ class Remote:
                     self.version = self.last.get("wire_version",3)
                 self.finish("Operator STOP", now)
             return
-        parts = line.split(b" ")
+        is_profile = line == b"PROFILE"
+        parts = b"SET 14200".split() if is_profile else line.split(b" ")
         is_load=len(parts)==3 and parts[0]==b"LOAD" and parts[2] in (b"1",b"2")
         if not is_load and (len(parts)!=2 or parts[0] not in (b"SET",b"AUTO")):
             return
@@ -269,10 +272,13 @@ class Remote:
         except ValueError:
             self.note = "Rejected: invalid target"
             return
-        if not self.fresh(now):
+        if not self.fresh(now) or (is_profile and not self.last.get("profile_capable")):
             self.note = "Rejected: MCU not ready / stale / incompatible"
             return
-        if self.owner is owner and self.phase=="ACTIVE" and self.stages is None and self.load is None and parts[0]==b"SET":
+        if self.profile and self.owner is owner:
+            self.note = "Rejected: STOP profile first"
+            return
+        if not is_profile and self.owner is owner and self.phase=="ACTIVE" and self.stages is None and self.load is None and parts[0]==b"SET":
             self.desired, self.last_client, self.last_tx = mv, now, float("-inf")
             self.since, self.acked = now, False
             self.note = f"Requested {mv} mV"
@@ -285,6 +291,7 @@ class Remote:
         self.timeout_detail = None
         self.held, self.index, self.acked = None, 0, False
         self.version = self.last.get("wire_version",3)
+        self.profile = is_profile
         first = first_target(self.version)
         self.stages = ([first,0,first,0,first] + list(range(first+100,mv+1,100)) + [0]
                        if parts[0]==b"AUTO" else None)
@@ -335,7 +342,7 @@ class Remote:
             self.finish("Stage timeout",now)
             return
         if now-self.last_tx>=KEEPALIVE:
-            self.tx(target_code(self.desired,self.version),now)
+            self.tx(PROFILE if self.profile else target_code(self.desired,self.version),now)
 
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
@@ -353,10 +360,14 @@ class Remote:
                 self.acked=False
                 self.tx(target_code(self.desired,self.version),now)
             elif self.phase=="ACTIVE":
-                if row["target_mv"]==self.desired:
+                if (row.get("charge_state") in ("BULK", "ABSORPTION", "FLOAT") if self.profile else row["target_mv"]==self.desired):
                     self.acked=True
                 if not row.get("remote_armed"):
                     self.finish("MCU lease ended",now,transmit=False)
+                elif self.load is None and row.get("limiting_capable") and (reason:=load_guard(row)):
+                    self.finish(reason,now)
+                elif self.profile and row.get("charge_state")=="INHIBIT":
+                    self.finish("Profile inhibited",now)
                 elif self.load is not None:
                     # Guard even before target acknowledgment; never wait out
                     # an invalid or excessive current while sending keepalives.
