@@ -191,7 +191,7 @@ class ChargeProfile:
                                   else "Connect the second rated strip at 10 V")
         return self.target_mv
 
-    def observe(self, row, now_ms, eligible, *, battery_sample=None):
+    def observe(self, row, now_ms, eligible, *, battery_sample=None, tail_allowed=True):
         """Return target. Caller stops on ValueError or transport/guard failure.
         Voltage checks include MCU interval extrema. Both adjacent current
         samples must qualify; unobserved within-frame current is not known.
@@ -240,13 +240,15 @@ class ChargeProfile:
             if c.tail_ma:
                 # Only the bench surrogate permits the measured zero noise.
                 tail_low = -200 if self.bench else 0
-                tail_good = (eligible and lo >= c.abs_mv-c.band_mv
+                tail_good = (tail_allowed and eligible and lo >= c.abs_mv-c.band_mv
                              and hi <= c.abs_mv+c.band_mv
                              and self.qualified_ms >= c.abs_min_ms
                              and tail_low <= current_ma <= c.tail_ma)
                 if self.qualified_ms < c.abs_min_ms:
                     self.tail_condition = ("keep one strip: minimum absorption" if self.bench
                                            else "waiting for minimum qualified absorption")
+                elif not tail_allowed:
+                    self.tail_condition = 'fixture PWM taper; tail not qualified'
                 elif not eligible or lo < c.abs_mv-c.band_mv or hi > c.abs_mv+c.band_mv:
                     self.tail_condition = "waiting for absorption voltage"
                 elif not tail_low <= current_ma <= c.tail_ma:

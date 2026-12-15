@@ -357,6 +357,11 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_a=QtWidgets.QPushButton("A (10 s)")
         self.fixture_b=QtWidgets.QPushButton("B (10 s)")
         self.fixture_off=QtWidgets.QPushButton("Loads OFF")
+        self.fixture_duty=QtWidgets.QComboBox()
+        for duty in (100,75,50,25):
+            self.fixture_duty.addItem(f"{duty}%",duty)
+        self.fixture_duty.setEnabled(False)
+        fixture_bar.addWidget(self.fixture_duty)
         self.fixture_profile=QtWidgets.QPushButton("Profile + GPIO")
         self.fixture_status=QtWidgets.QLabel("GPIO disabled")
         self.fixture_profile.setToolTip("Automatic switched loads; requires GPIO-enabled axon service")
@@ -555,13 +560,17 @@ class Dashboard(QtWidgets.QWidget):
                             and mask==0 and r.get('current_calibrated')
                             and r.get('current_ma') is not None and abs(r['current_ma'])<=300
                             and r.get('out_mv') is not None and 8000<=r['out_mv']<=10300)
+        pwm_ready=bool(fixture_ok and r.get('fixture_pwm'))
+        self.fixture_duty.setEnabled(fixture_manual and pwm_ready)
+        if not pwm_ready:
+            self.fixture_duty.setCurrentIndex(0)
         self.fixture_a.setEnabled(fixture_manual)
         self.fixture_b.setEnabled(fixture_manual)
         self.fixture_off.setEnabled(fixture_ok)
         self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
         self.fixture_status.setText(('GPIO '+{0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'UNKNOWN')
-                                     +' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
+                                     +(f" | PWM {r.get('fixture_duty')}% / 100 Hz" if pwm_ready else '')+' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
         if fixture_ok and mask:
             for button in (self.set_button,self.auto_button,self.load_button,self.profile_button):
                 button.setEnabled(False)
@@ -646,13 +655,13 @@ def run_gui(args,path,raw,hold_log=None):
         if kind in ('FIXTURE A','FIXTURE B','FIXTURE OFF','PROFILE GPIO'):
             if kind!='FIXTURE OFF':
                 message=('Supervised bench only, no battery/inverter. Verify VGS, isolation, fuses and independent limits first. '
-                         + ('Both strips initially OFF. A, then A+B at 10 V, shed B and qualify A before ramp; then A OFF for tail. No PWM.'
+                         + ('Both strips initially OFF. A, then A+B at 10 V, shed B and qualify A before ramp; then A OFF for tail (100 Hz PWM taper if enabled).'
                             if kind=='PROFILE GPIO' else 'One channel for at most 10 s at passive output <=10.3 V. Verify physical wiring and rating.'))
                 if QtWidgets.QMessageBox.question(window,'Load fixture',message,
                         QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                         QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
                     return
-            text=kind
+            text=(kind+' '+str(window.fixture_duty.currentData()) if kind in ('FIXTURE A','FIXTURE B') and (receiver.state.row or {}).get('fixture_pwm') else kind)
         elif kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
                 'Resistive test load only. No battery or inverter. Start with BOTH strips disconnected. At 10 V follow prompts to connect one strip, then the second. Never add a second strip at 14.2 V. Remove one in BULK, keep one through minimum absorption, then remove the last to test tail. STOP is not a disconnect.',

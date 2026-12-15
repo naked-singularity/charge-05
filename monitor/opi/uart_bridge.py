@@ -145,7 +145,10 @@ def main():
                     help="local JSON bench profile; no auto-start")
     ap.add_argument('--fixture-chip', default=os.environ.get('CHARGE05_FIXTURE_CHIP'),
                     help='explicit H3 GPIO device; absent means disabled')
+    ap.add_argument('--fixture-pwm', action='store_true', default=os.environ.get('CHARGE05_FIXTURE_PWM')=='1')
     args = ap.parse_args()
+    if args.fixture_pwm and (not args.fixture_chip or os.path.realpath(args.device)!='/dev/ttyS3'):
+        ap.error('PWM0 requires configured GPIO and migrated UART3 /dev/ttyS3')
     try:
         profile_config = ProfileConfig.from_json(args.profile_config) if args.profile_config else None
     except (OSError, ValueError) as exc:
@@ -153,7 +156,7 @@ def main():
     fixture = None
     if args.fixture_chip:
         try:
-            fixture = Fixture.open(args.fixture_chip)
+            fixture = Fixture.open(args.fixture_chip, args.fixture_pwm)
             print(f'GPIO fixture enabled on {args.fixture_chip}; both channels commanded OFF', file=sys.stderr, flush=True)
         except (ImportError, OSError, ValueError, RuntimeError) as exc:
             ap.error(f'fixture GPIO unavailable: {exc}')

@@ -12,3 +12,5 @@
 [План завершения FB](rev.2/fb-completion-plan.md): аппаратный запас около15V, будущая уставка АКБ14.2V, проверка нагрузки/отключения/тепла/отказов. Не означает допуск к АКБ.
 
 FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-baseline.md). Next session optional user-directed FB tuning; then current sensing and CC/CV/CP+Float. Production qualification remains open.
+
+15.12 isolated axon experiment: qualify migrated UART3 and PWM0 with no load, then single strip low-voltage scope/current/thermal test; only then supervised tapered profile. Preserve discrete baseline and local safety limits. No production battery permission.

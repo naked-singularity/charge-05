@@ -23,3 +23,5 @@ Experimental UART v4: [10–14.5V range and deployment](../docs/rev.2/fb-lower-r
 Opt-in switched-load GPIO fixture (feature/axon-supervisor): see [wiring, gate test, permissions and GUI operation](../docs/rev.2/battery-surrogate-fixture.md#gpio-fixture-software-1512--opt-in-supervised-only). Existing manual Profile/Load unchanged. No AVR upload; GPIO disabled unless explicitly configured.
 
 After a successful gate-only test on axon, STOP/close GUI and physically disconnect both strips. Enable GPIO access and restart the service with `ssh axon 'sudo bash -s -- /dev/gpiochip0' < monitor/scripts/enable-load-fixture.sh` (verified chip only; if sudo requires a terminal, copy script to axon and execute with `sudo bash`). Run `./monitor/run` and verify GPIO OFF, use Profile + GPIO, not Profile (manual loads). No AVR upload.
+
+Hardware PWM0 migration and passwordless delegated updates: [procedure](../docs/rev.2/battery-surrogate-fixture.md#uart3-and-hardware-pwm0-1512). Only one shared hardware PWM channel; existing discrete mode retained until explicit migration. No AVR upload.

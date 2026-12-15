@@ -242,3 +242,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: Installer autostart regression added (mock systemctl; fresh/reinstall, failed enable, inactive service and overlay no-start). CI pending; actual axon install/reboot not verified by agent. User confirms fixture manual mode works, not automatic profile/fail-off qualification.
 
 15.12: User reports both manual A/B CLI tests successful on gpiochip0; exact measured voltages and automatic profile results not supplied. CI49438316141 PASS at 79607a7. Service configuration helper not executed on axon; physical udev permissions, fail-off and automatic operation still pending. No firmware changes.
+
+15.12: [Automatic discrete GPIO cycle](measurements/2026-12-15-gpio-profile-first-cycle.md) physically observed; 5328 frames, no faults/gaps, max14.358V/6.006A/59.580W, ABS_TAIL then STOP. PWM backend and permission/deployment scripts software candidate; tests added for duty and tail gate. Actual UART3 overlay, sysfs, permission, waveform, load PWM and fail-off unverified. No firmware upload.

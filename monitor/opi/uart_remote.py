@@ -213,12 +213,14 @@ class Remote:
         self.fixture_owner = None
         self.fixture_deadline = self.fixture_ping = 0.
         self.fixture_note = ''
+        self.fixture_taper_since = None
 
     def fixture_ready(self):
         return self.fixture is not None and not self.fixture.failed and not self.fixture.closed
 
     def fixture_off(self):
         self.fixture_owner = None
+        self.fixture_taper_since = None
         if self.fixture_ready():
             try:
                 self.fixture.set(OFF)
@@ -237,20 +239,23 @@ class Remote:
         if not self.fixture_ready() or self.owner is not None or self.phase != 'IDLE' or self.fixture_owner is not None:
             self.fixture_note = 'Rejected: GPIO unavailable or controller busy; OFF first'
             return
+        parts = line.split()
+        duty = 100 if len(parts)==2 else int(parts[2]) if len(parts)==3 and parts[2] in (b'25',b'50',b'75',b'100') else 0
         r = self.last
-        if (line not in (b'FIXTURE A', b'FIXTURE B') or not self.fresh(now)
+        if (len(parts) not in (2,3) or parts[1] not in (b'A',b'B') or not duty
+                or (duty != 100 and self.fixture.pwm is None) or not self.fresh(now)
                 or load_guard(r) or r.get('remote_armed') or r['target_mv'] or r['pwm_counts']
                 or not 8000 <= r['out_mv'] <= 10300 or type(r.get('interval_max_mv')) is not int
                 or r['interval_max_mv'] > 10300 or abs(r['current_ma']) > LOAD_OFF_MA):
             self.fixture_note = 'Rejected: passive <=10.3 V and zero calibrated current required'
             return
         try:
-            self.fixture.set(A if line == b'FIXTURE A' else B)
+            self.fixture.set(A if parts[1] == b'A' else B, duty)
         except (OSError, RuntimeError) as exc:
             self.fixture_note = 'GPIO failure: '+str(exc)
             return
         self.fixture_owner, self.fixture_ping, self.fixture_deadline = owner, now, now+10.
-        self.fixture_note = 'Manual channel active, max 10 s'
+        self.fixture_note = f'Manual channel active {duty}%, max 10 s'
 
     def fresh(self, now):
         r = self.last
@@ -477,7 +482,8 @@ class Remote:
                         old_state=self.profile_engine.state
                         try:
                             target=self.profile_engine.observe(row,round(now*1000),
-                                                               self.acked and row["target_mv"]==self.desired)
+                                                               self.acked and row["target_mv"]==self.desired,
+                                                               tail_allowed=not self.fixture_auto or self.fixture.mask==OFF)
                         except ValueError as exc:
                             self.finish(str(exc),now)
                         else:
@@ -490,13 +496,20 @@ class Remote:
                                             if engine.state == 'START' else A if engine.state == 'BULK'
                                             or (engine.state == 'ABSORPTION' and engine.qualified_ms < engine.config.abs_min_ms)
                                             else OFF)
+                                    duty = 100
+                                    if engine.state == 'ABSORPTION' and engine.qualified_ms >= engine.config.abs_min_ms and self.fixture.pwm is not None:
+                                        if self.fixture_taper_since is None:
+                                            self.fixture_taper_since = now
+                                        elapsed = now-self.fixture_taper_since
+                                        duty = 75 if elapsed < 2 else 50 if elapsed < 4 else 25 if elapsed < 6 else 0
+                                        mask = A if duty else OFF
                                     try:
                                         # No new channel may be enabled outside the qualified 10 V START.
                                         if mask & ~self.fixture.mask and (engine.state != 'START'
                                                 or not self.acked or row['interval_max_mv'] > 10100
                                                 or row['interval_min_mv'] < 9900):
                                             raise RuntimeError('unsafe fixture enable')
-                                        self.fixture.set(mask)
+                                        self.fixture.set(mask, duty)
                                     except (OSError, RuntimeError) as exc:
                                         self.finish('Fixture failure: '+str(exc), now)
                             if self.profile_engine is not None:
@@ -570,6 +583,8 @@ class Remote:
     def fixture_fields(self, row):
         row['fixture_capable'] = self.fixture_ready()
         row['fixture_mask'] = self.fixture.mask if self.fixture_ready() else None
+        row['fixture_pwm'] = self.fixture_ready() and self.fixture.pwm is not None
+        row['fixture_duty'] = self.fixture.duty if self.fixture_ready() else None
         row['fixture_auto'] = self.fixture_auto
         row['fixture_note'] = self.fixture_note
         return row

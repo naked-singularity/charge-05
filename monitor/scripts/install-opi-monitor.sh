@@ -4,6 +4,9 @@ if [[ $EUID != 0 ]]; then echo "Run with sudo" >&2; exit 1; fi
 if (( $# > 1 )) || [[ ${1:-} != "" && ${1:-} != --install-overlay ]]; then
     echo "Usage: sudo bash install-opi-monitor.sh [--install-overlay]" >&2; exit 2
 fi
+if [[ -f /etc/systemd/system/charge05-fb-monitor.service.d/95-pwm-deploy.conf ]]; then
+    echo 'Use delegated monitor-install.sh after PWM setup; root installer does not update active code' >&2; exit 1
+fi
 src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 command -v python3 >/dev/null
 command -v systemctl >/dev/null

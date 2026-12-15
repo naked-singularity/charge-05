@@ -94,3 +94,45 @@ class FixtureTest(unittest.TestCase):
         self.r.command(self.a,b"FIXTURE A",0)
         self.r.command(self.a,b"STOP",2.)
         self.assertEqual(self.fx.mask,OFF)
+
+    def test_pwm_directions_and_duty(self):
+        pulses=[]
+        class PWM:
+            def set(self, duty):
+                pulses.append(duty)
+        fx=Fixture(lambda *v:self.writes.append(v),pwm=PWM())
+        fx.set(A,75)
+        self.assertEqual(self.writes,[(0,0,0),(1,0,0)])
+        self.assertEqual(pulses,[0,75])
+        fx.set(A,25)
+        self.assertEqual(pulses[-1],25)
+        self.assertEqual(fx.duty,25)
+        with self.assertRaises(ValueError):
+            fx.set(BOTH,50)
+        fx.set(OFF)
+        self.assertEqual(self.writes[-1],(0,0,0))
+        self.assertEqual(pulses[-1],0)
+        fx.close()
+
+    def test_manual_pwm_command(self):
+        class PWM:
+            def set(self,duty): pass
+        self.r.fixture=Fixture(lambda *v:None,pwm=PWM())
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"FIXTURE A 25",0)
+        self.assertEqual(self.r.fixture.duty,25)
+        self.r.command(self.a,b"STOP",.1)
+        self.assertEqual(self.r.fixture.duty,0)
+
+    def test_tail_cannot_count_during_pwm(self):
+        c=ProfileConfig.bench(abs_min_ms=200,tail_ms=200,abs_valid_ms=2000,abs_wall_ms=3000)
+        e=ChargeProfile(c,bench=True)
+        e._enter("ABSORPTION",0)
+        e.qualified_ms=c.abs_min_ms
+        for now in (100,200,300,400):
+            e.observe(sample(14200,100,14200,True),now,True,tail_allowed=False)
+        self.assertEqual(e.state,"ABSORPTION")
+        self.assertEqual(e.tail_elapsed_ms,0)
+        for now in (500,600,700):
+            e.observe(sample(14200,0,14200,True),now,True,tail_allowed=True)
+        self.assertEqual(e.state,"FLOAT")

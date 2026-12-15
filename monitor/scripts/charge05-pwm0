@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Root-owned systemd helper; fixed hardware only, no user-supplied paths/code.
+set -euo pipefail
+[[ $# == 1 && ( $1 == prepare || $1 == stop ) ]] || exit 2
+shopt -s nullglob
+chips=()
+for c in /sys/class/pwm/pwmchip*; do
+    [[ $(readlink -f "$c/device") == *1c21400* ]] && chips+=("$c")
+done
+[[ ${#chips[@]} == 1 ]] || { echo "H3 PWM0 controller missing/ambiguous" >&2; exit 1; }
+c=${chips[0]}
+p="$c/pwm0"
+if [[ $1 == stop ]]; then
+    [[ ! -d $p ]] || printf '0\n' > "$p/duty_cycle"
+    exit 0
+fi
+if [[ ! -d $p ]]; then printf '0\n' > "$c/export"; fi
+for i in {1..20}; do [[ -e $p/duty_cycle ]] && break; sleep .1; done
+[[ -e $p/duty_cycle ]] || exit 1
+printf '0\n' > "$p/duty_cycle"
+printf '0\n' > "$p/enable"
+printf 'normal\n' > "$p/polarity"
+printf '10000000\n' > "$p/period"
+printf '0\n' > "$p/duty_cycle"
+printf '1\n' > "$p/enable"
+# Only duty writes, not export, period, polarity or enable, allowed to service.
+chgrp charge05-gpio "$p/duty_cycle"
+chmod 0660 "$p/duty_cycle"
