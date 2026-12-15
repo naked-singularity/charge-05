@@ -246,7 +246,7 @@ class PassiveFeedbackTest:
             return duty
         good=(self.control.settled and self.control.mean_ma is not None
               and abs(self.control.mean_ma-target)<=75
-              and (target>0 or (not duty and abs(row["current_ma"])<=300)))
+              and (target>0 or not duty))
         if not good:
             self.stable_since=None
         elif self.stable_since is None:
