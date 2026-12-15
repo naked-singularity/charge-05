@@ -97,4 +97,6 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0050 | [R0 15k, lower initial target and lean UART](0050-fb-lower-target-lean-telemetry.md) | accepted hardware observation and optimization direction; exact lower target/implementation pending |
 
+| ADR-0064 | [MVP: реле силовой отсечки](0064-mvp-relay-disconnect.md) | accepted: NO реле; обратная блокировка и конкретная реализация открыты, MOSFET отложены |
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
