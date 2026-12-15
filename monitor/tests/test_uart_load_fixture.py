@@ -305,3 +305,55 @@ class FixtureTest(unittest.TestCase):
             self.r.poll(now)
         self.assertEqual(self.fx.mask,OFF)
         self.assertEqual(self.r.desired,12000)
+
+
+class GPIOProfileMeanTest(unittest.TestCase):
+    def setUp(self):
+        class PWM:
+            hz=500
+            def set(self,duty): pass
+        self.fx=Fixture(lambda *v:None,pwm=PWM())
+        self.r=Remote(lambda packet:True,fixture=self.fx)
+        self.owner=object()
+
+    def row(self,mv=8933,short=48,mean=36,peak=143,target=0,armed=False):
+        r=sample(mv,short,target,armed)
+        r.update(current_acquisition="mean128-10ms-v1",current_mean_valid=True,
+                 current_mean_ma=mean,current_mean_adc_sum=2048+round(mean*83.75/1000),
+                 current_peak_ma=peak,current_mean_window_us=9997,current_mean_samples=128)
+        return r
+
+    def start(self):
+        self.r.observe(self.row(short=-334),0)
+        self.r.command(self.owner,b"PROFILE GPIO",0)
+        self.assertEqual(self.r.phase,"ARMING")
+        self.r.observe(self.row(short=-334,armed=True),.06)
+        self.assertEqual(self.r.phase,"ACTIVE")
+
+    def test_reported_false_off_abort_and_gpio_start(self):
+        self.start()
+        # Real failure frame: START target 10V, 9.739V, SHORT -334, AVG 36.
+        row=self.row(9739,-334,36,143,10000,True)
+        self.r.observe(row,.12)
+        self.assertEqual(self.r.auto_state,"RUNNING",self.r.note)
+        self.assertEqual(self.fx.mask,OFF)
+        for n in range(3,85):
+            mask=self.fx.mask
+            mean={OFF:36,A:2800,BOTH:5600}[mask]
+            self.r.command(self.owner,b"PING",n*.06)
+            self.r.observe(self.row(10000,-334,mean,max(143,mean+100),10000,True),n*.06)
+            if self.r.desired==14200:
+                break
+        self.assertEqual(self.r.desired,14200,self.r.note)
+        self.assertEqual(self.fx.mask,A)
+
+    def test_real_off_current_and_safety_still_stop(self):
+        for patch in (dict(current_mean_ma=500,current_mean_adc_sum=2090,current_peak_ma=600),
+                      dict(current_mean_valid=False),dict(current_acquisition=None),
+                      dict(current_ma=-501),dict(current_peak_ma=10001)):
+            with self.subTest(patch=patch):
+                self.setUp()
+                self.start()
+                self.r.observe(dict(self.row(9739,-334,36,143,10000,True),**patch),.12)
+                self.assertEqual(self.r.auto_state,"FAILED")
+                self.assertEqual(self.fx.mask,OFF)
