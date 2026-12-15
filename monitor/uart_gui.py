@@ -795,7 +795,7 @@ def run_gui(args,path,raw,hold_log=None):
         if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH','FIXTURE OFF','PROFILE GPIO'):
             if kind!='FIXTURE OFF':
                 message=('Supervised bench only, no battery/inverter. Verify VGS, isolation, fuses and independent limits first. '
-                         + ('Both strips initially OFF. A, then A+B at 10 V, shed B and qualify A before ramp; then A OFF for tail (PWM taper if enabled).'
+                         + ('Both strips stay wired, initially electrically OFF. A, then A+B at 10 V, switch B OFF and qualify A before ramp; then A OFF for tail (PWM taper if enabled).'
                             if kind=='PROFILE GPIO' else 'Selected load for the configured duration (0 = until OFF). A+B limited to 12 V, single to 14.2 V; instantaneous current/power limits apply. Verify physical wiring and rating.'))
                 if QtWidgets.QMessageBox.question(window,'Load fixture',message,
                         QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
@@ -804,14 +804,14 @@ def run_gui(args,path,raw,hold_log=None):
             text=(f"{kind} {window.fixture_duty.currentData() if (receiver.state.row or {}).get('fixture_pwm') else 100} {window.fixture_seconds.value()}" if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH') else kind)
         elif kind=='PWMTEST':
             if QtWidgets.QMessageBox.question(window,'PWM acquisition autotest',
-                'Supervised passive 500 Hz test, one fused heating strip at a time, both 10k G–S, 225 capacitor removed. OFF between steps. Includes low duty and repeated 50/100% references. Independent physical limits required; no battery/inverter. About 4.6 minutes.',
+                'Supervised passive 500 Hz test, both strips wired, energizes one fused heating strip at a time, both 10k G–S, 225 capacitor removed. OFF between steps. Includes low duty and repeated 50/100% references. Independent physical limits required; no battery/inverter. About 4.6 minutes.',
                 QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
                 return
             text=kind
         elif kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
-                'Resistive test load only. No battery or inverter. Start with BOTH strips disconnected. At 10 V follow prompts to connect one strip, then the second. Never add a second strip at 14.2 V. Remove one in BULK, keep one through minimum absorption, then remove the last to test tail. STOP is not a disconnect.',
+                'Resistive test load only. No battery or inverter. Start with BOTH loads electrically OFF. At 10 V follow prompts to switch one strip ON, then the second using independent switching. Never add a second strip at 14.2 V. Switch one OFF in BULK, keep one through minimum absorption, then switch the last OFF to test tail. For automatic switching use Profile + GPIO instead. STOP is not a disconnect.',
                 QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No)
             if answer!=QtWidgets.QMessageBox.StandardButton.Yes:
