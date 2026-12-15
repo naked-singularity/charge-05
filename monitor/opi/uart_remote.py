@@ -60,6 +60,37 @@ def load_guard(row):
     return None
 
 
+def fixture_branch_current(row):
+    """Use qualified mean for load-state decisions, not for fast guards.
+    Legacy frames keep their historical behavior; invalid extended data
+    never falls back to the short sample.
+    """
+    if row.get("current_acquisition") is not None:
+        if (row.get("current_acquisition") != "mean128-10ms-v1"
+                or row.get("current_mean_valid") is not True
+                or type(row.get("current_mean_ma")) is not int):
+            return None
+        return row["current_mean_ma"]
+    return row.get("current_ma")
+
+
+def fixture_off_current(row):
+    i = fixture_branch_current(row)
+    return type(i) is int and abs(i) <= LOAD_OFF_MA
+
+
+def fixture_mean_guard(row):
+    if row.get("current_acquisition") is None:
+        return None
+    mean, peak = fixture_branch_current(row), row.get("current_peak_ma")
+    if type(mean) is not int or type(peak) is not int:
+        return "Invalid fixture mean/observed peak"
+    for i in (mean, peak):
+        if i>LOAD_MAX_MA or i < -LOAD_ON_MA or row["out_mv"]*i>LOAD_MAX_POWER_MV_MA:
+            return "Fixture mean/observed peak current or power guard"
+    return None
+
+
 class LoadTest:
     """One physical load configuration; three attach/detach cycles per voltage."""
     def __init__(self, strips, ceiling, now):
@@ -212,6 +243,7 @@ class Remote:
         self.timeout_detail = None
         self.fixture = fixture
         self.fixture_auto = False
+        self.profile_mean_required = False
         self.fixture_owner = None
         self.fixture_deadline = self.fixture_ping = 0.
         self.fixture_note = ''
@@ -235,7 +267,6 @@ class Remote:
         test = PassiveFeedbackTest(self.feedback_config, round(now*1000))
         return (test.control._valid(r)
                 and abs(r["current_mean_ma"]) <= 150
-                and abs(r["current_ma"]) <= LOAD_OFF_MA
                 and r["current_ma"] <= self.feedback_config.peak_bound_ma)
 
     def start_feedback(self, owner, now):
@@ -329,7 +360,7 @@ class Remote:
                     and self.fixture_fresh(now) and r.get('adc_calibrated')
                     and (not r.get('current_acquisition') or r.get('current_mean_valid'))
                     and not r.get('remote_armed') and not r['target_mv'] and not r['pwm_counts']
-                    and r['mode'] == 'IDLE' and abs(r.get('current_ma') or 0) <= LOAD_OFF_MA
+                    and r['mode'] == 'IDLE' and fixture_off_current(r)
                     and not self.fixture_manual_guard(r, A))
 
     def start_pwm_scan(self, owner, now):
@@ -415,13 +446,13 @@ class Remote:
         if now>=scan['deadline']:
             index=scan['index']+1
             if index==len(scan['steps']):
-                if abs(self.last['current_ma'])>LOAD_OFF_MA:
+                if not fixture_off_current(self.last):
                     self.finish_pwm_scan('PWM scan: final OFF current not qualified',now)
                 else:
                     self.finish_pwm_scan('PWM scan complete',now,done=True)
                 return
             mask,duty,duration=scan['steps'][index]
-            if mask and (self.fixture.mask!=OFF or abs(self.last['current_ma'])>LOAD_OFF_MA):
+            if mask and (self.fixture.mask!=OFF or not fixture_off_current(self.last)):
                 self.finish_pwm_scan('PWM scan: OFF current not qualified',now)
                 return
             try:
@@ -452,8 +483,9 @@ class Remote:
     def fixture_manual_guard(self, row, mask):
         # Manual loads may coexist with leased SET from the same client.
         # BOTH is bounded to 12 V regardless of duty (instantaneous load).
-        if load_guard(row):
-            return load_guard(row)
+        reason = load_guard(row) or fixture_mean_guard(row)
+        if reason:
+            return reason
         if row.get('adc_diagnostic'):
             frequencies = (100,500,1000) if row.get('wire_version')==7 else (500,)
             if (not row.get('adc_diag_valid') or mask == BOTH
@@ -501,7 +533,7 @@ class Remote:
                 or (r.get('adc_diagnostic') and not 1<=seconds<=10)
                 or (self.owner is not None and (not self.acked or self.desired > self.fixture_target_limit(mask)))
                 or (self.owner is None and (r.get('remote_armed') or r['target_mv'] or r['pwm_counts']))
-                or (self.fixture.mask==OFF and abs(r['current_ma'])>LOAD_OFF_MA)):
+                or (self.fixture.mask==OFF and not fixture_off_current(r))):
             self.fixture_note = 'Rejected: fixture voltage/current/lease or duration'
             return
         try:
@@ -537,6 +569,7 @@ class Remote:
     def finish(self, reason, now, *, done=False, transmit=True):
         self.fixture_off()
         self.fixture_auto = False
+        self.profile_mean_required = False
         if self.auto_state == "RUNNING":
             self.auto_state = "DONE" if done else "FAILED"
             self.events.append("TEST_END")
@@ -647,14 +680,18 @@ class Remote:
         if self.phase!="IDLE" or self.last["target_mv"] or self.last["pwm_counts"] or self.last.get("remote_armed"):
             self.note = "Rejected: STOP and wait for passive IDLE first"
             return
-        if is_profile and self.last.get("profile_external") and abs(self.last["current_ma"])>LOAD_OFF_MA:
-            self.note = "Rejected: disconnect both strips before Profile test"
-            return
+        if is_profile and self.last.get("profile_external"):
+            off = fixture_off_current(self.last) if fixture_auto else abs(self.last["current_ma"])<=LOAD_OFF_MA
+            if not off:
+                self.note = "Rejected: Profile requires qualified OFF current"
+                return
         if fixture_auto and (not self.fixture_ready() or not self.last.get('profile_external')
-                             or not self.profile_config.tail_ma):
-            self.note = "Rejected: automatic fixture requires GPIO and adaptive external profile"
+                             or not self.profile_config.tail_ma or self.fixture.mask != OFF
+                             or self.fixture.duty != 0 or fixture_mean_guard(self.last)):
+            self.note = "Rejected: automatic fixture requires GPIO OFF, qualified current and adaptive external profile"
             return
         self.fixture_auto = fixture_auto
+        self.profile_mean_required = fixture_auto and self.last.get("current_acquisition") is not None
         self.owner, self.last_client, self.phase, self.since = owner, now, "ARMING", now
         self.ping_count = 0
         self.timeout_detail = None
@@ -767,8 +804,13 @@ class Remote:
                 self.acked=False
                 if self.profile_engine is not None:
                     reason=load_guard(row)
-                    if not reason and self.profile_engine.guided_start and abs(row["current_ma"])>LOAD_OFF_MA:
-                        reason="Profile START: disconnect both strips"
+                    if self.fixture_auto:
+                        reason = reason or fixture_mean_guard(row)
+                        if self.profile_mean_required and row.get("current_acquisition")!="mean128-10ms-v1":
+                            reason = reason or "Profile GPIO: mean acquisition lost"
+                    off = fixture_off_current(row) if self.fixture_auto else abs(row["current_ma"])<=LOAD_OFF_MA
+                    if not reason and self.profile_engine.guided_start and not off:
+                        reason="Profile START: unexpected current with loads OFF"
                     if reason or not row.get("profile_external"):
                         self.finish(reason or "Supervisor capability lost",now)
                     else:
@@ -786,6 +828,10 @@ class Remote:
                 if not row.get("remote_armed"):
                     self.finish("MCU lease ended",now,transmit=False)
                 elif self.load is None and (row.get("limiting_capable") or self.fixture_auto) and (reason:=load_guard(row)):
+                    self.finish(reason,now)
+                elif self.fixture_auto and (self.profile_mean_required and row.get("current_acquisition")!="mean128-10ms-v1"):
+                    self.finish("Profile GPIO: mean acquisition lost",now)
+                elif self.fixture_auto and (reason:=fixture_mean_guard(row)):
                     self.finish(reason,now)
                 elif self.profile_engine is not None:
                     if not row.get("profile_external") or (self.acked and row["target_mv"]!=self.desired):
