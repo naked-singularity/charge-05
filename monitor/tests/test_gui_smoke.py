@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from PySide6 import QtWidgets
+from PySide6 import QtCore, QtWidgets
 
 import pyqtgraph as pg
 from uart_gui import Dashboard, LiveState, Receiver, profile_timer_text
@@ -18,10 +18,74 @@ class GUI(unittest.TestCase):
     def setUpClass(cls):
         cls.app=pg.mkQApp("test")
 
+    def setUp(self):
+        tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.settings=QtCore.QSettings(str(Path(tmp.name)/"layout.ini"),QtCore.QSettings.Format.IniFormat)
+
+    def test_layout_round_trip_and_reset_zoom(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        w=Dashboard(args,LiveState(),None,settings=self.settings)
+        try:
+            w.resize(1040,700)
+            w.show()
+            self.app.processEvents()
+            w.top_splitter.setSizes([420,620])
+            w.vertical_splitter.setSizes([340,180])
+            self.app.processEvents()
+            size=w.size()
+            def ratio(splitter):
+                a,b=splitter.sizes()
+                return a/(a+b)
+            horizontal=ratio(w.top_splitter)
+            vertical=ratio(w.vertical_splitter)
+            pwm=w.traces[6].getViewBox()
+            default_pwm=pwm.viewRange()[1][:]
+            w.follow.setChecked(False)
+            w.smooth.setChecked(False)
+            w.window.setCurrentIndex(w.window.findData(120))
+            w.axis.setXRange(100,110,padding=0)
+            pwm.setYRange(20,30,padding=0)
+            w.traces[11].getViewBox().setYRange(-100,-50,padding=0)
+            w.reset_zoom_button.click()
+            self.assertTrue(w.follow.isChecked() and w.smooth.isChecked())
+            self.assertEqual(w.window.currentData(),30)
+            self.assertAlmostEqual(w.axis.viewRange()[0][0],0)
+            self.assertAlmostEqual(w.axis.viewRange()[0][1],30)
+            for actual,expected in zip(pwm.viewRange()[1],default_pwm):
+                self.assertAlmostEqual(actual,expected)
+            self.assertTrue(w.traces[11].getViewBox().autoRangeEnabled()[1])
+            w.follow.setChecked(False)
+            w.window.setCurrentIndex(w.window.findData(120))
+            w.axis.setXRange(100,110,padding=0)
+            w.close()
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
+        # A fresh QSettings instance verifies actual disk persistence.
+        settings=QtCore.QSettings(self.settings.fileName(),QtCore.QSettings.Format.IniFormat)
+        self.assertFalse(settings.value("layout/geometry").isEmpty())
+        restored=Dashboard(args,LiveState(),None,settings=settings)
+        try:
+            restored.show()
+            self.app.processEvents()
+            self.assertEqual(restored.height(),size.height())
+            if restored.screen().availableGeometry().width()>=size.width():
+                self.assertEqual(restored.width(),size.width())
+            self.assertAlmostEqual(ratio(restored.top_splitter),horizontal,delta=.10)
+            self.assertAlmostEqual(ratio(restored.vertical_splitter),vertical,delta=.10)
+            self.assertTrue(restored.follow.isChecked() and restored.smooth.isChecked())
+            self.assertEqual(restored.window.currentData(),30)
+            self.assertAlmostEqual(restored.axis.viewRange()[0][0],0)
+            self.assertAlmostEqual(restored.axis.viewRange()[0][1],30)
+        finally:
+            restored.archive_pool.shutdown()
+            restored.close()
+
     def test_profile_timer_display_even_when_paused(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()
-        w=Dashboard(args,s,None)
+        w=Dashboard(args,s,None,settings=self.settings)
         try:
             s.link(True,"connected")
             w.pause.setChecked(True)
@@ -47,7 +111,7 @@ class GUI(unittest.TestCase):
     def test_default_setpoint_10v_and_legacy_range(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()
-        w=Dashboard(args,s,None)
+        w=Dashboard(args,s,None,settings=self.settings)
         try:
             self.assertEqual(w.setpoint.value(),10.0)
             w.render()
@@ -127,7 +191,7 @@ class GUI(unittest.TestCase):
             with path.open("wb",buffering=0) as raw:
                 hold=io.BytesIO()
                 s=LiveState(hold,path)
-                w=Dashboard(args,s,path)
+                w=Dashboard(args,s,path,settings=self.settings)
                 w.resize(1000,600)
                 w.show()
                 self.app.processEvents()
@@ -193,7 +257,7 @@ class GUI(unittest.TestCase):
             raw=path.open("wb",buffering=0)
             hold=path.with_name("session-hold.jsonl").open("wb",buffering=0)
             s=LiveState(hold,path)
-            w=Dashboard(args,s,path)
+            w=Dashboard(args,s,path,settings=self.settings)
             recv=Receiver(args,s,raw)
             try:
                 s.ingest(row(1,mode="ADJUST",target_mv=12000,test_state="RUNNING",event=["TEST_START","TARGET"]),1,raw)
@@ -232,7 +296,7 @@ class GUI(unittest.TestCase):
             args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
             s=LiveState(path=path)
             s.link(True,"connected")
-            w=Dashboard(args,s,path)
+            w=Dashboard(args,s,path,settings=self.settings)
             try:
                 def update(seq,phase,armed,target,pwm,test=None):
                     s.ingest(row(seq,remote_capable=True,remote_armed=armed,adc_calibrated=True,
@@ -287,7 +351,7 @@ class GUI(unittest.TestCase):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()
         s.link(True,"connected")
-        w=Dashboard(args,s,None)
+        w=Dashboard(args,s,None,settings=self.settings)
         try:
             w.pause.setChecked(True)
             s.ingest(row(1,test_state="RUNNING",event=["TEST_START"]),time.monotonic(),None)
@@ -315,7 +379,7 @@ class GUI(unittest.TestCase):
             path=folder/'run.jsonl'
             args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
             s=LiveState(path=path)
-            w=Dashboard(args,s,path)
+            w=Dashboard(args,s,path,settings=self.settings)
             try:
                 self.assertFalse(w.keep_session.isChecked())
                 with path.open('wb',buffering=0) as raw:
@@ -349,7 +413,7 @@ class GUI(unittest.TestCase):
             path=folder/'run.jsonl'
             args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
             s=LiveState(path=path)
-            w=Dashboard(args,s,path)
+            w=Dashboard(args,s,path,settings=self.settings)
             sent=[]
             def stop():
                 sent.append('STOP')
@@ -386,7 +450,7 @@ class GUI(unittest.TestCase):
     def test_mean_and_short_display_separately(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()
-        w=Dashboard(args,s,None)
+        w=Dashboard(args,s,None,settings=self.settings)
         try:
             s.link(True,"connected")
             s.ingest(row(1,current_ma=2800,current_calibrated=True,

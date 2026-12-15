@@ -66,7 +66,7 @@ class History:
         """Break curves across gaps; only analog OUT/current/power are filtered.
         Raw samples, extrema and PWM remain separately visible."""
         x=[]
-        curves=[[] for _ in range(11)]
+        curves=[[] for _ in range(12)]
         previous=None
         filt=[None]*3
         for t,vals,gap in self.points:
@@ -83,7 +83,8 @@ class History:
             for i,v in enumerate((raw[0],raw[4],raw[5])):
                 filt[i]=None if v is None else v if filt[i] is None else filt[i]+alpha*(v-filt[i])
             x.append(t)
-            for curve,v in zip(curves,raw+filt+[None if temp is None else temp/1000]):
+            error=out-target if out is not None and target else None
+            for curve,v in zip(curves,raw+filt+[None if temp is None else temp/1000,error]):
                 curve.append(float("nan") if v is None else v)
             previous=t
         return x,curves
@@ -122,24 +123,23 @@ class Tail:
 
 
 def create_plots(pg,QtCore):
-    """Shared two-by-two chart layout for live monitor and offline log viewer."""
+    """Shared three-by-two chart layout for live monitor and offline log viewer."""
     widget=pg.GraphicsLayoutWidget()
     voltage=widget.addPlot(row=0,col=0,title="Output voltage / target")
     current=widget.addPlot(row=0,col=1,title="Current (nominal ACS712 until calibrated)")
     power=widget.addPlot(row=1,col=0,title="Output power (estimate)")
     pwm=widget.addPlot(row=1,col=1,title="Effective PWM")
-    temperature=widget.addPlot(row=2,col=0,colspan=2,title="S72 temperature (NTC estimate)")
-    plots=(voltage,current,power,pwm,temperature)
-    for plot,unit in zip(plots,("V","A","W","%","°C")):
+    temperature=widget.addPlot(row=2,col=0,title="S72 temperature (NTC estimate)")
+    error=widget.addPlot(row=2,col=1,title="Regulation error (OUT − TARGET)")
+    plots=(voltage,current,power,pwm,temperature,error)
+    for plot,unit in zip(plots,("V","A","W","%","°C","mV")):
         plot.showGrid(x=True,y=True,alpha=0.18)
         plot.setLabel("left",units=unit)
         plot.addLegend(offset=(8,8))
         plot.setMenuEnabled(False)
         if plot is not voltage:
             plot.setXLink(voltage)
-    # Full range by default; user can zoom on Y.
-    pwm.setYRange(0,100,padding=0.02)
-    for plot in (power,pwm):
+    for plot in (temperature,error):
         plot.setLabel("bottom","Elapsed source time",units="s")
     def curve(plot,name,color,width=1,style=None):
         opts={"color":color,"width":width}
@@ -155,8 +155,28 @@ def create_plots(pg,QtCore):
         curve(voltage,"OUT EMA","#87d787",2),curve(current,"I EMA","#ffaf5f",2),
         curve(power,"P EMA","#87afd7",2),
         curve(temperature,"Temperature","#d78787",2),
+        curve(error,"OUT − TARGET","#87d7d7",1.8),
     ]
+    error.addItem(pg.InfiniteLine(pos=0,angle=0,pen=pg.mkPen("#53616c",style=dash)),ignoreBounds=True)
+    reset_plot_view(voltage,traces)
     return widget,voltage,traces
+
+
+def reset_plot_view(voltage,traces,seconds=WINDOW):
+    """Reset all linked X axes and independent Y axes, without clearing data."""
+    pwm_view=traces[6].getViewBox()
+    views={trace.getViewBox() for trace in traces}
+    for view in views:
+        if view is pwm_view:
+            view.setYRange(0,100,padding=0.02)
+        else:
+            view.setYRange(0,1,padding=0)
+            view.enableAutoRange(axis="y")
+    for trace in traces[7:10]:
+        trace.setVisible(True)
+    x=traces[0].xData
+    right=max(seconds,float(x[-1])) if x is not None and len(x) else seconds
+    voltage.setXRange(right-seconds,right,padding=0)
 
 
 def render_plots(history,voltage,traces,np,follow,smoothing,seconds=WINDOW):
@@ -198,9 +218,17 @@ def main():
     toolbar.addWidget(status,1)
     toolbar.addWidget(follow)
     toolbar.addWidget(smoothing)
+    reset=QtWidgets.QPushButton("Reset zoom")
+    reset.setToolTip("Follow last 30 s, automatic Y ranges and full PWM range")
+    toolbar.addWidget(reset)
     layout.addLayout(toolbar)
     widget,voltage,traces=create_plots(pg,QtCore)
     layout.addWidget(widget,1)
+    def reset_zoom():
+        follow.setChecked(True)
+        smoothing.setChecked(True)
+        reset_plot_view(voltage,traces)
+    reset.clicked.connect(reset_zoom)
     def update():
         tail.poll()
         if history.last is None:

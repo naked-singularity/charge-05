@@ -32,6 +32,22 @@ class GraphTest(unittest.TestCase):
         self.assertTrue(math.isnan(h.arrays()[1][0][-1]))
         self.assertEqual(h.arrays()[1][6][-1],0)
 
+    def test_regulation_error_missing_target_fault_and_gap(self):
+        h=History()
+        h.accept(row(1,0,out_mv=11925,target_mv=12000))
+        h.accept(row(2,1,out_mv=12040,target_mv=12000))
+        h.accept(row(3,2,out_mv=12000,target_mv=0))
+        h.accept(row(5,3,out_mv=12100,target_mv=12000,seq_gap=1))
+        h.accept(row(6,4,out_mv=12100,target_mv=12000,fault="LOW"))
+        h.accept(row(7,5,out_mv=None,target_mv=12000))
+        _,c=h.arrays()
+        self.assertEqual(len(c),12)
+        self.assertEqual(c[11][1:3],[-75,40])
+        self.assertTrue(math.isnan(c[11][3]))
+        self.assertTrue(math.isnan(c[11][4]))
+        self.assertEqual(c[11][5],100)
+        self.assertTrue(all(math.isnan(v) for v in c[11][6:]))
+
     def test_partial_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"session.jsonl"

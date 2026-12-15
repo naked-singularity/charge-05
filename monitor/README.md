@@ -27,3 +27,7 @@ After a successful gate-only test on axon, STOP/close GUI and physically disconn
 Hardware PWM0 migration and passwordless delegated updates: [procedure](../docs/rev.2/battery-surrogate-fixture.md#uart3-and-hardware-pwm0-1512). Only one shared hardware PWM channel; existing discrete mode retained until explicit migration. No AVR upload.
 
 Independent virtual battery offline preview: `python3 monitor/opi/battery_surrogate.py --voltage-mv 14200 --seconds 120`. CSV ideal model only; no GPIO/UART I/O. See [model and qualification gates](../docs/rev.2/virtual-battery-model.md).
+
+## Window layout and charts
+
+The main window remembers geometry, the width of CURRENT VALUES/sidebar, and EVENT LOG height in local Qt QSettings (`Charge-05` / `Monitor`; saved on normal close). No command, test or plot zoom is persisted. **Reset zoom** restores Follow, 30 s, EMA, automatic Y ranges and the full PWM range without clearing samples or sending commands. Charts are 3×2: voltage/current, power/PWM, temperature/regulation error. Error is raw OUT−TARGET in mV (negative = undershoot); no target, missing/frozen/fault samples are gaps. The offline viewer shares the charts and reset button. No dependency or axon update needed.

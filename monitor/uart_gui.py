@@ -9,7 +9,7 @@ import numpy as np
 import pyqtgraph as pg
 
 from uart_tui import State, Lines, voltage, signed, number, current_text, temperature_text, value_styles, session_path
-from uart_graphs import History, create_plots, render_plots
+from uart_graphs import History, create_plots, render_plots, reset_plot_view
 from report_zip import export_session, snapshot_session
 
 COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
@@ -215,8 +215,9 @@ def profile_timer_text(row, live):
 
 
 class Dashboard(QtWidgets.QWidget):
-    def __init__(self,args,state,path):
+    def __init__(self,args,state,path,settings=None):
         super().__init__()
+        self.settings=settings if settings is not None else QtCore.QSettings("Charge-05","Monitor")
         self.args,self.state,self.path=args,state,path
         self.last_plot=None
         self.last_event=0
@@ -258,12 +259,15 @@ class Dashboard(QtWidgets.QWidget):
         for sec in (15,30,60,120,300):
             self.window.addItem(f"{sec}s",sec)
         self.window.setCurrentIndex(1)
-        for control in (self.pause,self.snapshots,self.follow,self.smooth,self.window):
+        self.reset_zoom_button=QtWidgets.QPushButton("Reset zoom")
+        self.reset_zoom_button.setToolTip("Restore Follow, 30 s, EMA, automatic Y ranges and full PWM range")
+        self.reset_zoom_button.clicked.connect(self.reset_zoom)
+        for control in (self.pause,self.snapshots,self.follow,self.smooth,self.window,self.reset_zoom_button):
             bar.addWidget(control)
         outer.addLayout(bar)
-        vertical=QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
+        self.vertical_splitter=vertical=QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         outer.addWidget(vertical,1)
-        top=QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
+        self.top_splitter=top=QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
         vertical.addWidget(top)
         left=QtWidgets.QWidget()
         left.setMinimumWidth(294)
@@ -431,6 +435,30 @@ class Dashboard(QtWidgets.QWidget):
             shortcut=QtGui.QShortcut(QtGui.QKeySequence(key),self)
             shortcut.activated.connect(action)
             self.shortcuts.append(shortcut)
+        self.restore_layout()
+
+    def restore_layout(self):
+        geometry=self.settings.value("layout/geometry")
+        if isinstance(geometry,QtCore.QByteArray) and not geometry.isEmpty():
+            self.restoreGeometry(geometry)
+        for key,splitter in (("layout/top",self.top_splitter),("layout/vertical",self.vertical_splitter)):
+            saved=self.settings.value(key)
+            if isinstance(saved,QtCore.QByteArray) and not saved.isEmpty():
+                splitter.restoreState(saved)
+
+    def closeEvent(self,event):
+        self.settings.setValue("layout/geometry",self.saveGeometry())
+        self.settings.setValue("layout/top",self.top_splitter.saveState())
+        self.settings.setValue("layout/vertical",self.vertical_splitter.saveState())
+        self.settings.sync()
+        super().closeEvent(event)
+
+    def reset_zoom(self):
+        self.follow.setChecked(True)
+        self.smooth.setChecked(True)
+        self.window.setCurrentIndex(self.window.findData(30))
+        reset_plot_view(self.axis,self.traces)
+        self.invalidate_plot()
 
     def open_folder(self):
         if self.path is not None:
