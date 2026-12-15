@@ -104,7 +104,7 @@ def main():
     ap.add_argument("--port",type=int,default=8765)
     ap.add_argument("--output",required=True,help="new JSONL file")
     ap.add_argument("--confirm-passive",action="store_true",
-                    help="one fused qualified strip, no battery/inverter or other load, physical cutoff, supervision")
+                    help="both channels wired, only selected qualified fused channel energized, no battery/inverter or other load, physical cutoff, supervision")
     args=ap.parse_args()
     if not args.confirm_passive or not 1<=args.port<=65535:
         ap.error("explicit safe passive bench confirmation and valid port required")
