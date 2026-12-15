@@ -9,3 +9,6 @@ Separate virtual charge-only model with effective acceptance voltage E = E0+(Efu
 Scripted taper retained as regression baseline, rejected as independent battery model. Full electrochemical model and bidirectional source/sink deferred; not needed for first charge-only experiment.
 ## Verification
 Offline tests voltage response, integral, invalid/stale data, taper at fixed14.2V and no reverse. CLI ideal current preview. Physical gates: valid waveform and calibrated mean current/duty transfer at chosen frequency, qualified single channel, supervised low-voltage tests, independent limits, then separate emulator integration and tests. No PWM frequency or hardware changes in this commit.
+
+## 15.12 offline feedback continuation (isolated branch)
+[Source and actuator contract, implementation and local tests](../rev.2/virtual-battery-feedback-contract.md). Existing acceptance law and charge-only constraints retained; independent integer duty feedback, explicitly qualified windows, initial SOC, simulation/replay and latched OFF on invalid input. No live adapter, no hardware/firmware/charge-policy change; 500Hz unchanged. Gate optimization ended at user direction after final passive test, not full physical qualification. Parallel mean acquisition must meet contract; no automatic merge.
