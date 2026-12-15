@@ -50,6 +50,15 @@ class BatterySurrogate:
         c = self.config
         return min(c.max_ma, max(0, round((vout_mv-self.effective_mv)*1000/c.resistance_mohm)))
 
+    def skip_to(self, now_ms):
+        """Explicitly discard unobserved time without asserting zero current.
+        The sampled adapter reports excluded duration separately.
+        """
+        if (type(now_ms) is not int or now_ms < 0
+                or self.last_ms is not None and now_ms < self.last_ms):
+            raise ValueError("invalid surrogate time anchor")
+        self.last_ms = now_ms
+
     def advance(self, now_ms, delivered_mean_ma, *, qualified=False):
         """Integrate only an explicitly qualified interval mean from external
         measurement, or an ideal simulated plant in the offline preview.
