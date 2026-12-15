@@ -98,3 +98,7 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 | ADR-0050 | [R0 15k, lower initial target and lean UART](0050-fb-lower-target-lean-telemetry.md) | accepted hardware observation and optimization direction; exact lower target/implementation pending |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
+
+## Предложения в feature-ветке MVP measurements
+
+- [ADR-MVP-MEAS](mvp-measurements-proposal.md): proposed, числовой ID после согласования; сохранение ACS712-20A, C9 DNP и фактическая beta NTC, ограничения branch current при инверторе. Accepted ADR неизменны до согласования.
