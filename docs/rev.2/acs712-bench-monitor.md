@@ -53,3 +53,5 @@ Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, 
 13.12: v5 uses NTC PA5/pin3 in VGS slot with bit4, temperature plot + EST/raw sum/resistance; ACS word16, calibration, raw unchanged. [NTC wiring](adaptive-fb-v5.md).
 
 15.12: [PWM DMM comparison](../measurements/2026-12-15-pwm-500hz-dmm-reference.md) shows DC current agreement at100%, severe underestimation at fractional duty. Confirm actual RC, measure DC OUT/PB0 relative to zero; distinguish analog vs sampling issue. Do not change calibration, add duty correction or increase analog filter time constant without reviewing local CC/CP sample response.
+
+15.12: [RC retest and capacitor selection](../measurements/2026-12-15-rc-filter-retest.md): no substantial fractional improvement, compare actual R/C and DC OUT/PB0. External filter candidate4.7uF or10uF with known R, leakage and step response; no accepted component change. Direct output capacitance limit10nF per ACS712 datasheet; use series R. Shared CC/CP input means filtering slows local limit detection.
