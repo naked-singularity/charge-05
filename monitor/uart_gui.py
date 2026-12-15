@@ -450,7 +450,7 @@ class Dashboard(QtWidgets.QWidget):
         self.test_stop=self.tests_menu.addAction("Stop running test")
         self.test_stop.setEnabled(False)
         self.test_stop.setIcon(style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaStop))
-        self.feedback_test.setToolTip("Requires feature/axon-battery-integration, local envelope and passive mean128 telemetry")
+        self.feedback_test.setToolTip("Requires updated axon, passive 8.6–9.0 V, 500 Hz, valid mean128 and both channels OFF")
         self.settings_menu.addAction("Preferences…",self.show_preferences)
         self.load_prompt=QtWidgets.QLabel()
         self.load_prompt.setWordWrap(True)
@@ -687,7 +687,7 @@ class Dashboard(QtWidgets.QWidget):
             "PROFILE":"Both strips stay wired, initially electrically OFF. Use independent switching as prompted. At 10 V switch one strip on, then the second; never add a second at 14.2 V. Shed one in BULK; remove last after minimum absorption to test tail.",
             "PROFILE GPIO":"Automatic scripted charge-profile regression, not an independent battery emulator. Both loads initially electrically OFF; A then A+B at 10 V, switch B OFF and qualify A before ramp, then A OFF for tail.",
             "PWMTEST":"Passive 500 Hz A/B acquisition sweep; one fused strip at a time, both 10k G–S, external 225 capacitor removed. OFF between steps; low duty and repeated 50/100% references. About 4.6 minutes.",
-            "FEEDBACKTEST":"Passive fixed-current feedback qualification only, not live battery emulation. The root-owned axon envelope selects one qualified channel; 500/1000/500 mA then OFF. Stable passive 8.6–9.0 V, 500 Hz, valid mean128, both loads initially electrically OFF. No ARM/SET; maximum qualified duty 50%. Requires independently verified full-ON peak bound, meter and physical cutoff."
+            "FEEDBACKTEST":"Check closed-loop current regulation on channel A: automatic OFF baseline, 500 → 1000 → 500 mA, then OFF. About 20–60 s (up to 100 s). Both cables remain wired; B stays OFF. Passive 8.6–9.0 V, 500 Hz, valid mean128. No ARM/SET. Duty ≤50%, diagnostic current ceiling 4 A, corresponding power 36 W; software guards are not independent current limiting. Watch the fixture, verify current with an independent meter if available, and use the physical cutoff on abnormal behavior. Report ZIP is automatic."
         }
         description=QtWidgets.QLabel(descriptions[kind]+"\n\nSupervised bench only: no real battery/inverter. Confirm fuses, ratings, independent current/power limits (at most 10 A / 105 W, lower local limits where applicable), cooling and physical cutoff. STOP does not disconnect PSU power.")
         description.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -756,7 +756,7 @@ class Dashboard(QtWidgets.QWidget):
         if s.test_result is not None and run['terminal'] is None:
             run['terminal']=now
             run['result']=s.test_result
-        expired=run['command']=='FEEDBACKTEST' and now-run['start']>=95
+        expired=run['command']=='FEEDBACKTEST' and now-run['start']>=105
         if run['terminal'] is None and (expired or s.health(now)!='LIVE' or
                 (not run['seen'] and now-run['start']>=4)):
             # A newly rotated session initially has no sample. Allow the
