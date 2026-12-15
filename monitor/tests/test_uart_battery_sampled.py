@@ -37,7 +37,7 @@ def sample(seq, end, duty, mean=0, v=13000):
 
 class SampledTest(unittest.TestCase):
     def test_delay_and_accounting(self):
-        fb = SampledFeedback(stepper, config=SampledConfig(settle_ms=0))
+        fb = SampledFeedback(stepper, config=SampledConfig(settle_ms=0,max_step=5))
         self.assertEqual(fb.step(sample(65535,60,0),80),5)
         # An older frame still in flight after command; exclude, don't change.
         self.assertEqual(fb.step(sample(0,75,0),90),5)
@@ -62,7 +62,7 @@ class SampledTest(unittest.TestCase):
         self.assertEqual(fb.measured_ms+fb.estimated_ms+fb.excluded_ms,600)
 
     def test_zero_demand_overrides_cadence(self):
-        fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0))
+        fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0,max_step=5))
         fb.step(sample(0,60,0),85)
         self.assertEqual(fb.duty,5)
         self.assertEqual(fb.step(sample(1,120,5,150,11000),145),0)
@@ -70,7 +70,7 @@ class SampledTest(unittest.TestCase):
 
     def test_wrong_command_or_crossing_fault(self):
         for s in (sample(1,120,0),sample(1,90,5,150)):
-            fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0))
+            fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0,max_step=5))
             fb.step(sample(0,60,0),85)
             self.assertEqual(fb.step(s,145),0)
             self.assertTrue(fb.fault)
@@ -82,18 +82,18 @@ class SampledTest(unittest.TestCase):
                       dict(peak_bound_ma=9000),dict(full_on_ma=0),
                       dict(vout_mv=14201),dict(applied_duty=0)):
             with self.subTest(patch=patch):
-                fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0))
+                fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0,max_step=5))
                 fb.step(sample(0,60,0),85)
                 self.assertEqual(fb.step(replace(sample(1,120,5,150),**patch),145),0)
                 self.assertTrue(fb.fault)
                 self.assertEqual(fb.model.soc,0)
 
     def test_watchdog_and_closed(self):
-        fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0))
+        fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0,max_step=5))
         self.assertEqual(fb.poll(251),0)
         self.assertTrue(fb.fault)
         self.assertEqual(fb.step(sample(0,260,0),265),0)
-        fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0))
+        fb=SampledFeedback(stepper,config=SampledConfig(settle_ms=0,max_step=5))
         fb.step(sample(0,60,0),85)
         self.assertEqual(fb.poll(310),5)
         self.assertEqual(fb.poll(311),0)
@@ -104,7 +104,7 @@ class SampledTest(unittest.TestCase):
         for bad in (lambda **kw: Decision(100,"bad"),
                     lambda **kw: Decision(0,"BELOW_MINIMUM",True),
                     lambda **kw: None):
-            fb=SampledFeedback(bad,config=SampledConfig(settle_ms=0))
+            fb=SampledFeedback(bad,config=SampledConfig(settle_ms=0,max_step=5))
             self.assertEqual(fb.step(sample(0,60,0),85),0)
             self.assertTrue(fb.fault)
             self.assertEqual(fb.poll(100),0)
@@ -145,6 +145,17 @@ class SampledTest(unittest.TestCase):
         # If charger lowers voltage, zero demand follows voltage/SOC, not state.
         self.assertEqual(rows[-1]["duty"],0)
         self.assertGreater(fb.model.soc,.7)
+
+    def test_conservative_step_under_source_current_limit(self):
+        slow,rs=experiment(stepper,seconds=180,plant=Plant(current_limit_ma=1000))
+        fast,rf=experiment(stepper,seconds=180,
+                           plant=Plant(current_limit_ma=1000),
+                           config=SampledConfig(max_step=5))
+        self.assertIsNone(slow.fault)
+        self.assertIsNone(fast.fault)
+        self.assertGreater(slow.model.soc,fast.model.soc+.2)
+        self.assertLess(slow.excluded_ms,fast.excluded_ms)
+        self.assertGreater(max(r["mean_ma"] for r in rs),900)
 
     def test_clock_and_config(self):
         for kw in (dict(decision_ms=249),dict(max_peak_ma=10001),
