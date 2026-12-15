@@ -174,6 +174,31 @@ class UARTTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(list(frames(io.BytesIO(packet[:-1]+bytes([packet[-1]^1])+packet))),[p])
 
+    def test_adc_freq_v7(self):
+        from uart_decode import SYNC_V7, SIZE_V7, FrameParser
+        base=struct.pack("<10H4BHB",1,20,8900,0,0,8000,65535,65535,8890,8910,0,0,0,0,8048,137)
+        codes=[400]+[512,572]*19+[512]
+        for mode,step in ((0,60),(1,300)):
+            p=base+b"".join(struct.pack("<HB",v,step//2) for v in codes)+bytes([mode])
+            packet=SYNC_V7+p+bytes([crc8(p)])
+            self.assertEqual(len(packet),SIZE_V7)
+            parser=FrameParser()
+            self.assertEqual(list(parser.feed(packet[:100])),[])
+            self.assertEqual(list(parser.feed(packet[100:])),[p])
+            row=decode(p)
+            self.assertTrue(row["adc_diag_valid"])
+            self.assertEqual(row["wire_version"],7)
+            self.assertFalse(row["remote_capable"] or row["profile_capable"])
+            self.assertEqual(row["adc_raw_codes"],codes)
+            self.assertEqual(row["adc_raw_time_us"],list(range(step,step*41,step)))
+            self.assertEqual(row["adc_diag_window_us"],38*step)
+            self.assertEqual(row["adc_raw_step_us"],step)
+            self.assertEqual(row["current_adc_sum"],2168)
+            self.assertFalse(decode(p[:-1]+bytes([2]))["adc_diag_valid"])
+            self.assertFalse(decode(p[:-1]+bytes([1-mode]))["adc_diag_valid"])
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(list(frames(io.BytesIO(packet[:-1]+bytes([packet[-1]^1])+packet))),[p])
+
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

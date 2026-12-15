@@ -19,6 +19,8 @@ SIZE_V5 = 42
 SYNC_V6 = b"\xa5\x5f"
 RAW_COUNT = 40
 SIZE_V6 = 30 + 3 * RAW_COUNT
+SYNC_V7 = b"\xa5\x60"
+SIZE_V7 = SIZE_V6 + 1
 # Matches the active s72-uart build; new INTREF calibration requires decoder update.
 INTREF_MV_V3 = 2498
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL", "CC/CP", "CC", "CP")
@@ -56,7 +58,7 @@ class FrameParser:
             del buf[:i]
             if len(buf) < 2:
                 return
-            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3, 0x5d: SIZE_V4, 0x5e: SIZE_V5, 0x5f: SIZE_V6}.get(buf[1])
+            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3, 0x5d: SIZE_V4, 0x5e: SIZE_V5, 0x5f: SIZE_V6, 0x60: SIZE_V7}.get(buf[1])
             if size is None:
                 del buf[:1]
                 continue
@@ -64,7 +66,7 @@ class FrameParser:
                 return
             if (crc8(buf[2:size-1]) != buf[size-1] or
                     (buf[1] in (0x5c, 0x5d) and bool(buf[size-2] & 128) != (buf[1] == 0x5d)) or
-                    (buf[1] in (0x5e, 0x5f) and buf[28] != 137)):
+                    (buf[1] in (0x5e, 0x5f, 0x60) and buf[28] != 137)):
                 print("UART CRC error; resync", file=sys.stderr)
                 del buf[:1]
                 continue
@@ -93,14 +95,18 @@ def ntc_estimate(raw):
     return round(resistance), round(temp * 1000) if -40 <= temp <= 125 else None
 
 def decode(payload):
-    if len(payload) == SIZE_V6 - 3:
+    if len(payload) in (SIZE_V6 - 3, SIZE_V7 - 3):
         row = decode(payload[:SIZE_V4 - 3])
-        pairs = list(struct.iter_unpack("<HB", payload[SIZE_V4 - 3:]))
+        sweep = len(payload) == SIZE_V7 - 3
+        mode = payload[-1] if sweep else 0
+        pairs = list(struct.iter_unpack("<HB", payload[SIZE_V4 - 3:-1] if sweep else payload[SIZE_V4 - 3:]))
+        unit = 2 if sweep else 1
+        step = 300 if mode == 1 else 60
         codes = [v for v, dt in pairs]
         times = []
         elapsed = 0
         for v, dt in pairs:
-            elapsed += dt
+            elapsed += dt * unit
             times.append(elapsed)
         # Keep every raw value including first post-MUX reading and faults.
         # Only statistics exclude the first settling conversion.
@@ -110,12 +116,15 @@ def decode(payload):
                  and not row["target_mv"] and not row["pwm_counts"]
                  and 0 <= codes[0] <= 1023 and all(0 < v < 1023 for v in a)
                  and all(0 < dt <= 255 for v, dt in pairs)
-                 and all(40 <= dt <= 120 for v, dt in pairs[1:])
-                 and 2000 <= span <= 3000)
+                 and mode in (0, 1)
+                 and (all(250 <= dt * unit <= 350 for v, dt in pairs[1:])
+                      and 11000 <= span <= 12000 if mode == 1 else
+                      all(40 <= dt * unit <= 120 for v, dt in pairs[1:])
+                      and 2000 <= span <= 3000))
         convert = lambda adc: round((4 * adc - ACS_ZERO_SUM) * 1000 / ACS_COUNTS_PER_AMP)
         short = sum(a[:4])
         ma = convert(short/4) if valid else None
-        row.update(wire_version=6, adc_diagnostic=True, adc_diag_valid=bool(valid),
+        row.update(wire_version=7 if sweep else 6, adc_diagnostic=True, adc_diag_valid=bool(valid),
                    remote_capable=False, remote_armed=False, profile_capable=False,
                    limiting_capable=False, profile_external=False, charge_state=None,
                    current_adc_sum=short if valid else None, current_ma=ma,
@@ -129,6 +138,9 @@ def decode(payload):
                    adc_diag_mean_ma=convert(sum(a)/len(a)) if valid else None,
                    adc_diag_min_ma=convert(min(a)) if valid else None,
                    adc_diag_max_ma=convert(max(a)) if valid else None)
+        if sweep:
+            row.update(adc_raw_step_us=step if mode in (0, 1) else None,
+                       adc_raw_timing_unit_us=unit)
         return row
     if len(payload) == SIZE_V5 - 3:
         # Explicit passive-only diagnostic wire version. Legacy v4 unchanged.

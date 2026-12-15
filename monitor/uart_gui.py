@@ -567,7 +567,8 @@ class Dashboard(QtWidgets.QWidget):
         manual_voltage=bool(remote=='ACTIVE' and r and r.get('remote_armed') and r.get('target_mv')
                             and not profile_active and not running and r.get('test_kind') not in ('load','voltage'))
         diag=bool(r and r.get('adc_diagnostic'))
-        diag_ready=bool(diag and live and r.get('adc_diag_valid') and r.get('fixture_hz')==500
+        diag_hz=(100,500,1000) if (r or {}).get('wire_version')==7 else (500,)
+        diag_ready=bool(diag and live and r.get('adc_diag_valid') and r.get('fixture_hz') in diag_hz
                         and idle and not r['boot'] and r['fault']=='NONE' and self.fixture_seconds.value() in range(1,11))
         fixture_manual=bool(fixture_ok and (capable or diag_ready) and (idle and not active or manual_voltage)
                             and not profile_active and not running
@@ -605,7 +606,7 @@ class Dashboard(QtWidgets.QWidget):
             note = (f"ADC DIAG: short {r['current_ma']} mA | window mean {r['adc_diag_mean_ma']} mA"
                     f" | n={r['adc_diag_count']}, {r['adc_diag_window_us']} us"
                     if r.get('adc_diag_valid') else "ADC DIAG: waiting for valid window")
-            reason = "Passive only; one strip, 500 Hz, 1–10 s"
+            reason = "Passive only; one strip, 100/500/1000 Hz, 1–10 s" if r.get('wire_version')==7 else "Passive only; one strip, 500 Hz, 1–10 s"
         self.remote_status.setText(note+(' | '+reason if reason else ''))
         self.remote_status.setToolTip(self.remote_status.text())
         # Results are visible even with display paused and survive STOP,

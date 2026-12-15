@@ -134,6 +134,35 @@ class FixtureTest(unittest.TestCase):
         self.r.observe(dict(row,adc_diag_valid=False),.1)
         self.assertEqual(self.r.fixture.mask,OFF)
 
+    def test_adc_frequency_diagnostic_only(self):
+        class PWM:
+            hz=100
+            def set(self,duty): pass
+        self.r.fixture=Fixture(lambda *v:None,pwm=PWM())
+        row=sample()
+        row.update(wire_version=6,remote_capable=False,profile_capable=False,
+                   adc_diagnostic=True,adc_diag_valid=True,adc_diag_mean_ma=0,
+                   adc_diag_min_ma=0,adc_diag_max_ma=0)
+        self.r.observe(row,0)
+        self.r.command(self.a,b"FIXTURE A 50 10",0)
+        self.assertEqual(self.r.fixture.mask,OFF)
+        row.update(wire_version=7)
+        for hz in (100,500,1000):
+            self.r.fixture.pwm.hz=hz
+            self.r.observe(row,0)
+            for cmd in (b"SET 12000",b"PROFILE",b"FIXTURE BOTH 50 10",b"FIXTURE A 50 0",b"FIXTURE A 50 11"):
+                self.r.command(self.a,cmd,0)
+                self.assertIsNone(self.r.owner)
+                self.assertEqual(self.r.fixture.mask,OFF)
+            self.r.command(self.a,b"FIXTURE A 50 10",0)
+            self.assertEqual(self.r.fixture.mask,A)
+            self.r.observe(dict(row,adc_diag_valid=False),.1)
+            self.assertEqual(self.r.fixture.mask,OFF)
+        self.r.fixture.pwm.hz=200
+        self.r.observe(row,0)
+        self.r.command(self.a,b"FIXTURE A 50 10",0)
+        self.assertEqual(self.r.fixture.mask,OFF)
+
     def test_manual_pwm_command(self):
         class PWM:
             def set(self,duty): pass

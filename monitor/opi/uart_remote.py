@@ -237,10 +237,11 @@ class Remote:
         if load_guard(row):
             return load_guard(row)
         if row.get('adc_diagnostic'):
+            frequencies = (100,500,1000) if row.get('wire_version')==7 else (500,)
             if (not row.get('adc_diag_valid') or mask == BOTH
                     or row.get('remote_armed') or row['target_mv'] or row['pwm_counts']
-                    or self.fixture.pwm is None or getattr(self.fixture.pwm,'hz',None)!=500):
-                return 'Diagnostic requires valid passive single-channel 500 Hz'
+                    or self.fixture.pwm is None or getattr(self.fixture.pwm,'hz',None) not in frequencies):
+                return 'Diagnostic requires valid passive single-channel supported PWM frequency'
             for i in (row['adc_diag_mean_ma'],row['adc_diag_min_ma'],row['adc_diag_max_ma']):
                 if i>LOAD_MAX_MA or i < -LOAD_ON_MA or row['out_mv']*i>LOAD_MAX_POWER_MV_MA:
                     return 'Diagnostic current/power guard'

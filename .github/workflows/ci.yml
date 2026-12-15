@@ -94,11 +94,16 @@ jobs:
           pio run -c platformio.adc-raw.ini
           mkdir -p /tmp/s72-builds/adc-raw
           cp .pio/adc-raw-build/s72-adc-raw/firmware.{elf,hex} /tmp/s72-builds/adc-raw/
+      - name: AVR build (ADC frequency comparison)
+        run: |
+          pio run -c platformio.adc-freq.ini
+          mkdir -p /tmp/s72-builds/adc-freq
+          cp .pio/adc-freq-build/s72-adc-freq/firmware.{elf,hex} /tmp/s72-builds/adc-freq/
       - name: AVR static resource audit
         run: |
           mkdir -p /tmp/s72-resource
           avr_bin="$(dirname "$(find "$HOME/.platformio/packages" -path '*/bin/avr-objdump' -print -quit)")"
-          for env in s72-uart adc-diagnostic adc-raw; do
+          for env in s72-uart adc-diagnostic adc-raw adc-freq; do
             elf="/tmp/s72-builds/$env/firmware.elf"
             "$avr_bin/avr-size" -A "$elf" | tee "/tmp/s72-resource/$env-sections.txt"
             "$avr_bin/avr-nm" -S --size-sort "$elf" > "/tmp/s72-resource/$env-symbols.txt"
@@ -116,4 +121,5 @@ jobs:
             /tmp/s72-builds/s72-uart/firmware.hex
             /tmp/s72-builds/adc-diagnostic/firmware.hex
             /tmp/s72-builds/adc-raw/firmware.hex
+            /tmp/s72-builds/adc-freq/firmware.hex
           if-no-files-found: error
