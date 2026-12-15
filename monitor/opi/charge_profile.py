@@ -155,11 +155,11 @@ class ChargeProfile:
             raise ValueError("Profile START voltage excursion")
         if phase == "UNLOADED":
             if abs(current_ma)>300:
-                raise ValueError("Profile START: disconnect both strips")
+                raise ValueError("Profile START: unexpected current with loads OFF")
             good_current = True
         elif phase == "ONE":
             if current_ma>4000 or current_ma < -300:
-                raise ValueError("Profile START: connect only one strip")
+                raise ValueError("Profile START: unexpected single-channel current")
             good_current = 1000 <= current_ma <= 4000
         elif phase == "SHED":
             if current_ma>7000 or current_ma < -300:
@@ -172,23 +172,28 @@ class ChargeProfile:
         good = eligible and 9900 <= lo <= hi <= 10100 and good_current
         self.qualified_ms = self.qualified_ms+dt if good and self.last_good else (self.qualified_ms if good else 0)
         self.last_good, self.last_ms = good, now_ms
-        self.condition = {"UNLOADED":"Keep both strips disconnected until 10 V settles",
-                          "ONE":"Connect one rated strip at 10 V",
-                          "TWO":"Connect the second rated strip at 10 V",
-                          "SHED":"Disconnect B and qualify one strip before ramp"}[phase]
+        prompts = ({"UNLOADED":"Both channels OFF; waiting for 10 V",
+                    "ONE":"Qualifying channel A at 10 V",
+                    "TWO":"Qualifying channels A+B at 10 V",
+                    "SHED":"Channel B OFF; qualifying A before ramp"}
+                   if self.fixture_start else
+                   {"UNLOADED":"Switch all loads OFF until 10 V settles",
+                    "ONE":"Switch one rated strip ON at 10 V",
+                    "TWO":"Switch second rated strip ON at 10 V",
+                    "SHED":"Switch B OFF and qualify A before ramp"})
+        self.condition = prompts[phase]
         if self.qualified_ms >= 1000:
             if phase == "TWO" and self.fixture_start:
                 self._enter("START", now_ms)
                 self.start_phase = "SHED"
-                self.condition = "Disconnect B and qualify one strip before ramp"
+                self.condition = prompts["SHED"]
             elif phase in ("TWO", "SHED"):
                 self._enter("BULK", now_ms)
                 self.start_phase = None
             else:
                 self._enter("START", now_ms)
                 self.start_phase = "ONE" if phase == "UNLOADED" else "TWO"
-                self.condition = ("Connect one rated strip at 10 V" if self.start_phase=="ONE"
-                                  else "Connect the second rated strip at 10 V")
+                self.condition = prompts[self.start_phase]
         return self.target_mv
 
     def observe(self, row, now_ms, eligible, *, battery_sample=None, tail_allowed=True):
@@ -208,6 +213,16 @@ class ChargeProfile:
                 0 < raw < 4092 and 8000 <= lo <= v <= hi < 14800):
             raise ValueError("invalid profile sample/extrema")
         current_ma = round((raw-2048)*1000/83.75)
+        if self.fixture_start and row.get("current_acquisition") is not None:
+            # Phase qualification uses the separate mean, never a PWM burst.
+            # The caller still applies the original short-current safety guard.
+            mean, mean_raw = row.get("current_mean_ma"), row.get("current_mean_adc_sum")
+            if (row.get("current_acquisition") != "mean128-10ms-v1"
+                    or row.get("current_mean_valid") is not True
+                    or type(mean) is not int or type(mean_raw) is not int
+                    or not 0 < mean_raw < 4092):
+                raise ValueError("Profile GPIO: invalid mean current")
+            current_ma, raw = mean, mean_raw
         if self.state == 'START':
             return self._observe_start(now_ms, dt, eligible, lo, hi, current_ma)
         if self.battery:
@@ -252,7 +267,7 @@ class ChargeProfile:
                 elif not eligible or lo < c.abs_mv-c.band_mv or hi > c.abs_mv+c.band_mv:
                     self.tail_condition = "waiting for absorption voltage"
                 elif not tail_low <= current_ma <= c.tail_ma:
-                    self.tail_condition = ("disconnect last strip: current outside tail band" if self.bench
+                    self.tail_condition = ("load current outside tail band" if self.bench
                                            else "net battery current outside tail band")
                 else:
                     self.tail_condition = "counting tail current"
