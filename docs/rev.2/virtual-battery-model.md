@@ -8,3 +8,5 @@ Physical connection not yet implemented. A future actuator adapter needs measure
 15.12: [Independent DMM measurements](../measurements/2026-12-15-pwm-500hz-dmm-reference.md) confirm approximate mean-current response at one voltage/channel, but existing ACS telemetry underestimates fractional PWM current by57–80%. No live integrator input qualification. Model tests CI49447249125 PASS.
 
 15.12: [Original PWM baseline](../measurements/2026-12-15-pwm-autotest-baseline.md) and [mean acquisition candidate/consumer contract](current-mean-acquisition.md). New explicit current_mean_ma/current_mean_valid fields, 500Hz candidate only; live feedback awaits physical qualification. Existing short field remains unchanged for control.
+
+15.12: [Mean128 physical test](../measurements/2026-12-15-pwm-autotest-mean128.md) supersedes earlier passive short-acquisition failure for the tested 500Hz capacitor-absent low-voltage configuration. Explicit current_mean_ma stable/valid. Minimum measured 1% ~0.16–0.19A, offset drift~39mA between runs. Separate staged feedback/actuation tests still required, no high-voltage or live model authorization.

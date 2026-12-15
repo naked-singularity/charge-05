@@ -24,3 +24,5 @@ FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-basel
 15.12: Consider [high-side NCS199A1 shunt proposal](decisions/0062-high-side-shunt-candidate.md) for current-sensing upgrade after user approval; first isolate panel ammeter/secondary return issue, compare independent sensors, qualify forward/reverse and PWM. Do not supersede ACS yet.
 
 15.12: [RC anomaly dossier](rev.2/rc-filter-investigation.md) deferred; priority working device. [Mean acquisition](rev.2/current-mean-acquisition.md) startup timing correction and passive PWM retest first, then qualified feedback integration.
+
+15.12: [Passive mean acquisition gate passed](measurements/2026-12-15-pwm-autotest-mean128.md); next qualify stop/watchdog and supervised single-channel mean feedback before live emulator. No battery permission.

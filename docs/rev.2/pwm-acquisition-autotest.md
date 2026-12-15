@@ -18,3 +18,5 @@ Verify ordinary v4, passive IDLE, valid current, OFF. Select PWM autotest, confi
 Follow-up: local report interruption requests STOP if fresh terminal OFF is not available; automatic archive records confirmation only from fresh post-STOP telemetry, or explicitly unconfirmed on disconnect/timeout. Recording failure requests STOP and closing the monitor does not treat stale pre-close data as confirmed OFF.
 
 Baseline received: [report](../measurements/2026-12-15-pwm-autotest-baseline.md). Follow-up ordinary firmware now contains [mean acquisition candidate](current-mean-acquisition.md); repeat exact PWM autotest after coordinated update. Older baseline capture remains unchanged.
+
+[Mean128 repeat completed](../measurements/2026-12-15-pwm-autotest-mean128.md): all37 stages passed, ZIP/OFF confirmed, 4565 valid frames. No further repeat needed solely for passive mean stability.

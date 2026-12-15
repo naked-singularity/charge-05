@@ -361,3 +361,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 
 
 15.12: Qt monitor layout persists locally via QSettings (window geometry and both splitter states); plot view is not persisted. Reset zoom restores Follow/30s/EMA, auto Y and PWM 0–100% default. Sixth plot shows raw OUT−TARGET in mV only for valid active targets; gaps/frozen/fault handling preserved. Local monitor/viewer only, no axon or firmware change.
+
+15.12: [Mean128 physical PWM retest](measurements/2026-12-15-pwm-autotest-mean128.md): 4565/4565 valid, 37 stages DONE/OFF, zero faults/gaps, 50% SD13.8/11.4mA and corrected mean1537/1351mA vs prior v6 1530/1350. Cycle12.078vs11.961ms (+0.98%); 1%189/159mA, OFF offset drift. Passive 500Hz single-channel measurement gate passed; independent calibration and active/STOP/lease/thermal/BOTH gates not passed. No live control enabled. Timing fix CI49524211394 PASS.
