@@ -25,7 +25,7 @@ if systemctl is-active --quiet charge05-fb-monitor.service; then
     systemctl stop charge05-fb-monitor.service
 fi
 install -d -m 0755 /usr/local/lib/charge05-fb-monitor
-install -m 0644 "$src/uart_bridge.py" "$src/uart_decode.py" "$src/uart_remote.py" "$src/charge_profile.py" "$src/load_fixture.py" /usr/local/lib/charge05-fb-monitor/
+install -m 0644 "$src/uart_bridge.py" "$src/uart_decode.py" "$src/uart_remote.py" "$src/charge_profile.py" "$src/load_fixture.py" "$src/battery_surrogate.py" "$src/pwm_current_feedback.py" "$src/battery_receipt_feedback.py" /usr/local/lib/charge05-fb-monitor/
 install -m 0644 "$src/charge05-fb-monitor.service" /etc/systemd/system/
 systemctl daemon-reload
 if [[ ${1:-} == --install-overlay ]]; then
