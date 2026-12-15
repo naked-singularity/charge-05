@@ -262,7 +262,7 @@ class TestReports:
             stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
             self.kind=row.get("test_kind","voltage")
             self.strips=row.get("load_strips") if self.kind=="load" else None
-            suffix={"load":"-load.jsonl","pwm":"-pwm.jsonl","profile":"-profile.jsonl"}.get(self.kind,"-auto.jsonl")
+            suffix={"load":"-load.jsonl","pwm":"-pwm.jsonl","profile":"-profile.jsonl","feedback":"-feedback.jsonl"}.get(self.kind,"-auto.jsonl")
             self.run_path=self.path.with_name(self.path.stem+"-"+stamp+suffix)
             try:
                 self.raw=self.run_path.open("xb",buffering=0)
