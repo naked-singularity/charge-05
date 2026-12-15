@@ -16,3 +16,5 @@ pio run -c platformio.adc-raw.ini -t upload
 ./monitor/run
 ```
 Check valid ADC DIAG window ~2.28ms/39 and passive output before reconnecting. New session, A OFF 5s /100% 10s / OFF 5s /50% 10s /OFF 5s /25% 10s /OFF 5s, export ZIP. B optional. Ordinary `pio run -t upload` restores normal controller. No continuous raw telemetry claim; waveform capture has gaps. CI and physical raw test pending.
+
+Physical capture and comparison: [raw A/B report](../measurements/2026-12-15-adc-raw-ab.md). CI49495418076 PASS; raw capture operational, dynamic current accuracy unqualified.
