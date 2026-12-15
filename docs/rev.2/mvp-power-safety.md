@@ -80,3 +80,7 @@ Manufacturer LRS-100-12 nominal12V/8.5A/102W, adjust10.2..13.8V, OLP110..150% ra
 - ST L78 DS0422 Rev38 p.13: https://www.st.com/resource/en/datasheet/l78.pdf
 - Vishay 1N4007: https://www.vishay.com/docs/88503/1n4001.pdf (ADR-0024).
 - Single diode candidate STPS20M60D: https://www.st.com/en/diodes-and-rectifiers/stps20m60.html ; check actual datasheet thermal/forward/leakage ratings before purchase/mounting.
+
+## Уточнение пользователя 2026-12-15: коммутация минуса
+
+**Согласовано только ограничение текущего обсуждения:** вариант коммутации силового минуса (low-side) отложен и не рассматривается до прямого указания пользователя. Это не окончательный запрет low-side, не принятие high-side или какой-либо другой топологии. Предложения силовой архитектуры выше сохраняют статус proposed; новых схемных решений не принято. Код, netlist, уставки и разрешение на заряд АКБ не изменены.
