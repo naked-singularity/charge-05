@@ -116,3 +116,5 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
 
 | ADR-0061 | [Independent charge-only battery surrogate](0061-independent-battery-surrogate.md) | offline implementation; PWM qualification and live adapter pending |
+
+| ADR-0062 | [NCS199A1 high-side shunt candidate](0062-high-side-shunt-candidate.md) | proposed only; hardware, reference, calibration and panel-meter diagnosis open |

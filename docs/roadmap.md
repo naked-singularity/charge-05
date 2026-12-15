@@ -20,3 +20,5 @@ FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-basel
 15.12: [Independent surrogate model](rev.2/virtual-battery-model.md) offline implemented. Physical integration/1kHz conditional on gate waveform, independent interval mean current and power/thermal qualification; no charge-policy coupling. No hardware or firmware changes.
 
 15.12: [DMM comparison](measurements/2026-12-15-pwm-500hz-dmm-reference.md) narrows live emulator blocker to dynamic current sensing/qualification; verify ACS OUT and PB0 averages, actual RC and waveform before choosing sampling/filter redesign. No automatic frequency increase yet.
+
+15.12: Consider [high-side NCS199A1 shunt proposal](decisions/0062-high-side-shunt-candidate.md) for current-sensing upgrade after user approval; first isolate panel ammeter/secondary return issue, compare independent sensors, qualify forward/reverse and PWM. Do not supersede ACS yet.
