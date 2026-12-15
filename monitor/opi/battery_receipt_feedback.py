@@ -5,7 +5,6 @@ same-command samples; offline model charge estimates all valid receipts,
 explicitly classifying transition intervals. Not a physical coulomb counter.
 """
 from dataclasses import dataclass
-import json
 from statistics import median
 
 from battery_surrogate import BatterySurrogate
@@ -43,10 +42,10 @@ class Envelope:
             raise ValueError("passive test envelope only (8.6..9V, <=4A peak, <=50% duty)")
         return self
 
-    @classmethod
-    def from_json(cls,path):
-        with open(path,encoding="utf-8") as stream:
-            return cls(**json.load(stream)).passive_checked()
+# Fixed first qualification on the already tested A channel. The gain
+# reference is the measured ~2.75 A full-on mean, not a peak measurement.
+# 4 A is the conservative diagnostic ceiling, not an independent limiter.
+PASSIVE_A = Envelope("A",8600,9000,2750,4000,50).passive_checked()
 
 
 class ReceiptFeedback:
@@ -261,5 +260,9 @@ class PassiveFeedbackTest:
         return duty
 
     def fields(self):
+        e=self.control.envelope
         return dict(self.control.fields(),feedback_stage=self.index+1,
-                    feedback_stage_count=len(self.TARGETS),feedback_done=self.done)
+                    feedback_stage_count=len(self.TARGETS),feedback_done=self.done,
+                    feedback_channel=e.channel,feedback_min_mv=e.min_mv,
+                    feedback_max_mv=e.max_mv,feedback_full_on_ma=e.full_on_ma,
+                    feedback_peak_bound_ma=e.peak_bound_ma,feedback_max_duty=e.max_duty)
