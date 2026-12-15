@@ -147,6 +147,33 @@ class UARTTest(unittest.TestCase):
             self.assertEqual(list(frames(io.BytesIO(bad+packet))),[p])
         self.assertNotIn("adc_diagnostic",decode(base))
 
+    def test_adc_raw_v6(self):
+        from uart_decode import SYNC_V6, RAW_COUNT, SIZE_V6, FrameParser
+        base=struct.pack("<10H4BHB",1,20,8900,0,0,8000,65535,65535,8890,8910,0,0,0,0,8048,137)
+        codes=[400]+[512,572]*19+[512]
+        p=base+b"".join(struct.pack("<HB",v,60) for v in codes)
+        packet=SYNC_V6+p+bytes([crc8(p)])
+        self.assertEqual(len(packet), SIZE_V6)
+        parser=FrameParser()
+        self.assertEqual(list(parser.feed(packet[:100])),[])
+        self.assertEqual(list(parser.feed(packet[100:])),[p])
+        row=decode(p)
+        self.assertTrue(row["adc_diag_valid"])
+        self.assertFalse(row["remote_capable"] or row["profile_capable"])
+        self.assertEqual(row["adc_raw_codes"],codes)
+        self.assertEqual(row["adc_raw_time_us"],list(range(60,60*(RAW_COUNT+1),60)))
+        self.assertEqual(row["adc_diag_count"],39)
+        self.assertEqual(row["current_adc_sum"],2168)
+        self.assertEqual(row["adc_diag_min"],512)
+        self.assertEqual(row["adc_diag_max"],572)
+        self.assertEqual(row["adc_diag_window_us"],2280)
+        self.assertEqual(row["adc_diag_mean_ma"],round((4*sum(codes[1:])/39-2048)*1000/83.75))
+        bad=p[:27]+struct.pack("<HB",400,60)+struct.pack("<HB",0,60)+p[33:]
+        self.assertFalse(decode(bad)["adc_diag_valid"])
+        self.assertEqual(decode(bad)["adc_raw_codes"][1],0)
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(list(frames(io.BytesIO(packet[:-1]+bytes([packet[-1]^1])+packet))),[p])
+
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

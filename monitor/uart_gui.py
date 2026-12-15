@@ -602,7 +602,7 @@ class Dashboard(QtWidgets.QWidget):
         self.archive.setToolTip('Finish or STOP the autotest first' if running or s.tests.raw is not None else 'Create ZIP snapshot without stopping recording')
         note=(r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready')
         if diag:
-            note = (f"ADC DIAG: short {r['current_ma']} mA | 10 ms mean {r['adc_diag_mean_ma']} mA"
+            note = (f"ADC DIAG: short {r['current_ma']} mA | window mean {r['adc_diag_mean_ma']} mA"
                     f" | n={r['adc_diag_count']}, {r['adc_diag_window_us']} us"
                     if r.get('adc_diag_valid') else "ADC DIAG: waiting for valid window")
             reason = "Passive only; one strip, 500 Hz, 1–10 s"
