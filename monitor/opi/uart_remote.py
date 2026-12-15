@@ -1,6 +1,7 @@
 """OPI-side supervised test sequencer; MCU retains local safety limits."""
 from charge_profile import ChargeProfile, ProfileConfig
 from load_fixture import OFF, A, B, BOTH
+from battery_receipt_feedback import PassiveFeedbackTest
 ARM, STOP, PROFILE = 27, 29, 30
 FIRST, LAST = 12000, 14500
 FIRST_V4 = 10000
@@ -188,7 +189,7 @@ class LoadTest:
 
 
 class Remote:
-    def __init__(self, send, profile_config=None, fixture=None):
+    def __init__(self, send, profile_config=None, fixture=None, feedback_config=None):
         self.send = send
         self.profile_config = ProfileConfig.bench() if profile_config is None else profile_config
         self.owner = self.last = self.stages = self.held = self.auto_state = None
@@ -217,6 +218,97 @@ class Remote:
         # Dedicated passive acquisition test; no MCU ARM/SET.
         self.pwm_scan = None
         self.pwm_scan_fields = {}
+        self.feedback_config = feedback_config
+        self.feedback_test = None
+        self.feedback_owner = None
+        self.feedback_ping = 0.
+        self.feedback_fields = {}
+
+    def feedback_ready(self, now):
+        r = self.last
+        if (self.feedback_config is None or self.feedback_test is not None
+                or not self.pwm_scan_ready(now)):
+            return False
+        # No legacy or diagnostic fallback. The local config is explicit
+        # operator authorization for this particular passive envelope.
+        test = PassiveFeedbackTest(self.feedback_config, round(now*1000))
+        return (test.control._valid(r)
+                and abs(r["current_mean_ma"]) <= 150
+                and abs(r["current_ma"]) <= LOAD_OFF_MA
+                and r["current_ma"] <= self.feedback_config.peak_bound_ma)
+
+    def start_feedback(self, owner, now):
+        if not self.feedback_ready(now):
+            self.note = "Rejected: passive feedback requires local envelope, mean128, OFF and 500 Hz"
+            return
+        self.feedback_test = PassiveFeedbackTest(self.feedback_config, round(now*1000))
+        self.feedback_owner, self.feedback_ping = owner, now
+        self.feedback_fields = self.feedback_test.fields()
+        self.test_kind, self.auto_state = "feedback", "RUNNING"
+        self.events = ["TEST_START"]
+        self.note = "Passive mean feedback: verifying unloaded zero"
+        self.fixture_note = self.note
+
+    def finish_feedback(self, reason, now, *, done=False):
+        test = self.feedback_test
+        if test is None:
+            return
+        if not done:
+            test.control.stop(reason)
+        self.feedback_test = self.feedback_owner = None
+        self.fixture_off()
+        if not self.fixture_ready() or self.fixture.mask != OFF or self.fixture.duty != 0:
+            reason = "Feedback: final GPIO OFF failed; use physical cutoff"
+            done = False
+            test.control.stop(reason)
+        self.feedback_fields = dict(test.fields(), feedback_done=done)
+        self.auto_state = "DONE" if done else "FAILED"
+        self.events.append("TEST_END")
+        self.note = reason
+        self.fixture_note = reason
+
+    def feedback_guard(self, row, now):
+        if (not self.fixture_ready() or self.fixture.pwm is None
+                or getattr(self.fixture.pwm, "hz", None) != 500
+                or not self.fresh(now) or self.owner is not None
+                or self.phase != "IDLE" or self.fixture_owner is not None
+                or row.get("remote_armed") or row["target_mv"] or row["pwm_counts"]
+                or row["mode"] != "IDLE"
+                or any(x in row["event"] for x in ("TOUCH_SHORT","TOUCH_LONG"))):
+            return "Feedback lost passive mode, owner or fixture"
+        reason = self.fixture_manual_guard(row, self.fixture.mask or A)
+        if reason:
+            return reason
+        e = self.feedback_config
+        if row["current_ma"] > e.peak_bound_ma:
+            return "Feedback short current exceeded local bound"
+        return None
+
+    def observe_feedback(self, row, now):
+        test = self.feedback_test
+        reason = self.feedback_guard(row, now)
+        if reason:
+            self.finish_feedback(reason, now)
+            return
+        mask = A if self.feedback_config.channel == "A" else B
+        previous = test.control.duty
+        if self.fixture.mask != (mask if previous else OFF) or self.fixture.duty != previous:
+            self.finish_feedback("Feedback command mismatch", now)
+            return
+        duty = test.observe(row, round(now*1000))
+        if test.control.fault:
+            self.finish_feedback(test.control.fault, now)
+            return
+        try:
+            self.fixture.set(mask if duty else OFF, duty)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self.finish_feedback("Feedback GPIO failure: "+str(exc), now)
+            return
+        self.feedback_fields = test.fields()
+        self.note = "Passive feedback: "+test.control.status
+        self.fixture_note = self.note
+        if test.done:
+            self.finish_feedback("Passive feedback complete; settled OFF observed", now, done=True)
 
     def pwm_scan_ready(self, now):
         r = self.last
@@ -224,7 +316,7 @@ class Remote:
                     and getattr(self.fixture.pwm, 'hz', None) == 500
                     and self.phase == 'IDLE' and self.owner is None
                     and self.fixture_owner is None and not self.fixture_auto
-                    and self.pwm_scan is None and self.fixture.mask == OFF
+                    and self.pwm_scan is None and self.feedback_test is None and self.fixture.mask == OFF
                     and r and r.get('wire_version') in (4, 6)
                     and self.fixture_fresh(now) and r.get('adc_calibrated')
                     and (not r.get('current_acquisition') or r.get('current_mean_valid'))
@@ -455,6 +547,8 @@ class Remote:
             self.tx(STOP, now)
 
     def disconnect(self, owner, now):
+        if self.feedback_test is not None and owner is self.feedback_owner:
+            self.finish_feedback('Feedback: client disconnected',now)
         if self.pwm_scan is not None and owner is self.pwm_scan['owner']:
             self.finish_pwm_scan('PWM scan: client disconnected',now)
         if owner is self.fixture_owner:
@@ -464,6 +558,15 @@ class Remote:
             self.finish("Controlling client disconnected", now)
 
     def command(self, owner, line, now):
+        if self.feedback_test is not None:
+            if line == b'PING' and owner is self.feedback_owner:
+                self.feedback_ping = now
+            elif line in (b'STOP', b'FIXTURE OFF'):
+                self.finish_feedback('Operator STOP', now)
+            return
+        if line == b'FEEDBACKTEST':
+            self.start_feedback(owner, now)
+            return
         if self.pwm_scan is not None:
             if line == b"PING" and self.pwm_scan['owner'] is owner:
                 self.pwm_scan['ping']=now
@@ -567,6 +670,16 @@ class Remote:
         self.tx(ARM, now)
 
     def poll(self, now):
+        if self.feedback_test is not None:
+            test = self.feedback_test
+            if now-self.feedback_ping>=CLIENT_TIMEOUT:
+                self.finish_feedback('Feedback: client timeout',now)
+            else:
+                test.control.poll(round(now*1000))
+                reason = test.control.fault or self.feedback_guard(self.last,now)
+                if reason:
+                    self.finish_feedback(reason,now)
+            return
         if self.pwm_scan is not None:
             self.poll_pwm_scan(now)
             return
@@ -618,6 +731,11 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
+        if self.feedback_test is not None:
+            if gap:
+                self.finish_feedback('Feedback: telemetry gap',now)
+            else:
+                self.observe_feedback(row,now)
         if self.pwm_scan is not None:
             reason = 'PWM scan: telemetry gap' if gap else self.pwm_scan_guard(row,now)
             if reason:
@@ -760,6 +878,10 @@ class Remote:
             row["remote_ping_count"]=self.ping_count
             row["remote_client_age_s"]=round(now-self.last_client,3) if self.owner is not None else None
             row["remote_timeout_detail"]=self.timeout_detail
+        if self.test_kind=='feedback':
+            row.update(self.feedback_fields)
+            row['test_kind']='feedback'
+            row['remote_note']=self.note
         if self.test_kind=='pwm':
             row.update(self.pwm_scan_fields)
             row['test_kind']='pwm'
@@ -769,6 +891,7 @@ class Remote:
             row["event"]=row["event"]+self.events
             self.events=[]
         row['pwm_test_capable']=self.pwm_scan_ready(now)
+        row['feedback_test_capable']=self.feedback_ready(now)
         return self.fixture_fields(row)
 
     def fixture_fields(self, row):
