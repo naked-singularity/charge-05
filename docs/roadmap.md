@@ -18,3 +18,5 @@ FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-basel
 15.12: PWM first cycle blocks further automatic PWM qualification: confirm static100% EN/IN/VGS/driver supply and independent load current, scope fractional duty and current sampling, compare static PA9 baseline. Then discuss independent battery-surrogate algorithm, not profile-driven taper. No change to charge thresholds.
 
 15.12: [Independent surrogate model](rev.2/virtual-battery-model.md) offline implemented. Physical integration/1kHz conditional on gate waveform, independent interval mean current and power/thermal qualification; no charge-policy coupling. No hardware or firmware changes.
+
+15.12: [DMM comparison](measurements/2026-12-15-pwm-500hz-dmm-reference.md) narrows live emulator blocker to dynamic current sensing/qualification; verify ACS OUT and PB0 averages, actual RC and waveform before choosing sampling/filter redesign. No automatic frequency increase yet.

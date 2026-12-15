@@ -252,3 +252,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: Empty archive after update confirms no recorded samples, not proof of UART electrical failure. Added RxHealth unit regression for no bytes vs invalid frames and recovery. No hardware fix or actual axon execution claimed.
 
 15.12: [500Hz retest](measurements/2026-12-15-manual-pwm-500hz.md) confirms restored map seed and manual BOTH; fractional measured currents fail proportional reference, actual waveform/mean unknown. Added offline virtual battery model tests; CI pending, not physical validation. End archive active SET12V, no STOP capture.
+
+15.12: [Independent DMM current comparison](measurements/2026-12-15-pwm-500hz-dmm-reference.md) confirms approximate single-channel average load at500Hz passive output; dynamic ACS means biased; no PWM waveform/peak/thermal qualification. Static calibration preserved. Offline model CI49447249125 PASS. No implementation changes in measurement commit.
