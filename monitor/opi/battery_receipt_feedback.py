@@ -1,7 +1,8 @@
 """Receipt-time mean feedback and bounded passive qualification, no hardware I/O.
 
-No acquisition timestamp is invented. Only settled, same-command receipt
-intervals are estimated; this is not a physical coulomb counter.
+No acquisition timestamp is invented. Physical qualification uses settled
+same-command samples; offline model charge estimates all valid receipts,
+explicitly classifying transition intervals. Not a physical coulomb counter.
 """
 from dataclasses import dataclass
 import json
@@ -63,7 +64,8 @@ class ReceiptFeedback:
         self.mean_ma = self.offset_ma = None
         self.zero = []
         self.zero_start = None
-        self.estimated_ms = self.excluded_ms = 0
+        self.estimated_ms = self.excluded_ms = self.transition_estimated_ms = 0
+        self.charge_previous = None
         self.status = "ZERO"
         self.settled = False
         self.fault = None
@@ -114,6 +116,23 @@ class ReceiptFeedback:
         if self.model is not None:
             self.model.skip_to(now_ms)
 
+    def _estimate_model(self,now_ms,delivered,settling):
+        """Offline candidate: trapezoid of valid mean samples, not duty.
+
+        Receipt times approximate acquisition times. Keep transition duration
+        visible; unknown latency/coverage is not a measured charge interval.
+        """
+        if self.charge_previous is None:
+            self._exclude(now_ms)
+        else:
+            old,epoch,old_settling = self.charge_previous
+            dt = now_ms-self.last_ms
+            self.model.advance(now_ms,(old+delivered)/2,qualified=True)
+            self.estimated_ms += dt
+            if settling or old_settling or epoch!=self.changed_ms:
+                self.transition_estimated_ms += dt
+        self.charge_previous = (delivered,self.changed_ms,settling)
+
     def _command(self,duty,now_ms):
         if duty != self.duty:
             self.duty = duty
@@ -148,32 +167,36 @@ class ReceiptFeedback:
             return 0
         corrected = raw-self.offset_ma
         self.mean_ma = corrected
-        if now_ms-self.changed_ms<SETTLE_MS:
-            self._exclude(now_ms)
+        settling = now_ms-self.changed_ms<SETTLE_MS
+        if corrected < -DEADBAND_MA or (not settling and not self.duty and abs(corrected)>75):
+            return self.stop("unexpected signed/OFF current")
+        # For the offline model, integrate the valid measured mean, including
+        # in-flight/transition observations. Never substitute command or demand.
+        delivered = max(0,corrected)
+        if self.model is not None:
+            if delivered>self.model.config.max_ma:
+                return self.stop("model mean cap exceeded")
+            self._estimate_model(now_ms,delivered,settling)
+            self.target_ma = self.model.demand_ma(row["out_mv"])
+        else:
+            self.target_ma = fixed_target_ma
+        if settling:
+            if self.model is None:
+                self._exclude(now_ms)
             self.last_ms = now_ms
             self.status = "SETTLING"
-            # A fixed OFF request takes priority even during settling.
-            if self.model is None and fixed_target_ma==0:
-                self.target_ma = 0
+            if self.target_ma==0:
                 return self._command(0,now_ms)
             return self.duty
-        if corrected < -DEADBAND_MA or (not self.duty and abs(corrected)>75):
-            return self.stop("unexpected signed/OFF current")
-        delivered = max(0,corrected) if self.duty else 0
-        if self.model is not None and delivered>self.model.config.max_ma:
-            return self.stop("model mean cap exceeded")
         dt = now_ms-self.last_ms
-        if self.previous is None:
-            self._exclude(now_ms)
-        else:
-            if self.model is not None:
-                self.model.advance(now_ms,(self.previous+delivered)/2,qualified=True)
-            self.estimated_ms += dt
+        if self.model is None:
+            if self.previous is None:
+                self._exclude(now_ms)
+            else:
+                self.estimated_ms += dt
         self.previous = delivered
         self.last_ms = now_ms
         self.settled = True
-        self.target_ma = (self.model.demand_ma(row["out_mv"]) if self.model is not None
-                          else fixed_target_ma)
         if self.target_ma==0:
             self.status = "OFF"
             return self._command(0,now_ms)
@@ -193,6 +216,10 @@ class ReceiptFeedback:
         return dict(feedback_demand_ma=self.target_ma,feedback_mean_corrected_ma=self.mean_ma,
                     feedback_zero_ma=self.offset_ma,feedback_status=self.status,
                     feedback_estimated_ms=self.estimated_ms,feedback_excluded_ms=self.excluded_ms,
+                    feedback_transition_estimated_ms=self.transition_estimated_ms,
+                    feedback_soc=None if self.model is None else self.model.soc,
+                    feedback_charge_mah=None if self.model is None else self.model.charge_mas/3600,
+                    feedback_effective_mv=None if self.model is None else self.model.effective_mv,
                     feedback_fault=self.fault)
 
 
