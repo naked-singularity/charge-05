@@ -21,7 +21,7 @@ class Sample:
 class SampledConfig:
     max_duty: int = 100
     deadband_ma: int = 50
-    max_step: int = 5
+    max_step: int = 1  # Conservative offline candidate for coupled CC/CV loops.
     decision_ms: int = 250
     settle_ms: int = 60
     max_peak_ma: int = 10000
