@@ -61,3 +61,5 @@ Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, 
 15.12: [PP retest](../measurements/2026-12-15-pwm-pp-retest.md): PP not usable as mean. Ideal 1kohm/2.2uF at500Hz and 50% would retain nonzero minimum ~1.09A with 2.8A on-current; observed 0..1.373A. Verify analog chain and actual RC before modifying sampling or calibration.
 
 15.12: [DMM PB0 voltage](../measurements/2026-12-15-pwm-pb0-dmm-voltage.md) agrees approximately with earlier ADC sample means. Measure ACS OUT before series R and PB0 with common reference, confirm actual branch current; distinguish RC/wiring from sensor/current path/meter response. Keep 1kohm/2.2uF ceramic and 500Hz pending diagnosis.
+
+15.12: ACS OUT and PB0 agree at0/50/100%; see [follow-up](../measurements/2026-12-15-pwm-pb0-dmm-voltage.md). Prioritize concurrent DMM series current and sensor supply/ground checks. Breadboard replacement is a controlled low-current diagnostic, not proven repair.

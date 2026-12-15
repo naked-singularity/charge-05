@@ -302,3 +302,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [PWM PP retest](measurements/2026-12-15-pwm-pp-retest.md) 1032 clean frames, fractional PP resembles previous independent DMM means but sample mean remains biased. PP is not mean; nominal RC response inconsistent with observed near-zero samples. Dynamic current qualification remains open; no code change.
 
 15.12: [PB0 DMM voltage](measurements/2026-12-15-pwm-pb0-dmm-voltage.md) 2.53V zero, 2.55/2.58/2.62/2.82V at25/50/75/100%; equivalent current agrees with earlier ADC means. ADC sampling alone unlikely to explain discrepancy; actual analog cause and simultaneous series current open. Next measure ACS OUT before RC and ground/supply if needed. No implementation change.
+
+15.12: ACS OUT before series resistor matches PB0 DC at0/50/100% (2.53/2.58/2.82V). No substantial DC loss across RC apparent; repeat concurrent series DMM current/log and check sensor supply/ground/current path before changing board or filter. User considers moving low-current circuitry to new breadboard; not yet done. No code change.
