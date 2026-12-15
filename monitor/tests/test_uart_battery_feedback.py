@@ -127,6 +127,74 @@ class FeedbackTest(unittest.TestCase):
         self.assertEqual(rows[2][4], 0)
         self.assertTrue(rows[2][-1])
 
+    def test_initial_soc_and_charge_speed(self):
+        fb = Feedback(initial_soc_permille=600)
+        self.assertAlmostEqual(fb.model.soc, .6)
+        self.tick(fb, 13000)
+        self.assertEqual(fb.duty, 0)
+        self.tick(fb, 13500)
+        self.assertGreater(fb.duty, 0)
+        with self.assertRaises(ValueError):
+            Feedback(initial_soc_permille=1001)
+        fast = Feedback(model_config=BatteryModelConfig(capacity_mah=10))
+        slow = Feedback(model_config=BatteryModelConfig(capacity_mah=100))
+        for _ in range(100):
+            self.tick(fast)
+            self.tick(slow)
+        self.assertGreater(fast.model.soc, slow.model.soc * 5)
+
+    def test_observed_replay_has_no_actuator(self):
+        fb = Feedback(observe_only=True)
+        windows = [Window(0,100,13000,0,0,3000,True,True),
+                   Window(100,200,13000,1500,50,3000,True,True),
+                   Window(200,300,13000,2400,80,3000,True,True)]
+        rows = list(run_offline(fb, windows))
+        self.assertIsNone(fb.fault)
+        self.assertTrue(fb.closed)
+        self.assertAlmostEqual(fb.model.charge_mas, 390)
+        self.assertTrue(all(r[4] is None and r[8] == "observed-replay" for r in rows))
+        self.assertEqual(fb.duty, 0)
+        self.assertEqual(fb.step(simulate_window(300,14200,0),400),0)
+
+    def test_record_and_exact_replay(self):
+        from battery_feedback import WINDOW_FIELDS
+        import csv
+        fb = Feedback()
+        stream = io.StringIO()
+        writer = csv.writer(stream)
+        writer.writerow(WINDOW_FIELDS)
+        windows = (simulate_window(t*100,14200,fb.duty) for t in range(100))
+        original = list(run_offline(fb, windows, record=writer))
+        self.assertTrue(fb.closed)
+        self.assertEqual(fb.duty, 0)
+        stream.seek(0)
+        repeated = list(run_offline(Feedback(), read_windows(stream)))
+        self.assertEqual(original, repeated)
+
+    def test_bad_or_empty_source_closes(self):
+        fb = Feedback()
+        with self.assertRaises(ValueError):
+            list(run_offline(fb, read_windows(io.StringIO("current_ma\n300\n"))))
+        self.assertTrue(fb.closed)
+        self.assertTrue(fb.fault)
+        self.assertEqual(fb.duty, 0)
+        fb = Feedback()
+        self.assertEqual(list(run_offline(fb, [])), [])
+        self.assertTrue(fb.fault)
+        self.assertTrue(fb.closed)
+        self.assertEqual(fb.duty, 0)
+
+    def test_changing_plant_and_voltage(self):
+        fb = Feedback()
+        for i in range(250):
+            v = 13500 if i < 100 else 14200
+            peak = 2200 if i < 150 else 2900
+            self.tick(fb, v, peak)
+            self.assertIsNone(fb.fault)
+        self.assertGreater(fb.model.soc, .3)
+        self.tick(fb, 10500)
+        self.assertEqual(fb.duty, 0)
+
     def test_config_and_full_state(self):
         for params in (dict(max_duty=0), dict(max_peak_ma=10001),
                        dict(max_power_uw=105000001), dict(max_mv=14500),
