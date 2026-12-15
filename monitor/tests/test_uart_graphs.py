@@ -48,6 +48,22 @@ class GraphTest(unittest.TestCase):
         self.assertEqual(c[11][5],100)
         self.assertTrue(all(math.isnan(v) for v in c[11][6:]))
 
+    def test_mean_window_never_falls_back_to_short(self):
+        h=History()
+        h.accept(row(1,0,current_acquisition="mean128-10ms-v1",
+                     current_mean_valid=True,current_mean_ma=1530,power_mean_mw=18360))
+        h.accept(row(2,1,current_acquisition="mean128-10ms-v1",
+                     current_mean_valid=False,current_mean_ma=999,power_mean_mw=999))
+        h.accept(row(3,2,current_acquisition="mean128-10ms-v1",
+                     current_mean_valid=True,current_mean_ma=1550,power_mean_mw=18600))
+        _,c=h.arrays()
+        self.assertEqual(c[4][1],1.53)
+        self.assertEqual(c[5][1],18.36)
+        for index in (4,5,8,9):
+            self.assertTrue(math.isnan(c[index][2]))
+        self.assertEqual(c[4][-1],1.55)
+        self.assertEqual(c[8][-1],1.55)
+
     def test_partial_line(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)/"session.jsonl"

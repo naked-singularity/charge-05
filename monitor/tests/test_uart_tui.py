@@ -137,6 +137,18 @@ class TUITest(unittest.TestCase):
             if extra:
                 self.assertIn("CAL LOCK","".join(screen.cells[11]))
                 self.assertIn("5.084","".join(screen.cells[11]))
+    def test_current_mean_range_excludes_invalid_windows(self):
+        s=State()
+        s.link(True,"connected")
+        for i, valid, mean in ((1,True,1530),(2,False,9000),(3,True,1550)):
+            s.ingest(row(i,current_acquisition="mean128-10ms-v1",
+                         current_mean_valid=valid,current_mean_ma=mean,
+                         current_ma=2800,current_calibrated=True),i*.06,None)
+        self.assertEqual(s.bounds("current_mean_ma"),(1530,1550))
+        self.assertEqual(s.bounds("current_ma"),(2800,2800))
+        self.assertEqual(current_text(dict(current_acquisition="mean128-10ms-v1",
+                              current_mean_valid=False,current_mean_ma=9000,current_ma=2800)),"--")
+
     def test_display_pause_continues_recording(self):
         screen = Mock()
         screen.getch.side_effect = [ord("p"), -1, ord("p"), ord("q")]

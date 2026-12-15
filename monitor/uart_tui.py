@@ -386,6 +386,8 @@ class State:
     def bounds(self, key):
         vals = []
         for _, row in self.samples:
+            if key in ("current_mean_ma","power_mean_mw") and row.get("current_mean_valid") is not True:
+                continue
             keys = ("out_mv", "interval_min_mv", "interval_max_mv") if key == "out_mv" else (key,)
             vals.extend(row[k] for k in keys if row.get(k) is not None)
         return (min(vals), max(vals)) if vals else (None, None)
@@ -570,11 +572,12 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         field(5,2,"MODE",row["mode"]+(" / TEST "+row["test_state"] if row.get("test_state") else ""),style["mode"])
         field(5,split,"FAULT",row["fault"],style["fault"])
     if row is not None:
-        current = row.get("current_mean_ma", row.get("current_ma"))
-        power = row.get("power_mean_mw", row.get("power_mw"))
+        mean_mode=row.get("current_acquisition")=="mean128-10ms-v1"
+        current=row.get("current_mean_ma") if mean_mode and row.get("current_mean_valid") is True else row.get("current_ma") if not mean_mode else None
+        power=row.get("power_mean_mw") if mean_mode and row.get("current_mean_valid") is True else row.get("power_mw") if not mean_mode else None
         current_attr=colors["warn"] if live and current is not None and not row.get("current_calibrated") else value_attr
-        field(6,2,"CURRENT",current_text(row),current_attr)
-        field(6,split,"POWER","--" if power is None else f"{power/1000:.2f} W"+("" if row.get("current_calibrated") else " EST"),current_attr)
+        field(6,2,"I AVG" if mean_mode else "CURRENT",current_text(row),current_attr)
+        field(6,split,"I SHORT" if mean_mode else "POWER",current_text(row,mean=False) if mean_mode else "--" if power is None else f"{power/1000:.2f} W"+("" if row.get("current_calibrated") else " EST"),current_attr)
     put(7,2,state.hold.display(),colors["target"] if live else colors["dim"])
     rule(8,"CONTROL VALUES")
     if row is not None:
@@ -592,7 +595,8 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         put(12,2,f"SEQ {row['seq']}  LOOP {row['loop']}",colors["dim"])
         put(12,split,f"SETTLED {row['settled']}  BOOT {int(row['boot'])}  FROZEN {int(row['frozen'])}",colors["error"] if live and row["frozen"] else colors["dim"])
     rule(13,"ROLLING 5s (ADC samples, not scope)")
-    channels=(("OUT","out_mv"),("VGS","gate_mv"),("I","current_ma")) if row and row.get("current_calibrated") is not None else (("OUT","out_mv"),("VGS","gate_mv"),("ADJ","adj_mv"))
+    mean_mode=bool(row and row.get("current_acquisition")=="mean128-10ms-v1")
+    channels=(("OUT","out_mv"),("VGS","gate_mv"),("AVG","current_mean_ma") if mean_mode else ("I","current_ma")) if row and row.get("current_calibrated") is not None else (("OUT","out_mv"),("VGS","gate_mv"),("ADJ","adj_mv"))
     if row and row.get("ntc_present"):
         channels=(channels[0],("TEMP","temp_mc"),channels[2])
     for i,(label,key) in enumerate(channels):
@@ -600,9 +604,9 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         pp="--" if lo is None else str(hi-lo)
         if key=="temp_mc":
             put(14+i,2,f"TEMP  {temperature_text(lo)} .. {temperature_text(hi)}",value_attr)
-        elif key=="current_ma":
+        elif key in ("current_ma","current_mean_ma"):
             amps=lambda v:"--" if v is None else f"{v/1000:.3f} A"
-            put(14+i,2,f"{label:3s}   {amps(lo):>9s} .. {amps(hi):>9s}   PP={pp} mA (EST)",value_attr)
+            put(14+i,2,f"{label:3s}   {amps(lo):>9s} .. {amps(hi):>9s}   PP={pp} mA"+(" AVG" if mean_mode else ""),value_attr)
         else:
             put(14+i,2,f"{label:3s}   {voltage(lo):>9s} .. {voltage(hi):>9s}   PP={pp} mV",value_attr)
     put(17,2,f"Frames {state.total} | gap/reset reports {state.gaps} | invalid {state.invalid} | boots {state.resets}",

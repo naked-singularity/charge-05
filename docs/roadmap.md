@@ -26,3 +26,5 @@ FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-basel
 15.12: [RC anomaly dossier](rev.2/rc-filter-investigation.md) deferred; priority working device. [Mean acquisition](rev.2/current-mean-acquisition.md) startup timing correction and passive PWM retest first, then qualified feedback integration.
 
 15.12: [Passive mean acquisition gate passed](measurements/2026-12-15-pwm-autotest-mean128.md); next qualify stop/watchdog and supervised single-channel mean feedback before live emulator. No battery permission.
+
+15.12: User closes current measurement work; [ADR-0063](decisions/0063-mean-current-acquisition.md) accepted for tested passive 500Hz scope. Firmware/decoder/limits/calibration remain as physically tested; final host-only consistency cleanup of invalid mean in graphs/ranges and terminal AVG/SHORT. No automatic zero calibration. Battery-surrogate integration delegated to separate session, remaining active protection/absolute reference/thermal qualification not waived. [RC dossier](rev.2/rc-filter-investigation.md) deferred.

@@ -61,3 +61,5 @@
 13.12: [ADR-0047](../decisions/0047-s72-host-autotest-uart.md) host autotest and hardware RX. [Physical gate](uart-remote-control.md). Before CC/CV reassess Flash headroom without weakening protection or v5 behavior.
 
 13.12: current FB intermediate checkpoint accepted, see [baseline](fb-intermediate-baseline.md); user wants a separate tuning session before charger logic. No mandatory repeat of accepted tests.
+
+15.12: [Mean-current bench checkpoint](../decisions/0063-mean-current-acquisition.md) closed in tested passive 500Hz scope. Separate battery-surrogate session owns live actuation/feedback integration. Absolute reference and active safety qualification remain open. No hardware changes or real battery permission.

@@ -118,3 +118,5 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 | ADR-0061 | [Independent charge-only battery surrogate](0061-independent-battery-surrogate.md) | offline implementation; PWM qualification and live adapter pending |
 
 | ADR-0062 | [NCS199A1 high-side shunt candidate](0062-high-side-shunt-candidate.md) | proposed only; hardware, reference, calibration and panel-meter diagnosis open |
+
+| ADR-0063 | [Separate mean-current acquisition](0063-mean-current-acquisition.md) | accepted/implemented; physical passive 500Hz A/B gate passed, active/absolute calibration/actuator gates open |

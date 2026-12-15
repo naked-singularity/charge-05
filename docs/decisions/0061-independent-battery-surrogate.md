@@ -9,3 +9,5 @@ Separate virtual charge-only model with effective acceptance voltage E = E0+(Efu
 Scripted taper retained as regression baseline, rejected as independent battery model. Full electrochemical model and bidirectional source/sink deferred; not needed for first charge-only experiment.
 ## Verification
 Offline tests voltage response, integral, invalid/stale data, taper at fixed14.2V and no reverse. CLI ideal current preview. Physical gates: valid waveform and calibrated mean current/duty transfer at chosen frequency, qualified single channel, supervised low-voltage tests, independent limits, then separate emulator integration and tests. No PWM frequency or hardware changes in this commit.
+
+15.12: [ADR-0063](0063-mean-current-acquisition.md) and [physical mean128 retest](../measurements/2026-12-15-pwm-autotest-mean128.md) close the passive current measurement gate for the tested 500Hz configuration. User delegates live integration to separate battery-surrogate session. Remaining actuator and safety gates unchanged; no blanket authorization for high-voltage/BOTH or real battery.
