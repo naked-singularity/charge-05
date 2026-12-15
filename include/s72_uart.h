@@ -13,13 +13,7 @@
 #error "UART snapshot uses little-endian words"
 #endif
 #define UART_BAUD 9600UL
-#ifdef S72_ADC_DIAG
-#define UART_SIZE 42
-/* v5 extension: sum32, count16, min16, max16, window_us16 */
-static uint16_t u_diag[6];
-#else
 #define UART_SIZE 30
-#endif
 static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
 #define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 30 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
@@ -132,12 +126,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_last_mode=mode; u_last_fault=fault;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
     if (!u_pending && (uint8_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
-    u_frame[0]=0xa5;
-#ifdef S72_ADC_DIAG
-    u_frame[1]=0x5e;
-#else
-    u_frame[1]=0x5d;
-#endif
+    u_frame[0]=0xa5; u_frame[1]=0x5d;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
     if (u_min==UINT16_MAX) u_max=UINT16_MAX;
@@ -145,12 +134,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_frame[22]=mode; u_frame[23]=fault;
     u_frame[24]=u_pending; u_frame[25]=settled;
     uart_word(26,u_ref);
-#ifdef S72_ADC_DIAG
-    u_frame[28]=ADC_CALIBRATED|136U; /* v4 base: ACS, no remote/NTC capability */
-    memcpy(u_frame+29,u_diag,sizeof(u_diag));
-#else
     u_frame[28]=ADC_CALIBRATED|186U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
-#endif
     u_rx_bad=0;
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
