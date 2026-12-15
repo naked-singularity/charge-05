@@ -341,7 +341,7 @@ class Dashboard(QtWidgets.QWidget):
         self.set_button=QtWidgets.QPushButton('Set voltage')
         self.auto_button=QtWidgets.QPushButton('Run autotest')
         self.load_button=QtWidgets.QPushButton('Load autotest')
-        self.profile_button=QtWidgets.QPushButton('Profile test')
+        self.profile_button=QtWidgets.QPushButton('Profile (manual loads)')
         self.stop_button=QtWidgets.QPushButton('STOP / PWM 0')
         for button in (self.set_button,self.auto_button,self.load_button,self.profile_button,self.stop_button):
             button.setEnabled(False)
@@ -359,6 +359,7 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_off=QtWidgets.QPushButton("Loads OFF")
         self.fixture_profile=QtWidgets.QPushButton("Profile + GPIO")
         self.fixture_status=QtWidgets.QLabel("GPIO disabled")
+        self.fixture_profile.setToolTip("Automatic switched loads; requires GPIO-enabled axon service")
         for widget in (self.fixture_a,self.fixture_b,self.fixture_off,self.fixture_profile):
             widget.setEnabled(False)
             fixture_bar.addWidget(widget)
@@ -560,7 +561,7 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
         self.fixture_status.setText(('GPIO '+{0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'UNKNOWN')
-                                     +' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable')
+                                     +' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
         if fixture_ok and mask:
             for button in (self.set_button,self.auto_button,self.load_button,self.profile_button):
                 button.setEnabled(False)

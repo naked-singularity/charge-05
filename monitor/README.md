@@ -21,3 +21,5 @@ Autotest result: dedicated persistent result label below load instructions, logs
 Experimental UART v4: [10–14.5V range and deployment](../docs/rev.2/fb-lower-range-v4.md). Install the new bridge on axon and restart the service before flashing v4; new bridge still supports v2/v3. GUI reads the actual wire version, AUTO starts at10V on v4; guided load test remains12–14.2V. No change to safety limits.
 
 Opt-in switched-load GPIO fixture (feature/axon-supervisor): see [wiring, gate test, permissions and GUI operation](../docs/rev.2/battery-surrogate-fixture.md#gpio-fixture-software-1512--opt-in-supervised-only). Existing manual Profile/Load unchanged. No AVR upload; GPIO disabled unless explicitly configured.
+
+After a successful gate-only test on axon, STOP/close GUI and physically disconnect both strips. Enable GPIO access and restart the service with `ssh axon 'sudo bash -s -- /dev/gpiochip0' < monitor/scripts/enable-load-fixture.sh` (verified chip only; if sudo requires a terminal, copy script to axon and execute with `sudo bash`). Run `./monitor/run` and verify GPIO OFF, use Profile + GPIO, not Profile (manual loads). No AVR upload.

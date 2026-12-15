@@ -154,6 +154,7 @@ def main():
     if args.fixture_chip:
         try:
             fixture = Fixture.open(args.fixture_chip)
+            print(f'GPIO fixture enabled on {args.fixture_chip}; both channels commanded OFF', file=sys.stderr, flush=True)
         except (ImportError, OSError, ValueError, RuntimeError) as exc:
             ap.error(f'fixture GPIO unavailable: {exc}')
     def terminate(signum, frame):

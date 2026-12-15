@@ -240,3 +240,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: fixture tests renamed to test_uart_load_fixture.py to match existing CI discovery; cover enable order, disconnect, guard, timeout, staged shedding and GPIO error. CI results must be checked against exact commit, not inferred.
 
 15.12: Installer autostart regression added (mock systemctl; fresh/reinstall, failed enable, inactive service and overlay no-start). CI pending; actual axon install/reboot not verified by agent. User confirms fixture manual mode works, not automatic profile/fail-off qualification.
+
+15.12: User reports both manual A/B CLI tests successful on gpiochip0; exact measured voltages and automatic profile results not supplied. CI49438316141 PASS at 79607a7. Service configuration helper not executed on axon; physical udev permissions, fail-off and automatic operation still pending. No firmware changes.
