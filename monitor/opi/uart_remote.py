@@ -227,6 +227,23 @@ class Remote:
             except (OSError, RuntimeError) as exc:
                 self.fixture_note = 'GPIO failure: '+str(exc)
 
+    @staticmethod
+    def fixture_target_limit(mask):
+        return 12000 if mask == BOTH else LOAD_MAX_MV
+
+    def fixture_manual_guard(self, row, mask):
+        # Manual loads may coexist with leased SET from the same client.
+        # BOTH is bounded to 12 V regardless of duty (instantaneous load).
+        if load_guard(row):
+            return load_guard(row)
+        hi = row.get('interval_max_mv')
+        passive = not row.get('remote_armed') and not row['target_mv'] and not row['pwm_counts']
+        ceiling = 10300 if passive else self.fixture_target_limit(mask)+300
+        if (type(hi) is not int or not 8000 <= row['out_mv'] <= ceiling or hi > ceiling
+                or row['target_mv'] > self.fixture_target_limit(mask)):
+            return 'Fixture voltage ceiling'
+        return None
+
     def fixture_manual(self, owner, line, now):
         if line == b'FIXTURE OFF':
             if self.fixture_auto:
@@ -236,26 +253,37 @@ class Remote:
                 if self.fixture_ready():
                     self.fixture_note = 'Manual OFF'
             return
-        if not self.fixture_ready() or self.owner is not None or self.phase != 'IDLE' or self.fixture_owner is not None:
-            self.fixture_note = 'Rejected: GPIO unavailable or controller busy; OFF first'
+        if (not self.fixture_ready() or self.fixture_auto or self.profile
+                or self.stages is not None or self.load is not None
+                or self.phase not in ('IDLE','ACTIVE')
+                or (self.owner is not None and self.owner is not owner)
+                or (self.fixture_owner is not None and self.fixture_owner is not owner)):
+            self.fixture_note = 'Rejected: GPIO unavailable or controller busy'
             return
         parts = line.split()
-        duty = 100 if len(parts)==2 else int(parts[2]) if len(parts)==3 and parts[2] in (b'25',b'50',b'75',b'100') else 0
-        r = self.last
-        if (len(parts) not in (2,3) or parts[1] not in (b'A',b'B') or not duty
-                or (duty != 100 and self.fixture.pwm is None) or not self.fresh(now)
-                or load_guard(r) or r.get('remote_armed') or r['target_mv'] or r['pwm_counts']
-                or not 8000 <= r['out_mv'] <= 10300 or type(r.get('interval_max_mv')) is not int
-                or r['interval_max_mv'] > 10300 or abs(r['current_ma']) > LOAD_OFF_MA):
-            self.fixture_note = 'Rejected: passive <=10.3 V and zero calibrated current required'
+        channels = {b'A':A,b'B':B,b'BOTH':BOTH}
+        if len(parts) not in (2,3,4) or parts[1] not in channels:
+            self.fixture_note = 'Rejected: invalid fixture command'
+            return
+        mask=channels[parts[1]]
+        duty=100 if len(parts)==2 else int(parts[2]) if parts[2] in (b'25',b'50',b'75',b'100') else 0
+        seconds=10 if len(parts)<4 else int(parts[3]) if parts[3].isdigit() and len(parts[3])<=5 else -1
+        r=self.last
+        if (not duty or not 0<=seconds<=86400 or (duty!=100 and self.fixture.pwm is None)
+                or not self.fresh(now) or self.fixture_manual_guard(r,mask)
+                or (self.owner is not None and (not self.acked or self.desired > self.fixture_target_limit(mask)))
+                or (self.owner is None and (r.get('remote_armed') or r['target_mv'] or r['pwm_counts']))
+                or (self.fixture.mask==OFF and abs(r['current_ma'])>LOAD_OFF_MA)):
+            self.fixture_note = 'Rejected: fixture voltage/current/lease or duration'
             return
         try:
-            self.fixture.set(A if parts[1] == b'A' else B, duty)
-        except (OSError, RuntimeError) as exc:
+            self.fixture.set(mask,duty)
+        except (OSError,RuntimeError,ValueError) as exc:
             self.fixture_note = 'GPIO failure: '+str(exc)
             return
-        self.fixture_owner, self.fixture_ping, self.fixture_deadline = owner, now, now+10.
-        self.fixture_note = f'Manual channel active {duty}%, max 10 s'
+        self.fixture_owner,self.fixture_ping=owner,now
+        self.fixture_deadline=now+seconds if seconds else float('inf')
+        self.fixture_note=f'Manual {parts[1].decode()} {duty}% / {str(seconds)+" s" if seconds else "until OFF"}'
 
     def fresh(self, now):
         r = self.last
@@ -310,8 +338,8 @@ class Remote:
             return
         if line == b"STOP":
             self.fixture_off()
-        elif self.fixture_owner is not None:
-            self.note = "Rejected: switch fixture OFF first"
+        elif self.fixture_owner is not None and (self.fixture_owner is not owner or not line.startswith(b"SET ")):
+            self.note = "Rejected: switch fixture OFF before other tests"
             return
         if self.owner is not None and self.owner is not owner:
             if line == b"STOP" and self.fixture_auto:
@@ -334,6 +362,9 @@ class Remote:
         if len(parts[1])!=5 or not parts[1].isdigit():
             return
         mv=int(parts[1])
+        if self.fixture_owner is not None and mv>self.fixture_target_limit(self.fixture.mask):
+            self.note='Rejected: target exceeds manual fixture ceiling'
+            return
         if is_load and (mv<FIRST or mv>LOAD_MAX_MV or not self.last or not load_current_valid(self.last)):
             self.note="Rejected: load ceiling/current measurement"
             return
@@ -390,8 +421,9 @@ class Remote:
     def poll(self, now):
         if self.fixture_owner is not None and (now >= self.fixture_deadline
                 or now-self.fixture_ping >= CLIENT_TIMEOUT or not self.fresh(now)):
+            expired=now >= self.fixture_deadline
             self.fixture_off()
-            self.fixture_note = 'Manual timeout / telemetry lost: OFF'
+            self.fixture_note = 'Manual timer complete: OFF' if expired else 'Manual telemetry/client lost: OFF'
         if self.phase=="STOPPING":
             if now>=self.stop_deadline:
                 self.phase="IDLE"
@@ -435,10 +467,9 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
-        if self.fixture_owner is not None and (gap or not self.fresh(now) or load_guard(row)
-                or row.get('remote_armed') or row['target_mv'] or row['pwm_counts']
-                or not 8000 <= row['out_mv'] <= 10300 or type(row.get('interval_max_mv')) is not int
-                or row['interval_max_mv'] > 10300 or row['current_ma'] > 4000
+        if self.fixture_owner is not None and (gap or not self.fresh(now)
+                or self.fixture_manual_guard(row,self.fixture.mask)
+                or (self.owner is None and (row.get('remote_armed') or row['target_mv'] or row['pwm_counts']))
                 or any(x in row['event'] for x in ('TOUCH_SHORT','TOUCH_LONG'))):
             self.fixture_off()
             self.fixture_note = 'Manual fixture guard: OFF'
@@ -585,6 +616,8 @@ class Remote:
         row['fixture_mask'] = self.fixture.mask if self.fixture_ready() else None
         row['fixture_pwm'] = self.fixture_ready() and self.fixture.pwm is not None
         row['fixture_duty'] = self.fixture.duty if self.fixture_ready() else None
+        row['fixture_hz'] = getattr(self.fixture.pwm,'hz',None) if row['fixture_pwm'] else None
+        row['fixture_manual'] = self.fixture_owner is not None
         row['fixture_auto'] = self.fixture_auto
         row['fixture_note'] = self.fixture_note
         return row

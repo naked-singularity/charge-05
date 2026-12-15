@@ -27,7 +27,14 @@ fi
 if [[ $(cat "$p/enable") != 0 ]]; then
     printf '0\n' > "$p/enable"
 fi
-printf '10000000\n' > "$p/period"
+# Root-owned environment may override the provisional 500 Hz default.
+case "${CHARGE05_PWM_HZ:-500}" in
+    100) period=10000000 ;;
+    500) period=2000000 ;;
+    1000) period=1000000 ;;
+    *) echo "Unsupported CHARGE05_PWM_HZ" >&2; exit 2 ;;
+esac
+printf '%s\n' "$period" > "$p/period"
 if [[ $(cat "$p/polarity") != normal ]]; then
     printf 'normal\n' > "$p/polarity"
 fi

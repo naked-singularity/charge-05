@@ -107,8 +107,9 @@ class FixtureTest(unittest.TestCase):
         fx.set(A,25)
         self.assertEqual(pulses[-1],25)
         self.assertEqual(fx.duty,25)
-        with self.assertRaises(ValueError):
-            fx.set(BOTH,50)
+        fx.set(BOTH,50)
+        self.assertEqual(fx.mask,BOTH)
+        self.assertEqual(pulses[-1],50)
         fx.set(OFF)
         self.assertEqual(self.writes[-1],(0,0,0))
         self.assertEqual(pulses[-1],0)
@@ -164,3 +165,37 @@ class FixtureTest(unittest.TestCase):
         self.assertIn(50,pulses)
         self.assertIn(25,pulses)
         self.assertEqual(pulses[-1],0)
+
+    def test_manual_with_set_both_and_indefinite(self):
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"SET 12000",0)
+        self.r.observe(sample(armed=True),.1)
+        self.r.observe(sample(12000,0,12000,True),.2)
+        self.r.command(self.a,b"FIXTURE BOTH 100 0",.2)
+        self.assertEqual(self.fx.mask,BOTH)
+        for n in range(3,130):
+            now=n/10
+            self.r.command(self.a,b"PING",now)
+            self.r.observe(sample(12000,6500,12000,True),now)
+            self.r.poll(now)
+        self.assertEqual(self.fx.mask,BOTH)
+        self.r.command(self.a,b"SET 13000",13)
+        self.assertEqual(self.r.desired,12000)
+        self.r.command(self.a,b"FIXTURE OFF",13)
+        self.assertEqual(self.fx.mask,OFF)
+        self.assertEqual(self.r.desired,12000)
+
+    def test_manual_timed_with_set_and_guard(self):
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"FIXTURE A 100 2",0)
+        self.r.command(self.a,b"SET 12000",.1)
+        self.r.observe(sample(armed=True,ma=2500),.2)
+        self.r.observe(sample(12000,3500,12000,True),.3)
+        self.assertEqual(self.fx.mask,A)
+        for n in range(4,22):
+            now=n/10
+            self.r.command(self.a,b"PING",now)
+            self.r.observe(sample(12000,3500,12000,True),now)
+            self.r.poll(now)
+        self.assertEqual(self.fx.mask,OFF)
+        self.assertEqual(self.r.desired,12000)

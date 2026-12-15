@@ -9,15 +9,17 @@ OFF, A, B, BOTH = 0, 1, 2, 3
 PINS = (7, 8, 9)  # H3 PA7/PA8/PA9; physical 29/31/33
 
 
-PWM_PERIOD_NS = 10_000_000  # 100 Hz, initial supervised scope qualification only
+PWM_PERIODS = {10_000_000: 100, 2_000_000: 500, 1_000_000: 1000}
 
 
 class HardwarePWM:
     """Linux PWM sysfs: root-owned service helper exports and zeros PWM0."""
     def __init__(self, directory):
         self.directory = Path(directory)
-        if (self.directory / 'period').read_text().strip() != str(PWM_PERIOD_NS):
-            raise ValueError('PWM0 period is not 100 Hz')
+        self.period_ns = int((self.directory / 'period').read_text())
+        if self.period_ns not in PWM_PERIODS:
+            raise ValueError('PWM0 period must be 100, 500 or 1000 Hz')
+        self.hz = PWM_PERIODS[self.period_ns]
         if (self.directory / 'polarity').read_text().strip() != 'normal':
             raise ValueError('PWM0 polarity is not normal')
         if (self.directory / 'enable').read_text().strip() != '1':
@@ -27,7 +29,7 @@ class HardwarePWM:
     def set(self, duty):
         if type(duty) is not int or not 0 <= duty <= 100:
             raise ValueError('invalid PWM duty')
-        (self.directory / 'duty_cycle').write_text(str(PWM_PERIOD_NS*duty//100)+'\n')
+        (self.directory / 'duty_cycle').write_text(str(self.period_ns*duty//100)+'\n')
 
     @classmethod
     def open(cls):
@@ -56,8 +58,8 @@ class Fixture:
             raise ValueError('invalid duty')
         if mask == OFF or duty == 0:
             mask, duty = OFF, 0
-        if mask == BOTH and duty != 100 or self.pwm is None and duty not in (0,100):
-            raise ValueError('fractional PWM requires one selected channel and PWM0')
+        if self.pwm is None and duty not in (0,100):
+            raise ValueError('fractional PWM requires PWM0')
         if mask == self.mask and duty == self.duty:
             return
         try:

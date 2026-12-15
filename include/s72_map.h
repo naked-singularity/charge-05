@@ -34,7 +34,9 @@ static inline void map_idle(MapControl *s,uint16_t mv,uint16_t vdd,uint16_t raw)
     if (mv<8800U || mv>9050U || !start_operating_ok(vdd,raw)) {
         s->qual=0; return;
     }
-    if (!s->qual || voltage_error(mv,s->anchor)>24U) {
+    /* Passive ADC jitter exceeded 24 mV in the 15.12 log. Keep the
+     * absolute idle window, unloaded/VDD gates and 100-loop dwell. */
+    if (!s->qual || voltage_error(mv,s->anchor)>45U) {
         s->anchor=mv; s->qual=1;
     } else if (s->qual<100U) ++s->qual;
 }

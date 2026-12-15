@@ -141,6 +141,17 @@ static void test_map_feedback(void)
     assert(map_ready(&s,10000,8933));
     assert(!map_ready(&s,0,8933));
     assert(map_begin(&s,10000)==2301);
+    map_reset(&s);
+    for (uint8_t n=0;n<100;++n)
+        map_idle(&s,n%2?8969:8935,5080,2048);
+    assert(map_ready(&s,12000,8950));
+    assert(map_begin(&s,12000)==2438);
+    map_reset(&s);
+    for (uint8_t n=0;n<100;++n) map_idle(&s,8950,5080,2100);
+    assert(!map_ready(&s,12000,8950));
+    for (uint8_t n=0;n<100;++n) map_idle(&s,8950,5151,2048);
+    assert(!map_ready(&s,12000,8950));
+    map_begin(&s,10000);
     assert(map_wait(&s,10000,9800,5080,2048)==2);
     assert(!s.qual);
     assert(map_begin(&s,14500)==2535);

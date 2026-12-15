@@ -354,8 +354,16 @@ class Dashboard(QtWidgets.QWidget):
         control.addWidget(self.remote_status,1)
         outer.addLayout(control)
         fixture_bar=QtWidgets.QHBoxLayout()
-        self.fixture_a=QtWidgets.QPushButton("A (10 s)")
-        self.fixture_b=QtWidgets.QPushButton("B (10 s)")
+        self.fixture_a=QtWidgets.QPushButton("A")
+        self.fixture_b=QtWidgets.QPushButton("B")
+        self.fixture_both=QtWidgets.QPushButton("A+B")
+        self.fixture_seconds=QtWidgets.QSpinBox()
+        self.fixture_seconds.setRange(0,86400)
+        self.fixture_seconds.setValue(10)
+        self.fixture_seconds.setSuffix(" s")
+        self.fixture_seconds.setSpecialValueText("Until OFF")
+        self.fixture_seconds.setToolTip("0 = until OFF, while connected and guarded")
+        fixture_bar.addWidget(self.fixture_seconds)
         self.fixture_off=QtWidgets.QPushButton("Loads OFF")
         self.fixture_duty=QtWidgets.QComboBox()
         for duty in (100,75,50,25):
@@ -365,7 +373,7 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_profile=QtWidgets.QPushButton("Profile + GPIO")
         self.fixture_status=QtWidgets.QLabel("GPIO disabled")
         self.fixture_profile.setToolTip("Automatic switched loads; requires GPIO-enabled axon service")
-        for widget in (self.fixture_a,self.fixture_b,self.fixture_off,self.fixture_profile):
+        for widget in (self.fixture_a,self.fixture_b,self.fixture_both,self.fixture_off,self.fixture_profile):
             widget.setEnabled(False)
             fixture_bar.addWidget(widget)
         fixture_bar.addWidget(self.fixture_status,1)
@@ -556,23 +564,29 @@ class Dashboard(QtWidgets.QWidget):
             self.load_prompt.setText(f"Load test {r.get('load_strips')} strip(s) | voltage {r.get('load_voltage_index')}/{r.get('load_voltage_count')} | cycle {r.get('load_cycle')}/3 | {voltage(r.get('load_voltage_mv'))} | {r.get('load_prompt','')}{countdown}")
         fixture_ok=bool(live and r and r.get('fixture_capable'))
         mask=(r or {}).get('fixture_mask')
-        fixture_manual=bool(fixture_ok and capable and idle and not active and not running
-                            and mask==0 and r.get('current_calibrated')
-                            and r.get('current_ma') is not None and abs(r['current_ma'])<=300
-                            and r.get('out_mv') is not None and 8000<=r['out_mv']<=10300)
+        manual_voltage=bool(remote=='ACTIVE' and r and r.get('remote_armed') and r.get('target_mv')
+                            and not profile_active and not running and r.get('test_kind') not in ('load','voltage'))
+        fixture_manual=bool(fixture_ok and capable and (idle and not active or manual_voltage)
+                            and not profile_active and not running
+                            and r.get('current_calibrated') and r.get('current_ma') is not None
+                            and (r.get('fixture_manual') or mask==0 and abs(r['current_ma'])<=300)
+                            and r.get('out_mv') is not None and 8000<=r['out_mv']<= (14500 if manual_voltage else 10300)
+                            and r['target_mv']<=14200)
         pwm_ready=bool(fixture_ok and r.get('fixture_pwm'))
         self.fixture_duty.setEnabled(fixture_manual and pwm_ready)
         if not pwm_ready:
             self.fixture_duty.setCurrentIndex(0)
         self.fixture_a.setEnabled(fixture_manual)
         self.fixture_b.setEnabled(fixture_manual)
+        self.fixture_both.setEnabled(bool(fixture_manual and r['target_mv']<=12000 and r['out_mv']<=12300))
+        self.fixture_seconds.setEnabled(fixture_manual)
         self.fixture_off.setEnabled(fixture_ok)
         self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
         self.fixture_status.setText(('GPIO '+{0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'UNKNOWN')
-                                     +(f" | PWM {r.get('fixture_duty')}% / 100 Hz" if pwm_ready else '')+' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
+                                     +(f" | PWM {r.get('fixture_duty')}% / {r.get('fixture_hz') or 100} Hz" if pwm_ready else '')+' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
         if fixture_ok and mask:
-            for button in (self.set_button,self.auto_button,self.load_button,self.profile_button):
+            for button in (self.auto_button,self.load_button,self.profile_button):
                 button.setEnabled(False)
         self.stop_button.setEnabled(capable or fixture_ok)
         self.archive.setEnabled(self.path is not None and self.archive_job is None and not running and s.tests.raw is None)
@@ -652,16 +666,16 @@ def run_gui(args,path,raw,hold_log=None):
     receiver=Receiver(args,state,raw)
     def send(kind):
         value=round(window.setpoint.value()*1000)
-        if kind in ('FIXTURE A','FIXTURE B','FIXTURE OFF','PROFILE GPIO'):
+        if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH','FIXTURE OFF','PROFILE GPIO'):
             if kind!='FIXTURE OFF':
                 message=('Supervised bench only, no battery/inverter. Verify VGS, isolation, fuses and independent limits first. '
-                         + ('Both strips initially OFF. A, then A+B at 10 V, shed B and qualify A before ramp; then A OFF for tail (100 Hz PWM taper if enabled).'
-                            if kind=='PROFILE GPIO' else 'One channel for at most 10 s at passive output <=10.3 V. Verify physical wiring and rating.'))
+                         + ('Both strips initially OFF. A, then A+B at 10 V, shed B and qualify A before ramp; then A OFF for tail (PWM taper if enabled).'
+                            if kind=='PROFILE GPIO' else 'Selected load for the configured duration (0 = until OFF). A+B limited to 12 V, single to 14.2 V; instantaneous current/power limits apply. Verify physical wiring and rating.'))
                 if QtWidgets.QMessageBox.question(window,'Load fixture',message,
                         QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                         QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
                     return
-            text=(kind+' '+str(window.fixture_duty.currentData()) if kind in ('FIXTURE A','FIXTURE B') and (receiver.state.row or {}).get('fixture_pwm') else kind)
+            text=(f"{kind} {window.fixture_duty.currentData() if (receiver.state.row or {}).get('fixture_pwm') else 100} {window.fixture_seconds.value()}" if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH') else kind)
         elif kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
                 'Resistive test load only. No battery or inverter. Start with BOTH strips disconnected. At 10 V follow prompts to connect one strip, then the second. Never add a second strip at 14.2 V. Remove one in BULK, keep one through minimum absorption, then remove the last to test tail. STOP is not a disconnect.',
@@ -691,6 +705,7 @@ def run_gui(args,path,raw,hold_log=None):
     window.stop_button.clicked.connect(lambda:send('STOP'))
     window.fixture_a.clicked.connect(lambda:send('FIXTURE A'))
     window.fixture_b.clicked.connect(lambda:send('FIXTURE B'))
+    window.fixture_both.clicked.connect(lambda:send('FIXTURE BOTH'))
     window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
     window.fixture_profile.clicked.connect(lambda:send('PROFILE GPIO'))
     def rotate():
