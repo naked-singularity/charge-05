@@ -250,3 +250,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [Manual PWM retest](measurements/2026-12-15-manual-pwm-retest.md) records stable 100% short tests, fractional sample aliasing and failed startup assist. New host regression cases manual SET coexistence, duration and BOTH; C test idle noise qualification. New PWM frequency and firmware build unqualified physically; check CI exact head.
 
 15.12: Empty archive after update confirms no recorded samples, not proof of UART electrical failure. Added RxHealth unit regression for no bytes vs invalid frames and recovery. No hardware fix or actual axon execution claimed.
+
+15.12: [500Hz retest](measurements/2026-12-15-manual-pwm-500hz.md) confirms restored map seed and manual BOTH; fractional measured currents fail proportional reference, actual waveform/mean unknown. Added offline virtual battery model tests; CI pending, not physical validation. End archive active SET12V, no STOP capture.

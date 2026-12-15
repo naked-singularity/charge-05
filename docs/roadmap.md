@@ -16,3 +16,5 @@ FB milestone accepted 13.12, [intermediate baseline](rev.2/fb-intermediate-basel
 15.12 isolated axon experiment: qualify migrated UART3 and PWM0 with no load, then single strip low-voltage scope/current/thermal test; only then supervised tapered profile. Preserve discrete baseline and local safety limits. No production battery permission.
 
 15.12: PWM first cycle blocks further automatic PWM qualification: confirm static100% EN/IN/VGS/driver supply and independent load current, scope fractional duty and current sampling, compare static PA9 baseline. Then discuss independent battery-surrogate algorithm, not profile-driven taper. No change to charge thresholds.
+
+15.12: [Independent surrogate model](rev.2/virtual-battery-model.md) offline implemented. Physical integration/1kHz conditional on gate waveform, independent interval mean current and power/thermal qualification; no charge-policy coupling. No hardware or firmware changes.

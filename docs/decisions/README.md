@@ -114,3 +114,5 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 | ADR-0060 | [Adaptive supervisor charge profile](0060-adaptive-supervisor-charge-profile.md) | implemented bench experiment; battery sensing and physical validation open |
 
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.
+
+| ADR-0061 | [Independent charge-only battery surrogate](0061-independent-battery-surrogate.md) | offline implementation; PWM qualification and live adapter pending |
