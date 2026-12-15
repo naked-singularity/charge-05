@@ -61,3 +61,6 @@
 13.12: [ADR-0047](../decisions/0047-s72-host-autotest-uart.md) host autotest and hardware RX. [Physical gate](uart-remote-control.md). Before CC/CV reassess Flash headroom without weakening protection or v5 behavior.
 
 13.12: current FB intermediate checkpoint accepted, see [baseline](fb-intermediate-baseline.md); user wants a separate tuning session before charger logic. No mandatory repeat of accepted tests.
+
+
+15.12 — [MVP power/safety candidate](mvp-power-safety.md): design review on feature/mvp-power-safety, pending user approval before schematic/netlist/ADR change. Before first real battery: reverse blocking, DC manual disconnect, independent bounded voltage/current and fault release, calibrated complete charger, thermal/wiring gates; first test on single healthy battery without inverter. Future ideal diode/back-to-back, reverse-polarity electronics, e-fuse, precision redundant OCP/OVP, UVLO/standby, auto-resume, total current/inverter integration and scaling remain backlog. 105W project ceiling, not continuous rating. No new hardware authorization.
