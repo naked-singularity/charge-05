@@ -269,7 +269,9 @@ class Remote:
         self.pwm_scan = None
         self.fixture_off()
         # A GPIO error is never a successful completion.
-        done = done and self.fixture_ready() and self.fixture.mask == OFF
+        if done and (not self.fixture_ready() or self.fixture.mask != OFF):
+            reason='PWM scan: final GPIO OFF failed'
+            done=False
         self.auto_state = 'DONE' if done else 'FAILED'
         self.events.append('TEST_END')
         self.note = reason if not done else 'PWM acquisition test complete; loads OFF'

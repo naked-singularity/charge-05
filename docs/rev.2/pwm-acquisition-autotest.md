@@ -14,3 +14,5 @@ pio run -t upload
 ./monitor/run
 ```
 Verify ordinary v4, passive IDLE, valid current, OFF. Select PWM autotest, confirm supervised conditions, let sequence finish. ZIP path displayed in monitor. Send ZIP for analysis. Before new measurement algorithm: compare settled stage means, raw distribution/alias, static drift, low-duty monotonicity, prior v6 full-period means, VDD/voltage and fault/sequence. No production correction/averaging implemented yet; next steps based on actual report, preserve fast protection and timing. Existing diagnostic variants remain unchanged. CI pending; physical test not performed by assistant.
+
+Follow-up: local report interruption requests STOP if fresh terminal OFF is not available; automatic archive records confirmation only from fresh post-STOP telemetry, or explicitly unconfirmed on disconnect/timeout. Recording failure requests STOP and closing the monitor does not treat stale pre-close data as confirmed OFF.

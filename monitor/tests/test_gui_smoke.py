@@ -341,6 +341,48 @@ class GUI(unittest.TestCase):
                 w.archive_pool.shutdown()
                 w.close()
 
+    def test_interrupted_autotest_sends_stop_and_waits_for_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/'session'
+            folder.mkdir()
+            path=folder/'run.jsonl'
+            args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+            s=LiveState(path=path)
+            w=Dashboard(args,s,path)
+            sent=[]
+            def stop():
+                sent.append('STOP')
+                return True
+            try:
+                with path.open('wb',buffering=0) as raw:
+                    now=time.monotonic()
+                    s.link(True,'connected')
+                    w.begin_auto('PWMTEST',now)
+                    s.ingest(row(1,test_state='RUNNING',test_kind='pwm',event=['TEST_START'],
+                                 target_mv=0,pwm_counts=0,fixture_mask=1),now,raw)
+                    w.advance_auto(now,stop)
+                    s.ingest(b'invalid\n',now+.1,raw)
+                    w.advance_auto(now+.1,stop)
+                    self.assertEqual(sent,['STOP'])
+                    self.assertIsNotNone(w.auto_run)
+                    self.assertIsNone(w.archive_job)
+                    w.advance_auto(now+.2,stop)
+                    self.assertEqual(sent,['STOP'])
+                    s.ingest(row(2,test_state='FAILED',test_kind='pwm',event=['TEST_END'],
+                                 target_mv=0,pwm_counts=0,fixture_mask=0,remote_host='IDLE'),now+.3,raw)
+                    w.advance_auto(now+.3,stop)
+                    self.assertIsNone(w.auto_run)
+                    summary=json.loads(next(folder.glob('*-launch.summary.json')).read_text())
+                    self.assertEqual(summary['status'],'INTERRUPTED')
+                    self.assertTrue(summary['passive_off_confirmed'])
+                w.archive_job.result(timeout=5)
+                with patch.object(QtWidgets.QMessageBox,'information'):
+                    w.check_archive()
+            finally:
+                w.archive_pool.shutdown()
+                w.close()
+
     def test_reset_without_recording(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()

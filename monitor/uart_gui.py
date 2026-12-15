@@ -503,9 +503,10 @@ class Dashboard(QtWidgets.QWidget):
     def begin_auto(self, text, now):
         self.state.test_result=None
         self.state.test_running=False
-        self.auto_run=dict(command=text, start=now, seen=False, terminal=None)
+        self.auto_run=dict(command=text, start=now, seen=False, terminal=None,
+                           stop_at=None, result=None)
 
-    def advance_auto(self, now):
+    def advance_auto(self, now, stop=None):
         run=self.auto_run
         if run is None:
             return
@@ -515,6 +516,7 @@ class Dashboard(QtWidgets.QWidget):
             run['seen']=True
         if s.test_result is not None and run['terminal'] is None:
             run['terminal']=now
+            run['result']=s.test_result
         if run['terminal'] is None and (s.health(now)!='LIVE' or
                 (not run['seen'] and now-run['start']>=4)):
             # A newly rotated session initially has no sample. Allow the
@@ -525,18 +527,29 @@ class Dashboard(QtWidgets.QWidget):
             s.tests.finish(reason)
             s.remember_test_result('INTERRUPTED',reason,s.row)
             run['terminal']=now
+            run['result']=s.test_result
         if run['terminal'] is None:
             return
         # Include final idle/OFF evidence when available. Bound the wait on
         # a fault or disconnected device; do not claim a confirmed stop.
-        safe=(s.health(now)=='LIVE' and not r.get('target_mv') and not r.get('pwm_counts')
-              and not r.get('remote_armed') and r.get('fixture_mask',0) in (0,None)
+        fixture_test=run['command'] in ('PWMTEST','PROFILE GPIO')
+        safe=(s.health(now)=='LIVE' and not r.get('boot') and r.get('fault')=='NONE'
+              and not r.get('target_mv') and not r.get('pwm_counts')
+              and not r.get('remote_armed')
+              and (r.get('fixture_mask')==0 if fixture_test else r.get('fixture_mask') in (0,None))
+              and r.get('test_state')!='RUNNING'
               and r.get('remote_host') not in ('ARMING','ACTIVE','STOPPING'))
+        result=run['result'] or s.test_result or ('INTERRUPTED','No terminal result','')
+        if result[0]!='DONE' and not safe and run['stop_at'] is None and stop is not None:
+            run['stop_at']=now
+            if not stop():
+                s.log('Autotest abort STOP not sent; check physical load','warn')
+        if run['stop_at'] is not None:
+            safe=bool(safe and s.last is not None and s.last>run['stop_at'])
         if not safe and now-run['terminal']<2:
             return
         s.tests.finish('interrupted' if not safe else 'terminal')
         stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
-        result=s.test_result or ('INTERRUPTED','No terminal result','')
         try:
             self.path.with_name(self.path.stem+'-'+stamp+'-launch.summary.json').write_text(
                 json.dumps(dict(command=run['command'],status=result[0],reason=result[1],
@@ -842,8 +855,9 @@ def run_gui(args,path,raw,hold_log=None):
     def tick():
         try:
             receiver.tick()
-            window.advance_auto(time.monotonic())
+            window.advance_auto(time.monotonic(),lambda:receiver.command('STOP'))
         except OSError as exc:
+            receiver.command('STOP')
             timer.stop()
             QtWidgets.QMessageBox.critical(window,"Recording failed",str(exc))
             window.close()
@@ -860,6 +874,8 @@ def run_gui(args,path,raw,hold_log=None):
         timer.stop()
         display.stop()
         receiver.close()
+        receiver.state.connected=False
+        receiver.state.last=None
         # A requested test must leave a report even if the operator closes
         # the window. Client loss stops axon; physical OFF is unconfirmed.
         if window.auto_run is not None:
