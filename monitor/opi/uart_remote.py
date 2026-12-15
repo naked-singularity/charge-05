@@ -214,6 +214,112 @@ class Remote:
         self.fixture_deadline = self.fixture_ping = 0.
         self.fixture_note = ''
         self.fixture_taper_since = None
+        # Dedicated passive acquisition test; no MCU ARM/SET.
+        self.pwm_scan = None
+        self.pwm_scan_fields = {}
+
+    def pwm_scan_ready(self, now):
+        r = self.last
+        return bool(self.fixture_ready() and self.fixture.pwm is not None
+                    and getattr(self.fixture.pwm, 'hz', None) == 500
+                    and self.phase == 'IDLE' and self.owner is None
+                    and self.fixture_owner is None and not self.fixture_auto
+                    and self.pwm_scan is None and self.fixture.mask == OFF
+                    and r and r.get('wire_version') in (4, 6)
+                    and self.fixture_fresh(now) and r.get('adc_calibrated')
+                    and not r.get('remote_armed') and not r['target_mv'] and not r['pwm_counts']
+                    and r['mode'] == 'IDLE' and abs(r.get('current_ma') or 0) <= LOAD_OFF_MA
+                    and not self.fixture_manual_guard(r, A))
+
+    def start_pwm_scan(self, owner, now):
+        if not self.pwm_scan_ready(now):
+            self.note = 'Rejected: PWM scan needs passive calibrated v4/v6, OFF, 500 Hz'
+            return
+        # Short supervised load steps; 5s OFF between every ON. Repeated
+        # 50/100% quantify drift. Low duties explore tail/dead-zone, not
+        # new operating power: one channel only at passive output.
+        steps = [(OFF, 0, 5)]
+        for mask in (A, B):
+            for duty in (100, 75, 50, 25, 10, 5, 1, 50, 100):
+                steps.extend(((mask, duty, 10), (OFF, 0, 5)))
+        self.pwm_scan = dict(owner=owner, ping=now, steps=steps, index=0,
+                             deadline=now+steps[0][2], version=self.last['wire_version'])
+        self.pwm_scan_fields = {}
+        self.test_kind, self.auto_state = 'pwm', 'RUNNING'
+        self.events = ['TEST_START']
+        self.note = 'Passive PWM acquisition test'
+        self.update_pwm_scan_fields(now)
+
+    def update_pwm_scan_fields(self, now):
+        scan = self.pwm_scan
+        if scan is None:
+            return
+        mask, duty, duration = scan['steps'][scan['index']]
+        self.pwm_scan_fields = dict(pwm_test_index=scan['index']+1,
+            pwm_test_count=len(scan['steps']), pwm_test_mask=mask,
+            pwm_test_duty=duty, pwm_test_duration_s=duration,
+            pwm_test_remaining_s=round(max(0,scan['deadline']-now),3))
+        self.fixture_note = (f"PWM scan {scan['index']+1}/{len(scan['steps'])}: "
+                             f"{ {OFF:'OFF', A:'A', B:'B'}[mask]} {duty}%")
+
+    def finish_pwm_scan(self, reason, now, done=False):
+        if self.pwm_scan is None:
+            return
+        self.update_pwm_scan_fields(now)
+        self.pwm_scan = None
+        self.fixture_off()
+        # A GPIO error is never a successful completion.
+        done = done and self.fixture_ready() and self.fixture.mask == OFF
+        self.auto_state = 'DONE' if done else 'FAILED'
+        self.events.append('TEST_END')
+        self.note = reason if not done else 'PWM acquisition test complete; loads OFF'
+        self.fixture_note = self.note
+
+    def pwm_scan_guard(self, row, now):
+        scan = self.pwm_scan
+        if scan is None:
+            return None
+        if (not self.fixture_ready() or self.fixture.pwm is None
+                or getattr(self.fixture.pwm,'hz',None)!=500
+                or not self.fixture_fresh(now)
+                or row.get('wire_version') != scan['version']
+                or row.get('remote_armed') or row['target_mv'] or row['pwm_counts']
+                or row['mode']!='IDLE'
+                or any(x in row['event'] for x in ('TOUCH_SHORT','TOUCH_LONG'))):
+            return 'PWM scan: lost passive mode, telemetry or fixture'
+        return self.fixture_manual_guard(row, self.fixture.mask or A)
+
+    def poll_pwm_scan(self, now):
+        scan = self.pwm_scan
+        if scan is None:
+            return
+        if now-scan['ping']>=CLIENT_TIMEOUT:
+            self.finish_pwm_scan('PWM scan: client timeout',now)
+            return
+        reason=self.pwm_scan_guard(self.last,now)
+        if reason:
+            self.finish_pwm_scan(reason,now)
+            return
+        if now>=scan['deadline']:
+            index=scan['index']+1
+            if index==len(scan['steps']):
+                if abs(self.last['current_ma'])>LOAD_OFF_MA:
+                    self.finish_pwm_scan('PWM scan: final OFF current not qualified',now)
+                else:
+                    self.finish_pwm_scan('PWM scan complete',now,done=True)
+                return
+            mask,duty,duration=scan['steps'][index]
+            if mask and (self.fixture.mask!=OFF or abs(self.last['current_ma'])>LOAD_OFF_MA):
+                self.finish_pwm_scan('PWM scan: OFF current not qualified',now)
+                return
+            try:
+                self.fixture.set(mask,duty)
+            except (OSError,RuntimeError,ValueError) as exc:
+                self.finish_pwm_scan('PWM scan GPIO failure: '+str(exc),now)
+                return
+            scan['index'],scan['deadline']=index,now+duration
+            self.events.append('PWM_TEST_STAGE')
+        self.update_pwm_scan_fields(now)
 
     def fixture_ready(self):
         return self.fixture is not None and not self.fixture.failed and not self.fixture.closed
@@ -337,6 +443,8 @@ class Remote:
             self.tx(STOP, now)
 
     def disconnect(self, owner, now):
+        if self.pwm_scan is not None and owner is self.pwm_scan['owner']:
+            self.finish_pwm_scan('PWM scan: client disconnected',now)
         if owner is self.fixture_owner:
             self.fixture_off()
             self.fixture_note = 'Manual client disconnected'
@@ -344,6 +452,15 @@ class Remote:
             self.finish("Controlling client disconnected", now)
 
     def command(self, owner, line, now):
+        if self.pwm_scan is not None:
+            if line == b"PING" and self.pwm_scan['owner'] is owner:
+                self.pwm_scan['ping']=now
+            elif line in (b"STOP",b"FIXTURE OFF"):
+                self.finish_pwm_scan('Operator STOP',now)
+            return
+        if line == b"PWMTEST":
+            self.start_pwm_scan(owner,now)
+            return
         if line == b"PING":
             if self.fixture_owner is owner:
                 self.fixture_ping = now
@@ -428,15 +545,19 @@ class Remote:
         self.load=LoadTest(int(parts[2]),mv,now) if is_load else None
         self.load_fields={}
         self.load_tx_start=self.tx_errors
-        self.test_kind="load" if is_load else "voltage" if self.stages is not None else None
+        self.pwm_scan_fields={}
+        self.test_kind="load" if is_load else "voltage" if self.stages is not None else "profile" if is_profile else None
         self.desired=0 if is_load else first if self.stages is not None else mv
-        self.auto_state="RUNNING" if self.stages is not None or is_load else None
+        self.auto_state="RUNNING" if self.stages is not None or is_load or is_profile else None
         if self.auto_state=="RUNNING":
             self.events.append("TEST_START")
         self.note = "Arming remote controller"
         self.tx(ARM, now)
 
     def poll(self, now):
+        if self.pwm_scan is not None:
+            self.poll_pwm_scan(now)
+            return
         if self.fixture_owner is not None and (now >= self.fixture_deadline
                 or now-self.fixture_ping >= CLIENT_TIMEOUT or not self.fixture_fresh(now)):
             expired=now >= self.fixture_deadline
@@ -485,6 +606,10 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
+        if self.pwm_scan is not None:
+            reason = 'PWM scan: telemetry gap' if gap else self.pwm_scan_guard(row,now)
+            if reason:
+                self.finish_pwm_scan(reason,now)
         if self.fixture_owner is not None and (gap or not self.fixture_fresh(now)
                 or self.fixture_manual_guard(row,self.fixture.mask)
                 or (self.owner is None and (row.get('remote_armed') or row['target_mv'] or row['pwm_counts']))
@@ -623,10 +748,15 @@ class Remote:
             row["remote_ping_count"]=self.ping_count
             row["remote_client_age_s"]=round(now-self.last_client,3) if self.owner is not None else None
             row["remote_timeout_detail"]=self.timeout_detail
-            if self.auto_state is not None:
-                row["test_state"],row["test_source"]=self.auto_state,"opi"
-                row["event"]=row["event"]+self.events
-                self.events=[]
+        if self.test_kind=='pwm':
+            row.update(self.pwm_scan_fields)
+            row['test_kind']='pwm'
+            row['remote_note']=self.note
+        if self.auto_state is not None and (row.get('remote_capable') or self.test_kind=='pwm'):
+            row["test_state"],row["test_source"]=self.auto_state,"opi"
+            row["event"]=row["event"]+self.events
+            self.events=[]
+        row['pwm_test_capable']=self.pwm_scan_ready(now)
         return self.fixture_fields(row)
 
     def fixture_fields(self, row):

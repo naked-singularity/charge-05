@@ -163,6 +163,64 @@ class FixtureTest(unittest.TestCase):
         self.r.command(self.a,b"FIXTURE A 50 10",0)
         self.assertEqual(self.r.fixture.mask,OFF)
 
+    def test_passive_pwm_scan_sequence(self):
+        class PWM:
+            hz=500
+            def set(self,duty): pass
+        self.r.fixture=Fixture(lambda *v:None,pwm=PWM())
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"PWMTEST",0)
+        self.assertIsNotNone(self.r.pwm_scan)
+        self.assertIsNone(self.r.owner)
+        seen=[]
+        for n in range(1,2901):
+            now=n/10
+            self.r.command(self.a,b"PING",now)
+            mask=self.r.fixture.mask
+            duty=self.r.fixture.duty
+            row=self.r.observe(sample(ma=round(2800*duty/100) if mask else 0),now)
+            if 'TEST_START' in row['event']:
+                self.assertEqual(row['test_kind'],'pwm')
+            self.r.poll(now)
+            if self.r.fixture.mask and (self.r.fixture.mask,self.r.fixture.duty) not in seen:
+                seen.append((self.r.fixture.mask,self.r.fixture.duty))
+            self.assertIsNone(self.r.owner)
+            if self.r.pwm_scan is None:
+                break
+        self.assertEqual(self.r.auto_state,'DONE')
+        self.assertEqual(self.r.fixture.mask,OFF)
+        self.assertEqual(seen,[(m,d) for m in (A,B) for d in (100,75,50,25,10,5,1)])
+        end=self.r.observe(sample(),now+.01)
+        self.assertIn('TEST_END',end['event'])
+
+    def test_pwm_scan_stop_and_loss(self):
+        class PWM:
+            hz=500
+            def set(self,duty): pass
+        for cause in ('stop','off','disconnect','gap','fault','timeout','button','voltage'):
+            self.r=Remote(lambda _:True,fixture=Fixture(lambda *v:None,pwm=PWM()))
+            self.r.observe(sample(),0)
+            self.r.command(self.a,b"PWMTEST",0)
+            for n in range(1,52):
+                now=n/10
+                self.r.command(self.a,b"PING",now)
+                self.r.observe(sample(),now)
+                self.r.poll(now)
+            self.assertEqual(self.r.fixture.mask,A)
+            self.r.command(object(),b"SET 12000",now)
+            self.assertIsNone(self.r.owner)
+            if cause=='stop': self.r.command(object(),b"STOP",now)
+            elif cause=='off': self.r.command(object(),b"FIXTURE OFF",now)
+            elif cause=='disconnect': self.r.disconnect(self.a,now)
+            elif cause=='gap': self.r.observe(dict(sample(),seq_gap=1),now+.1)
+            elif cause=='fault': self.r.observe(dict(sample(),fault='ADC'),now+.1)
+            elif cause=='timeout': self.r.poll(now+2)
+            elif cause=='button': self.r.observe(dict(sample(),event=['TOUCH_LONG']),now+.1)
+            else: self.r.observe(sample(10400),now+.1)
+            self.assertEqual(self.r.fixture.mask,OFF,cause)
+            self.assertIsNone(self.r.pwm_scan,cause)
+            self.assertEqual(self.r.auto_state,'FAILED',cause)
+
     def test_manual_pwm_command(self):
         class PWM:
             def set(self,duty): pass

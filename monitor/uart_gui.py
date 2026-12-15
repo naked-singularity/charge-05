@@ -1,5 +1,6 @@
 """Unified Qt monitor. One TCP connection; shared reports, control and parser."""
 import time
+import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -221,6 +222,7 @@ class Dashboard(QtWidgets.QWidget):
         self.last_event=0
         self.skip_voltage_warning=False
         self.archive_job=None
+        self.auto_run=None
         self.archive_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='report-zip')
         self.setWindowTitle("Charge-05 · S72 monitor")
         self.resize(1320,740)
@@ -371,11 +373,15 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_duty.setEnabled(False)
         fixture_bar.addWidget(self.fixture_duty)
         self.fixture_profile=QtWidgets.QPushButton("Profile + GPIO")
+        self.pwm_test=QtWidgets.QPushButton("PWM autotest")
+        self.pwm_test.setEnabled(False)
+        self.pwm_test.setToolTip("Passive A/B current characterization at 500 Hz")
         self.fixture_status=QtWidgets.QLabel("GPIO disabled")
         self.fixture_profile.setToolTip("Automatic switched loads; requires GPIO-enabled axon service")
         for widget in (self.fixture_a,self.fixture_b,self.fixture_both,self.fixture_off,self.fixture_profile):
             widget.setEnabled(False)
             fixture_bar.addWidget(widget)
+        fixture_bar.addWidget(self.pwm_test)
         fixture_bar.addWidget(self.fixture_status,1)
         outer.addLayout(fixture_bar)
         self.load_prompt=QtWidgets.QLabel()
@@ -401,6 +407,10 @@ class Dashboard(QtWidgets.QWidget):
         self.session.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
         self.session.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         footer.addWidget(self.session,1)
+        self.keep_session=QtWidgets.QCheckBox("Keep current session")
+        self.keep_session.setChecked(False)
+        self.keep_session.setToolTip("Autotests create a new recording by default; checked: append to this session. ZIP is automatic.")
+        footer.addWidget(self.keep_session)
         self.new_session_button=QtWidgets.QPushButton("New session")
         self.new_session_button.setToolTip("Finish current reports, clear graphs and start a new recording; MCU unchanged")
         footer.addWidget(self.new_session_button)
@@ -471,8 +481,13 @@ class Dashboard(QtWidgets.QWidget):
         return accepted
 
     def save_archive(self):
-        if self.path is None or self.archive_job is not None or self.state.tests.raw is not None or (self.state.row or {}).get('test_state')=='RUNNING':
+        if self.auto_run is not None or self.state.tests.raw is not None or (self.state.row or {}).get('test_state')=='RUNNING':
             return
+        self.queue_archive()
+
+    def queue_archive(self):
+        if self.path is None or self.archive_job is not None:
+            return False
         try:
             files=snapshot_session(self.path)
             stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
@@ -480,8 +495,56 @@ class Dashboard(QtWidgets.QWidget):
             self.archive_job=self.archive_pool.submit(export_session,self.path,dest,files)
             self.archive.setEnabled(False)
             self.archive.setText('Exporting...')
+            return True
         except (OSError,ValueError) as exc:
             QtWidgets.QMessageBox.critical(self,'Cannot export ZIP',str(exc))
+            return False
+
+    def begin_auto(self, text, now):
+        self.state.test_result=None
+        self.state.test_running=False
+        self.auto_run=dict(command=text, start=now, seen=False, terminal=None)
+
+    def advance_auto(self, now):
+        run=self.auto_run
+        if run is None:
+            return
+        s=self.state
+        r=s.row or {}
+        if s.test_running:
+            run['seen']=True
+        if s.test_result is not None and run['terminal'] is None:
+            run['terminal']=now
+        if run['terminal'] is None and (s.health(now)!='LIVE' or
+                (not run['seen'] and now-run['start']>=4)):
+            # A newly rotated session initially has no sample. Allow the
+            # normal start acknowledgement interval before declaring loss.
+            if not run['seen'] and now-run['start']<4:
+                return
+            reason='Connection/telemetry lost' if run['seen'] else 'No TEST_START acknowledgement'
+            s.tests.finish(reason)
+            s.remember_test_result('INTERRUPTED',reason,s.row)
+            run['terminal']=now
+        if run['terminal'] is None:
+            return
+        # Include final idle/OFF evidence when available. Bound the wait on
+        # a fault or disconnected device; do not claim a confirmed stop.
+        safe=(s.health(now)=='LIVE' and not r.get('target_mv') and not r.get('pwm_counts')
+              and not r.get('remote_armed') and r.get('fixture_mask',0) in (0,None)
+              and r.get('remote_host') not in ('ARMING','ACTIVE','STOPPING'))
+        if not safe and now-run['terminal']<2:
+            return
+        s.tests.finish('interrupted' if not safe else 'terminal')
+        stamp=QtCore.QDateTime.currentDateTime().toString('yyyyMMdd-HHmmss-zzz')
+        result=s.test_result or ('INTERRUPTED','No terminal result','')
+        try:
+            self.path.with_name(self.path.stem+'-'+stamp+'-launch.summary.json').write_text(
+                json.dumps(dict(command=run['command'],status=result[0],reason=result[1],
+                                passive_off_confirmed=safe),indent=2)+'\n')
+        except OSError as exc:
+            s.log('Autotest launch summary failed: '+str(exc),'warn')
+        self.auto_run=None
+        self.queue_archive()
 
     def check_archive(self):
         job=self.archive_job
@@ -589,11 +652,21 @@ class Dashboard(QtWidgets.QWidget):
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
         self.fixture_status.setText(('GPIO '+{0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'UNKNOWN')
                                      +(f" | PWM {r.get('fixture_duty')}% / {r.get('fixture_hz') or 100} Hz" if pwm_ready else '')+' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
+        self.pwm_test.setEnabled(bool(live and r and r.get('pwm_test_capable')
+                                     and self.path is not None and not running))
         if fixture_ok and mask:
-            for button in (self.auto_button,self.load_button,self.profile_button):
+            for button in (self.auto_button,self.load_button,self.profile_button,self.pwm_test):
                 button.setEnabled(False)
-        self.stop_button.setEnabled(capable or fixture_ok)
-        self.archive.setEnabled(self.path is not None and self.archive_job is None and not running and s.tests.raw is None)
+        self.stop_button.setEnabled(capable or fixture_ok or self.auto_run is not None)
+        busy=self.auto_run is not None or self.archive_job is not None
+        self.new_session_button.setEnabled(not busy and not running)
+        self.keep_session.setEnabled(not busy and not running)
+        if busy:
+            for button in (self.auto_button,self.load_button,self.profile_button,
+                           self.fixture_profile,self.pwm_test,self.set_button,
+                           self.fixture_a,self.fixture_b,self.fixture_both):
+                button.setEnabled(False)
+        self.archive.setEnabled(self.path is not None and not busy and not running and s.tests.raw is None)
         reason=('Waiting for fresh compatible telemetry' if not capable else
                 'Autotest running: STOP first' if running else
                 'Waiting for ARM/STOP confirmation' if remote in ('ARMING','STOPPING') else
@@ -685,6 +758,13 @@ def run_gui(args,path,raw,hold_log=None):
                         QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
                     return
             text=(f"{kind} {window.fixture_duty.currentData() if (receiver.state.row or {}).get('fixture_pwm') else 100} {window.fixture_seconds.value()}" if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH') else kind)
+        elif kind=='PWMTEST':
+            if QtWidgets.QMessageBox.question(window,'PWM acquisition autotest',
+                'Supervised passive 500 Hz test, one fused heating strip at a time, both 10k G–S, 225 capacitor removed. OFF between steps. Includes low duty and repeated 50/100% references. Independent physical limits required; no battery/inverter. About 4.6 minutes.',
+                QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
+                QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
+                return
+            text=kind
         elif kind=='PROFILE':
             answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
                 'Resistive test load only. No battery or inverter. Start with BOTH strips disconnected. At 10 V follow prompts to connect one strip, then the second. Never add a second strip at 14.2 V. Remove one in BULK, keep one through minimum absorption, then remove the last to test tail. STOP is not a disconnect.',
@@ -703,7 +783,28 @@ def run_gui(args,path,raw,hold_log=None):
             if kind!='STOP' and not window.confirm_voltage(kind,value):
                 return
             text=kind if kind=='STOP' else f'{kind} {value}'
+        auto=kind in ('AUTO','LOAD','PROFILE','PROFILE GPIO','PWMTEST')
+        if auto:
+            r=receiver.state.row or {}
+            if (window.path is None or window.auto_run is not None or window.archive_job is not None
+                    or receiver.state.health(time.monotonic())!='LIVE'
+                    or r.get('test_state')=='RUNNING' or r.get('fixture_mask',0) not in (0,None)
+                    or r.get('remote_host') in ('ARMING','ACTIVE','STOPPING')
+                    or r.get('remote_armed') or r.get('target_mv') or r.get('pwm_counts')):
+                QtWidgets.QMessageBox.warning(window,'Autotest not started','Requires idle controller, loads OFF and recording')
+                return
+            if not window.keep_session.isChecked():
+                try:
+                    new,new_path=receiver.new_session()
+                except OSError as exc:
+                    QtWidgets.QMessageBox.critical(window,'Cannot create session',str(exc))
+                    return
+                window.replace_session(new,new_path)
+                print(f"Session directory: {new_path.parent}",flush=True)
+            window.begin_auto(text,time.monotonic())
         if not receiver.command(text):
+            if auto:
+                receiver.state.remember_test_result('INTERRUPTED','Command not sent',receiver.state.row)
             QtWidgets.QMessageBox.warning(window,'Command not sent','UART bridge is disconnected')
         else:
             receiver.state.log('Requested: '+text,'event')
@@ -717,6 +818,7 @@ def run_gui(args,path,raw,hold_log=None):
     window.fixture_both.clicked.connect(lambda:send('FIXTURE BOTH'))
     window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
     window.fixture_profile.clicked.connect(lambda:send('PROFILE GPIO'))
+    window.pwm_test.clicked.connect(lambda:send('PWMTEST'))
     def rotate():
         if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
             QtWidgets.QMessageBox.warning(window,'Remote active','Stop remote control before rotating session.')
@@ -740,6 +842,7 @@ def run_gui(args,path,raw,hold_log=None):
     def tick():
         try:
             receiver.tick()
+            window.advance_auto(time.monotonic())
         except OSError as exc:
             timer.stop()
             QtWidgets.QMessageBox.critical(window,"Recording failed",str(exc))
@@ -757,4 +860,11 @@ def run_gui(args,path,raw,hold_log=None):
         timer.stop()
         display.stop()
         receiver.close()
-        window.archive_pool.shutdown(wait=False)
+        # A requested test must leave a report even if the operator closes
+        # the window. Client loss stops axon; physical OFF is unconfirmed.
+        if window.auto_run is not None:
+            if receiver.state.test_result is None:
+                receiver.state.remember_test_result('INTERRUPTED','Monitor closed',receiver.state.row)
+            window.auto_run['terminal']=time.monotonic()-3
+            window.advance_auto(time.monotonic())
+        window.archive_pool.shutdown(wait=True)

@@ -306,6 +306,41 @@ class GUI(unittest.TestCase):
             w.archive_pool.shutdown()
             w.close()
 
+    def test_automatic_archive_lifecycle(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            folder=root/'session'
+            folder.mkdir()
+            path=folder/'run.jsonl'
+            args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+            s=LiveState(path=path)
+            w=Dashboard(args,s,path)
+            try:
+                self.assertFalse(w.keep_session.isChecked())
+                with path.open('wb',buffering=0) as raw:
+                    s.link(True,'connected')
+                    now=time.monotonic()
+                    w.begin_auto('PWMTEST',now)
+                    s.ingest(row(1,test_state='RUNNING',test_kind='pwm',event=['TEST_START']),now,raw)
+                    w.advance_auto(now)
+                    self.assertTrue(w.auto_run['seen'])
+                    s.ingest(row(2,test_state='DONE',test_kind='pwm',event=['TEST_END'],
+                                 target_mv=0,pwm_counts=0,fixture_mask=0,remote_host='IDLE'),now+.1,raw)
+                    w.advance_auto(now+.1)
+                self.assertIsNone(w.auto_run)
+                self.assertIsNotNone(w.archive_job)
+                saved=w.archive_job.result(timeout=5)
+                with zipfile.ZipFile(saved) as z:
+                    self.assertIn('run.jsonl',z.namelist())
+                    self.assertTrue(any(n.endswith('-pwm.summary.json') for n in z.namelist()))
+                    self.assertTrue(any(n.endswith('-launch.summary.json') for n in z.namelist()))
+                with patch.object(QtWidgets.QMessageBox,'information'):
+                    w.check_archive()
+            finally:
+                w.archive_pool.shutdown()
+                w.close()
+
     def test_reset_without_recording(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()
