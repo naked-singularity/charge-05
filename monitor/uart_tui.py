@@ -48,10 +48,10 @@ def validate(line):
             raise ValueError(key)
         if key != "pwm_pct" and type(value) is not int:
             raise ValueError(key)
-    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc", "adc_diag_sum", "adc_diag_count", "adc_diag_min", "adc_diag_max", "adc_diag_window_us", "adc_diag_mean_ma", "adc_diag_min_ma", "adc_diag_max_ma"):
+    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc", "adc_diag_sum", "adc_diag_count", "adc_diag_min", "adc_diag_max", "adc_diag_window_us", "adc_diag_mean_ma", "adc_diag_min_ma", "adc_diag_max_ma", "current_mean_adc_sum", "current_mean_ma", "current_peak_adc", "current_peak_ma", "current_mean_window_us", "current_mean_samples", "power_mean_mw"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error", "load_test_capable", "adc_diagnostic", "adc_diag_valid"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error", "load_test_capable", "adc_diagnostic", "adc_diag_valid", "current_mean_valid"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:
@@ -514,10 +514,11 @@ def temperature_text(value):
 
 
 def current_text(row):
-    value = row.get("current_ma")
+    mean = row.get("current_acquisition") == "mean128-10ms-v1"
+    value = row.get("current_mean_ma") if mean else row.get("current_ma")
     if value is None:
         return "--"
-    return f"{value/1000:.3f} A" + ("" if row.get("current_calibrated") else " EST")
+    return f"{value/1000:.3f} A" + (" AVG" if mean else "" if row.get("current_calibrated") else " EST")
 
 
 def draw(screen, state, endpoint, path, now, colors, paused=False):
@@ -568,8 +569,8 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         field(5,2,"MODE",row["mode"]+(" / TEST "+row["test_state"] if row.get("test_state") else ""),style["mode"])
         field(5,split,"FAULT",row["fault"],style["fault"])
     if row is not None:
-        current = row.get("current_ma")
-        power = row.get("power_mw")
+        current = row.get("current_mean_ma", row.get("current_ma"))
+        power = row.get("power_mean_mw", row.get("power_mw"))
         current_attr=colors["warn"] if live and current is not None and not row.get("current_calibrated") else value_attr
         field(6,2,"CURRENT",current_text(row),current_attr)
         field(6,split,"POWER","--" if power is None else f"{power/1000:.2f} W"+("" if row.get("current_calibrated") else " EST"),current_attr)

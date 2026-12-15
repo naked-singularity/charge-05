@@ -34,6 +34,8 @@ class History:
                 raise ValueError("counters")
             vals = [row.get(k) for k in ("out_mv","target_mv","interval_min_mv","interval_max_mv",
                                         "current_ma","power_mw","effective_pwm_counts","temp_mc")]
+            if row.get("current_acquisition")=="mean128-10ms-v1":
+                vals[4:6]=[row.get("current_mean_ma"),row.get("power_mean_mw")]
             if any(v is not None and (type(v) not in (int,float) or not math.isfinite(v)) for v in vals):
                 raise ValueError("numeric")
         except (ValueError,KeyError,TypeError,OverflowError):

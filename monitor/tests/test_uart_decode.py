@@ -199,6 +199,33 @@ class UARTTest(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(list(frames(io.BytesIO(packet[:-1]+bytes([packet[-1]^1])+packet))),[p])
 
+    def test_current_mean_extension_preserves_short_and_protocol(self):
+        from uart_decode import SYNC_MEAN, SIZE_MEAN, FrameParser
+        base=struct.pack("<10H4BHB",1,20,8900,0,0,8000,1928,2282,8890,8910,0,0,0,0,8048,187)
+        p=base+struct.pack("<HH",2174,571)
+        packet=SYNC_MEAN+p+bytes([crc8(p)])
+        self.assertEqual(len(packet),SIZE_MEAN)
+        parser=FrameParser()
+        self.assertEqual(list(parser.feed(packet[:20])),[])
+        self.assertEqual(list(parser.feed(packet[20:])),[p])
+        row=decode(p)
+        self.assertEqual(row["wire_version"],4)
+        self.assertEqual(row["current_adc_sum"],2282)
+        self.assertEqual(row["current_ma"],round((2282-2048)*1000/83.75))
+        self.assertTrue(row["remote_capable"])
+        self.assertTrue(row["current_mean_valid"])
+        self.assertEqual(row["current_mean_samples"],128)
+        self.assertEqual(row["current_mean_ma"],round((2174-2048)*1000/83.75))
+        self.assertEqual(row["current_peak_ma"],round((571*4-2048)*1000/83.75))
+        for mean,peak in ((65535,65535),(2285,571),(0,571),(2174,1023)):
+            bad=decode(base+struct.pack("<HH",mean,peak))
+            self.assertFalse(bad["current_mean_valid"])
+            self.assertIsNone(bad["current_mean_ma"])
+            self.assertEqual(bad["current_adc_sum"],2282)
+        self.assertNotIn("current_mean_ma",decode(base))
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(list(frames(io.BytesIO(packet[:-1]+bytes([packet[-1]^1])+packet))),[p])
+
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

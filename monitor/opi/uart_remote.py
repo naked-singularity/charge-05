@@ -227,6 +227,7 @@ class Remote:
                     and self.pwm_scan is None and self.fixture.mask == OFF
                     and r and r.get('wire_version') in (4, 6)
                     and self.fixture_fresh(now) and r.get('adc_calibrated')
+                    and (not r.get('current_acquisition') or r.get('current_mean_valid'))
                     and not r.get('remote_armed') and not r['target_mv'] and not r['pwm_counts']
                     and r['mode'] == 'IDLE' and abs(r.get('current_ma') or 0) <= LOAD_OFF_MA
                     and not self.fixture_manual_guard(r, A))
@@ -289,7 +290,16 @@ class Remote:
                 or row['mode']!='IDLE'
                 or any(x in row['event'] for x in ('TOUCH_SHORT','TOUCH_LONG'))):
             return 'PWM scan: lost passive mode, telemetry or fixture'
-        return self.fixture_manual_guard(row, self.fixture.mask or A)
+        reason=self.fixture_manual_guard(row, self.fixture.mask or A)
+        if reason:
+            return reason
+        if row.get('current_acquisition'):
+            if not row.get('current_mean_valid'):
+                return 'PWM scan: invalid mean window'
+            for i in (row['current_mean_ma'],row['current_peak_ma']):
+                if i>LOAD_MAX_MA or i < -LOAD_ON_MA or row['out_mv']*i>LOAD_MAX_POWER_MV_MA:
+                    return 'PWM scan: mean/observed peak current or power guard'
+        return None
 
     def poll_pwm_scan(self, now):
         scan = self.pwm_scan

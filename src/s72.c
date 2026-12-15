@@ -45,6 +45,9 @@ static void init(void)
     VREF.CTRLB = VREF_ADC0REFEN_bm; /* force on with VDDREF */
     _delay_us(100);
     uart_init();
+    TCB0.CTRLA=0; TCB0.CTRLB=TCB_CNTMODE_INT_gc;
+    TCB0.CCMP=UINT16_MAX; TCB0.CNT=0;
+    TCB0.CTRLA=TCB_CLKSEL_CLKDIV2_gc|TCB_ENABLE_bm;
 }
 static void pwm_set(uint16_t d)
 {
@@ -109,6 +112,48 @@ static uint16_t read_mv(void)
     u_raw=sum; u_mv=mv;
     return mv;
 }
+/* Replace the nominal 10ms idle wait, not the fast control conversion.
+ * 128 equally spaced samples / ~10ms, 5 periods at 500Hz. Step=781
+ * TCB ticks at 20MHz (78.1us); phase spacing across 5 periods ~15.6us.
+ * No interrupt, no new blocking UART operation. Capture is from the
+ * preceding wait, not synchronized to axon or an FB change. */
+#define MEAN_STEP ((uint16_t)(F_CPU/256000UL))
+static void current_wait(void)
+{
+    u_mean=u_peak=UINT16_MAX;
+    if (u_rx_age) u_rx_state=0;
+    u_rx_age=1;
+    ADC0.MUXPOS=ADC_MUXPOS_AIN11_gc;
+    uint8_t ok=read_adc()<=1023U;
+    if (!ok) adc_restore_failed=1;
+    uint32_t sum=0;
+    uint16_t peak=0, start=TCB0.CNT;
+    uint8_t valid=ok;
+    for (uint8_t i=0;ok && i<128U;i++) {
+        uint16_t v=read_adc();
+        if (v>1023U) { adc_restore_failed=1; ok=0; break; }
+        if (!v || v==1023U) valid=0;
+        sum+=v;
+        if (v>peak) peak=v;
+        uart_poll();
+        if ((uint16_t)(TCB0.CNT-start)>=MEAN_STEP) { ok=0; break; }
+        uint16_t timeout=2000;
+        while ((uint16_t)(TCB0.CNT-start)<MEAN_STEP && --timeout) uart_poll();
+        if (!timeout) ok=0;
+        start+=MEAN_STEP;
+    }
+    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
+    if (read_adc()>1023U) { adc_restore_failed=1; ok=0; }
+    if (ok && valid) {
+        u_mean=(uint16_t)((sum+16U)>>5); /* rounded equivalent of 4 conversions */
+        u_peak=peak;
+    }
+    /* A timing/ADC failure cannot silently supply stale mean. Latch the
+     * existing ADC fault on missed timing; rail samples invalidate mean only.
+     * Next fast loop still uses the original short conversion and limits. */
+    if (!ok) adc_restore_failed=1;
+}
+
 int main(void)
 {
     init();
@@ -216,6 +261,6 @@ int main(void)
             u_ntc=adc_mux_sum(ADC_MUXPOS_AIN5_gc,4); /* preserve NTC cadence */
         }
         uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(0xd0U|control.settled),0);
-        uart_wait();
+        if (!fault && ADC_CALIBRATED) current_wait(); else uart_wait();
     }
 }

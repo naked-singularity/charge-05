@@ -21,6 +21,8 @@ RAW_COUNT = 40
 SIZE_V6 = 30 + 3 * RAW_COUNT
 SYNC_V7 = b"\xa5\x60"
 SIZE_V7 = SIZE_V6 + 1
+SYNC_MEAN = b"\xa5\x61"
+SIZE_MEAN = SIZE_V4 + 4
 # Matches the active s72-uart build; new INTREF calibration requires decoder update.
 INTREF_MV_V3 = 2498
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL", "CC/CP", "CC", "CP")
@@ -58,7 +60,7 @@ class FrameParser:
             del buf[:i]
             if len(buf) < 2:
                 return
-            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3, 0x5d: SIZE_V4, 0x5e: SIZE_V5, 0x5f: SIZE_V6, 0x60: SIZE_V7}.get(buf[1])
+            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3, 0x5d: SIZE_V4, 0x5e: SIZE_V5, 0x5f: SIZE_V6, 0x60: SIZE_V7, 0x61: SIZE_MEAN}.get(buf[1])
             if size is None:
                 del buf[:1]
                 continue
@@ -66,7 +68,8 @@ class FrameParser:
                 return
             if (crc8(buf[2:size-1]) != buf[size-1] or
                     (buf[1] in (0x5c, 0x5d) and bool(buf[size-2] & 128) != (buf[1] == 0x5d)) or
-                    (buf[1] in (0x5e, 0x5f, 0x60) and buf[28] != 137)):
+                    (buf[1] in (0x5e, 0x5f, 0x60) and buf[28] != 137) or
+                    (buf[1] == 0x61 and not buf[28] & 128)):
                 print("UART CRC error; resync", file=sys.stderr)
                 del buf[:1]
                 continue
@@ -95,6 +98,22 @@ def ntc_estimate(raw):
     return round(resistance), round(temp * 1000) if -40 <= temp <= 125 else None
 
 def decode(payload):
+    if len(payload) == SIZE_MEAN - 3:
+        row = decode(payload[:SIZE_V4 - 3])
+        mean, peak = struct.unpack("<HH", payload[SIZE_V4 - 3:])
+        valid = (not row["boot"] and row["fault"] == "NONE" and row["adc_calibrated"]
+                 and row["current_ma"] is not None
+                 and 0 < mean < 4092 and 0 < peak < 1023 and mean <= 4*peak)
+        convert = lambda v: round((v-ACS_ZERO_SUM)*1000/ACS_COUNTS_PER_AMP)
+        ma = convert(mean) if valid else None
+        row.update(current_acquisition="mean128-10ms-v1", current_mean_valid=bool(valid),
+                   current_mean_adc_sum=mean if valid else None,
+                   current_mean_ma=ma, current_peak_adc=peak if valid else None,
+                   current_peak_ma=convert(4*peak) if valid else None,
+                   current_mean_window_us=9997 if valid else None,
+                   current_mean_samples=128 if valid else None,
+                   power_mean_mw=round(row["out_mv"]*ma/1000) if valid and row["out_mv"] is not None else None)
+        return row
     if len(payload) in (SIZE_V6 - 3, SIZE_V7 - 3):
         row = decode(payload[:SIZE_V4 - 3])
         sweep = len(payload) == SIZE_V7 - 3

@@ -3,7 +3,9 @@
 /* S72 bidirectional bench link. TX PB2, NO 5V push-pull; RX PB3 inverted C945.
  * ODME + DIR=0 per DS80000956 USART erratum; no internal pullup.
  * A 3.3V pullup at receiver is mandatory. RX internal pull-up; bounded polling.
- * 30-byte v4 frame: A5 5D, 27 payload bytes, CRC-8/ATM.
+ * 34-byte v4 command-compatible measurement extension: A5 61,
+ * original 27 payload bytes + mean4-scale and peak raw ADC words + CRC.
+ * Original short current word is unchanged; not replaced in local limits.
  * Target/PWM transition labels and VDD reconstruction are host-side.
  * Settled high nibble 0xD: CC/CP local, charge profile external.
  * Legacy PROFILE (F2) rejected; supervisor issues bounded SET only.
@@ -13,7 +15,8 @@
 #error "UART snapshot uses little-endian words"
 #endif
 #define UART_BAUD 9600UL
-#define UART_SIZE 30
+#define UART_SIZE 34
+static uint16_t u_mean=UINT16_MAX,u_peak=UINT16_MAX;
 static uint16_t u_ref=UINT16_MAX,u_vdd=UINT16_MAX;
 #define UART_SAMPLE_LOOPS 5U /* ~20 Hz max; 30 bytes/record at 9600 */
 static uint8_t u_frame[UART_SIZE],u_pos=UART_SIZE;
@@ -126,7 +129,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     u_last_mode=mode; u_last_fault=fault;
     if (u_pos<UART_SIZE) return; /* keep events until next free packet */
     if (!u_pending && (uint8_t)(u_tick-u_last_sent)<UART_SAMPLE_LOOPS) return;
-    u_frame[0]=0xa5; u_frame[1]=0x5d;
+    u_frame[0]=0xa5; u_frame[1]=0x61;
     uart_word(2,u_seq++); uart_word(4,u_tick);
     uart_word(6,u_mv); uart_word(8,target); uart_word(10,duty);
     if (u_min==UINT16_MAX) u_max=UINT16_MAX;
@@ -136,6 +139,7 @@ static void uart_capture(uint16_t target,uint16_t duty,uint8_t mode,
     uart_word(26,u_ref);
     u_frame[28]=ADC_CALIBRATED|186U|(u_lease?64U:0U)|u_rx_bad; /* bit2: RX hardware error in interval */
     u_rx_bad=0;
+    uart_word(29,u_mean); uart_word(31,u_peak);
     uint8_t crc=0;
     for(uint8_t i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]);
     u_frame[UART_SIZE-1]=crc;

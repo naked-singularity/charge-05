@@ -718,9 +718,10 @@ class Dashboard(QtWidgets.QWidget):
             for key,text in (("out",voltage(r["out_mv"])),("target",voltage(r["target_mv"])),("error",signed(r["error_mv"])),("mode",r["mode"]+(" / "+(r.get("charge_state") or "ARMING")+(" TIMEOUT" if r.get("charge_timeout") else "") if profile_active else "")+(" / "+r["test_state"] if r.get("test_state") else "")),("fault",r["fault"])):
                 show(key,text,style[key])
             est="" if r.get("current_calibrated") else " EST"
-            p=r.get("power_mw")
+            p=r.get("power_mean_mw",r.get("power_mw"))
             ic="warn" if r.get("current_ma") is not None and est else "text"
             show("current",current_text(r),ic)
+            self.values["current"].setToolTip("10 ms mean; short sample and observed peak retained in JSONL" if r.get("current_acquisition") else "Short ADC sample")
             show("power","--" if p is None else f"{p/1000:.2f} W"+est,ic)
             show("pwm",f"{r['pwm_pct']:.3f}% ({r['pwm_counts']}/4096)","pwm")
             show("gate",temperature_text(r.get("temp_mc")) if r.get("ntc_present") else voltage(r["gate_mv"]))
@@ -732,7 +733,7 @@ class Dashboard(QtWidgets.QWidget):
             show("counters",f"{r['seq']} / {r['loop']}")
             show("flags",f"{r['settled']} | boot {int(r['boot'])} / frozen {int(r['frozen'])}","error" if r["frozen"] else "text")
         show("hold",s.hold.display().removeprefix("TO HOLD: "),"target")
-        for label,key,unit in (("range_out","out_mv","V"),("range_gate","temp_mc" if r and r.get("ntc_present") else "gate_mv","C" if r and r.get("ntc_present") else "V"),("range_current","current_ma" if r and r.get("current_calibrated") is not None else "adj_mv","A" if r and r.get("current_calibrated") is not None else "V")):
+        for label,key,unit in (("range_out","out_mv","V"),("range_gate","temp_mc" if r and r.get("ntc_present") else "gate_mv","C" if r and r.get("ntc_present") else "V"),("range_current",("current_mean_ma" if r.get("current_acquisition") else "current_ma") if r and r.get("current_calibrated") is not None else "adj_mv","A" if r and r.get("current_calibrated") is not None else "V")):
             lo,hi=s.bounds(key)
             show(label,"--" if lo is None else f"{lo/1000:.3f} .. {hi/1000:.3f} {unit} | PP {hi-lo} m"+unit)
         marker=(s.total,s.history.last,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
