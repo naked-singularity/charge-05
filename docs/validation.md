@@ -268,3 +268,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [Breadboard transfer](measurements/2026-12-15-breadboard-transfer-retest.md) confirms repeatable fractional discrepancy after physical board replacement. No new series-current reference or waveform qualification; dynamic sensing still open.
 
 15.12: NCS199A1 candidate calculations and source datasheet reviewed, shunt seller page inaccessible, no actual power/tolerance/pin wiring/calibration validation. Panel ammeter low-side wiring and cause unverified; [proposal](decisions/0062-high-side-shunt-candidate.md). No code changes or physical qualification.
+
+15.12: HMD-IV100-10A distributor specifications and wiring descriptions checked; datasheet wiring figure inaccessible, actual harness and common-ground topology must be verified. External low-side test proposed after restoring stock PSU return. No physical validation.
