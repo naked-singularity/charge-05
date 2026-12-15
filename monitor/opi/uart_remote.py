@@ -236,6 +236,14 @@ class Remote:
         # BOTH is bounded to 12 V regardless of duty (instantaneous load).
         if load_guard(row):
             return load_guard(row)
+        if row.get('adc_diagnostic'):
+            if (not row.get('adc_diag_valid') or mask == BOTH
+                    or row.get('remote_armed') or row['target_mv'] or row['pwm_counts']
+                    or self.fixture.pwm is None or getattr(self.fixture.pwm,'hz',None)!=500):
+                return 'Diagnostic requires valid passive single-channel 500 Hz'
+            for i in (row['adc_diag_mean_ma'],row['adc_diag_min_ma'],row['adc_diag_max_ma']):
+                if i>LOAD_MAX_MA or i < -LOAD_ON_MA or row['out_mv']*i>LOAD_MAX_POWER_MV_MA:
+                    return 'Diagnostic current/power guard'
         hi = row.get('interval_max_mv')
         passive = not row.get('remote_armed') and not row['target_mv'] and not row['pwm_counts']
         ceiling = 10300 if passive else self.fixture_target_limit(mask)+300
@@ -270,7 +278,8 @@ class Remote:
         seconds=10 if len(parts)<4 else int(parts[3]) if parts[3].isdigit() and len(parts[3])<=5 else -1
         r=self.last
         if (not duty or not 0<=seconds<=86400 or (duty!=100 and self.fixture.pwm is None)
-                or not self.fresh(now) or self.fixture_manual_guard(r,mask)
+                or not self.fixture_fresh(now) or self.fixture_manual_guard(r,mask)
+                or (r.get('adc_diagnostic') and not 1<=seconds<=10)
                 or (self.owner is not None and (not self.acked or self.desired > self.fixture_target_limit(mask)))
                 or (self.owner is None and (r.get('remote_armed') or r['target_mv'] or r['pwm_counts']))
                 or (self.fixture.mask==OFF and abs(r['current_ma'])>LOAD_OFF_MA)):
@@ -290,6 +299,14 @@ class Remote:
         return (r is not None and now-self.last_data < DATA_TIMEOUT
                 and r.get("remote_capable") and r.get("adc_calibrated")
                 and not r["boot"] and r["fault"] == "NONE" and r.get("out_mv") is not None)
+
+    def fixture_fresh(self, now):
+        r=self.last
+        return self.fresh(now) or bool(r and r.get('adc_diagnostic')
+                and r.get('adc_diag_valid') and r.get('adc_calibrated')
+                and not r['boot'] and r['fault']=='NONE'
+                and r.get('out_mv') is not None and not r.get('seq_gap')
+                and now-self.last_data<DATA_TIMEOUT)
 
     def tx(self, code, now):
         self.tx_count += 1
@@ -420,7 +437,7 @@ class Remote:
 
     def poll(self, now):
         if self.fixture_owner is not None and (now >= self.fixture_deadline
-                or now-self.fixture_ping >= CLIENT_TIMEOUT or not self.fresh(now)):
+                or now-self.fixture_ping >= CLIENT_TIMEOUT or not self.fixture_fresh(now)):
             expired=now >= self.fixture_deadline
             self.fixture_off()
             self.fixture_note = 'Manual timer complete: OFF' if expired else 'Manual telemetry/client lost: OFF'
@@ -467,7 +484,7 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
-        if self.fixture_owner is not None and (gap or not self.fresh(now)
+        if self.fixture_owner is not None and (gap or not self.fixture_fresh(now)
                 or self.fixture_manual_guard(row,self.fixture.mask)
                 or (self.owner is None and (row.get('remote_armed') or row['target_mv'] or row['pwm_counts']))
                 or any(x in row['event'] for x in ('TOUCH_SHORT','TOUCH_LONG'))):

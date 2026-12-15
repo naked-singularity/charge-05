@@ -14,6 +14,8 @@ SYNC_V3 = b"\xa5\x5c"
 SIZE_V3 = 30
 SYNC_V4 = b"\xa5\x5d"
 SIZE_V4 = SIZE_V3
+SYNC_V5 = b"\xa5\x5e"
+SIZE_V5 = 42
 # Matches the active s72-uart build; new INTREF calibration requires decoder update.
 INTREF_MV_V3 = 2498
 MODES = ("IDLE", "ADJUST", "HOLD", "LIMIT", "OVERVOLT", "LOW", "MANUAL", "CC/CP", "CC", "CP")
@@ -51,14 +53,15 @@ class FrameParser:
             del buf[:i]
             if len(buf) < 2:
                 return
-            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3, 0x5d: SIZE_V4}.get(buf[1])
+            size = {0x5a: SIZE, 0x5b: SIZE_V2, 0x5c: SIZE_V3, 0x5d: SIZE_V4, 0x5e: SIZE_V5}.get(buf[1])
             if size is None:
                 del buf[:1]
                 continue
             if len(buf) < size:
                 return
             if (crc8(buf[2:size-1]) != buf[size-1] or
-                    (buf[1] in (0x5c, 0x5d) and bool(buf[size-2] & 128) != (buf[1] == 0x5d))):
+                    (buf[1] in (0x5c, 0x5d) and bool(buf[size-2] & 128) != (buf[1] == 0x5d)) or
+                    (buf[1] == 0x5e and buf[28] != 137)):
                 print("UART CRC error; resync", file=sys.stderr)
                 del buf[:1]
                 continue
@@ -87,6 +90,29 @@ def ntc_estimate(raw):
     return round(resistance), round(temp * 1000) if -40 <= temp <= 125 else None
 
 def decode(payload):
+    if len(payload) == SIZE_V5 - 3:
+        # Explicit passive-only diagnostic wire version. Legacy v4 unchanged.
+        row = decode(payload[:SIZE_V4 - 3])
+        total, count, lo, hi, elapsed = struct.unpack("<I4H", payload[SIZE_V4 - 3:])
+        valid = (not row["boot"] and row["fault"] == "NONE"
+                 and row["current_ma"] is not None and row["adc_calibrated"]
+                 and not row["target_mv"] and not row["pwm_counts"]
+                 and 2 <= count <= 512 and 0 < lo <= hi < 1023
+                 and lo * count <= total <= hi * count
+                 and 10000 <= elapsed <= 11000)
+        convert = lambda adc: round((4 * adc - ACS_ZERO_SUM) * 1000 / ACS_COUNTS_PER_AMP)
+        row.update(wire_version=5, adc_diagnostic=True, adc_diag_valid=bool(valid),
+                   remote_capable=False, remote_armed=False, profile_capable=False,
+                   limiting_capable=False, profile_external=False, charge_state=None,
+                   adc_diag_sum=total if valid else None,
+                   adc_diag_count=count if valid else None,
+                   adc_diag_min=lo if valid else None,
+                   adc_diag_max=hi if valid else None,
+                   adc_diag_window_us=elapsed if valid else None,
+                   adc_diag_mean_ma=convert(total/count) if valid else None,
+                   adc_diag_min_ma=convert(lo) if valid else None,
+                   adc_diag_max_ma=convert(hi) if valid else None)
+        return row
     v3 = len(payload) == SIZE_V3 - 3
     v4 = v3 and bool(payload[-1] & 128)
     if v3:

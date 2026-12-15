@@ -75,7 +75,7 @@ class Receiver:
         return True
 
     def heartbeat(self,now):
-        if (now-self.last_ping>=0.30 and (self.state.row or {}).get('remote_capable')
+        if (now-self.last_ping>=0.30 and ((self.state.row or {}).get('remote_capable') or (self.state.row or {}).get('adc_diagnostic'))
                 and self.state.health(now)=='LIVE'):
             if self.command('PING'):
                 self.last_ping=now
@@ -566,7 +566,10 @@ class Dashboard(QtWidgets.QWidget):
         mask=(r or {}).get('fixture_mask')
         manual_voltage=bool(remote=='ACTIVE' and r and r.get('remote_armed') and r.get('target_mv')
                             and not profile_active and not running and r.get('test_kind') not in ('load','voltage'))
-        fixture_manual=bool(fixture_ok and capable and (idle and not active or manual_voltage)
+        diag=bool(r and r.get('adc_diagnostic'))
+        diag_ready=bool(diag and live and r.get('adc_diag_valid') and r.get('fixture_hz')==500
+                        and idle and not r['boot'] and r['fault']=='NONE' and self.fixture_seconds.value() in range(1,11))
+        fixture_manual=bool(fixture_ok and (capable or diag_ready) and (idle and not active or manual_voltage)
                             and not profile_active and not running
                             and r.get('current_calibrated') and r.get('current_ma') is not None
                             and (r.get('fixture_manual') or mask==0 and abs(r['current_ma'])<=300)
@@ -578,8 +581,8 @@ class Dashboard(QtWidgets.QWidget):
             self.fixture_duty.setCurrentIndex(0)
         self.fixture_a.setEnabled(fixture_manual)
         self.fixture_b.setEnabled(fixture_manual)
-        self.fixture_both.setEnabled(bool(fixture_manual and r['target_mv']<=12000 and r['out_mv']<=12300))
-        self.fixture_seconds.setEnabled(fixture_manual)
+        self.fixture_both.setEnabled(bool(fixture_manual and not diag and r['target_mv']<=12000 and r['out_mv']<=12300))
+        self.fixture_seconds.setEnabled(fixture_manual or bool(diag and fixture_ok and idle))
         self.fixture_off.setEnabled(fixture_ok)
         self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
@@ -598,6 +601,11 @@ class Dashboard(QtWidgets.QWidget):
         self.auto_button.setToolTip(reason or ('STOP first to start from IDLE' if not idle else 'Run a recorded autotest'))
         self.archive.setToolTip('Finish or STOP the autotest first' if running or s.tests.raw is not None else 'Create ZIP snapshot without stopping recording')
         note=(r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready')
+        if diag:
+            note = (f"ADC DIAG: short {r['current_ma']} mA | 10 ms mean {r['adc_diag_mean_ma']} mA"
+                    f" | n={r['adc_diag_count']}, {r['adc_diag_window_us']} us"
+                    if r.get('adc_diag_valid') else "ADC DIAG: waiting for valid window")
+            reason = "Passive only; one strip, 500 Hz, 1–10 s"
         self.remote_status.setText(note+(' | '+reason if reason else ''))
         self.remote_status.setToolTip(self.remote_status.text())
         # Results are visible even with display paused and survive STOP,

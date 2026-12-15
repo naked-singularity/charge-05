@@ -48,10 +48,10 @@ def validate(line):
             raise ValueError(key)
         if key != "pwm_pct" and type(value) is not int:
             raise ValueError(key)
-    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc"):
+    for key in ("vdd_mv", "intref_sum", "current_adc_sum", "current_ma", "power_mw", "ntc_adc_sum", "ntc_ohm", "temp_mc", "adc_diag_sum", "adc_diag_count", "adc_diag_min", "adc_diag_max", "adc_diag_window_us", "adc_diag_mean_ma", "adc_diag_min_ma", "adc_diag_max_ma"):
         if row.get(key) is not None and type(row[key]) is not int:
             raise ValueError(key)
-    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error", "load_test_capable"):
+    for key in ("adc_calibrated", "current_calibrated", "ntc_present", "remote_capable", "remote_armed", "remote_rx_error", "load_test_capable", "adc_diagnostic", "adc_diag_valid"):
         if row.get(key) is not None and type(row[key]) is not bool:
             raise ValueError(key)
     if row.get("current_adc_sum") is not None and not 0 <= row["current_adc_sum"] <= 4092:

@@ -84,11 +84,16 @@ jobs:
           pio run -e s72-uart
           mkdir -p /tmp/s72-builds/s72-uart
           cp .pio/build/s72-uart/firmware.{elf,hex} /tmp/s72-builds/s72-uart/
+      - name: AVR build (isolated ADC diagnostic)
+        run: |
+          PLATFORMIO_BUILD_FLAGS="-DS72_ADC_DIAG=1" pio run -e s72-uart
+          mkdir -p /tmp/s72-builds/adc-diagnostic
+          cp .pio/build/s72-uart/firmware.{elf,hex} /tmp/s72-builds/adc-diagnostic/
       - name: AVR static resource audit
         run: |
           mkdir -p /tmp/s72-resource
           avr_bin="$(dirname "$(find "$HOME/.platformio/packages" -path '*/bin/avr-objdump' -print -quit)")"
-          for env in s72-uart; do
+          for env in s72-uart adc-diagnostic; do
             elf="/tmp/s72-builds/$env/firmware.elf"
             "$avr_bin/avr-size" -A "$elf" | tee "/tmp/s72-resource/$env-sections.txt"
             "$avr_bin/avr-nm" -S --size-sort "$elf" > "/tmp/s72-resource/$env-symbols.txt"
@@ -104,4 +109,5 @@ jobs:
           name: rev2-fb-bench-builds
           path: |
             /tmp/s72-builds/s72-uart/firmware.hex
+            /tmp/s72-builds/adc-diagnostic/firmware.hex
           if-no-files-found: error

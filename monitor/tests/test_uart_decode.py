@@ -127,6 +127,26 @@ class UARTTest(unittest.TestCase):
         self.assertTrue(decode(p)["remote_capable"])
         self.assertFalse(decode(p[:-1]+bytes([59]))["remote_rx_error"])
         self.assertFalse(decode(p[:-1]+bytes([0x9f]))["remote_rx_error"])
+    def test_adc_diagnostic_v5(self):
+        from uart_decode import SYNC_V5, SYNC_V4
+        base=struct.pack("<10H4BHB",1,20,8900,0,0,8000,65535,2048,8890,8910,0,0,0,0,8048,137)
+        p=base+struct.pack("<I4H", 108400,200,512,572,10004)
+        packet=SYNC_V5+p+bytes([crc8(p)])
+        old=SYNC_V4+base+bytes([crc8(base)])
+        self.assertEqual(list(frames(io.BytesIO(old+packet+old))),[base,p,base])
+        row=decode(p)
+        self.assertEqual(row["wire_version"],5)
+        self.assertTrue(row["adc_diagnostic"] and row["adc_diag_valid"])
+        self.assertFalse(row["remote_capable"] or row["profile_capable"])
+        self.assertEqual((row["current_ma"],row["adc_diag_mean_ma"],row["adc_diag_count"]),(0,1433,200))
+        self.assertEqual((row["adc_diag_min_ma"],row["adc_diag_max_ma"]),(0,2866))
+        for ext in ((0,0,0,0,0),(108400,200,512,572,5000),(1,200,512,572,10004),(108400,200,0,572,10004)):
+            self.assertFalse(decode(base+struct.pack("<I4H",*ext))["adc_diag_valid"])
+        bad=packet[:-1]+bytes([packet[-1]^1])
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(list(frames(io.BytesIO(bad+packet))),[p])
+        self.assertNotIn("adc_diagnostic",decode(base))
+
     def test_fault_and_sentinel(self):
         p = struct.pack("<10H4B", 0, 1, 65535, 12000, 1500, 65535, 65535, 65535, 65535, 65535, 5, 3, 16, 0)
         row = decode(p)

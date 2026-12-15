@@ -109,9 +109,58 @@ static uint16_t read_mv(void)
     u_raw=sum; u_mv=mv;
     return mv;
 }
+#ifdef S72_ADC_DIAG
+#if !ADC_CALIBRATED
+#error "The isolated current diagnostic requires the existing bench calibration"
+#endif
+/* TCB runs at F_CPU/2, with no output route or interrupts. Accumulate
+ * modulo-16-bit deltas between conversions; timeout/invalid ADC aborts.
+ * Long acquisition only in passive diagnostic build, never in FB control. */
+#define DIAG_TICKS_PER_US (F_CPU/2000000UL)
+#define DIAG_WINDOW_TICKS (10000UL*DIAG_TICKS_PER_US)
+#define DIAG_MAX_SAMPLES 512U
+static uint8_t diag_window(void)
+{
+    uint32_t sum=0, elapsed=0;
+    uint16_t count=0, lo=1023, hi=0;
+    u_diag[2]=0;
+    ADC0.MUXPOS=ADC_MUXPOS_AIN11_gc;
+    uint8_t valid=read_adc()<=1023U;
+    uint16_t prev=TCB0.CNT;
+    while (valid && elapsed<DIAG_WINDOW_TICKS && count<DIAG_MAX_SAMPLES) {
+        uint16_t a=read_adc();
+        if (a>1023U) { valid=0; break; }
+        sum+=a; ++count;
+        if (a<lo) lo=a;
+        if (a>hi) hi=a;
+        uart_poll(); /* send previous snapshot while acquiring */
+        uint16_t now=TCB0.CNT;
+        elapsed+=(uint16_t)(now-prev);
+        prev=now;
+    }
+    ADC0.MUXPOS=ADC_MUXPOS_AIN1_gc;
+    if (read_adc()>1023U) { adc_restore_failed=1; valid=0; }
+    if (!valid || elapsed<DIAG_WINDOW_TICKS || elapsed>11000UL*DIAG_TICKS_PER_US
+            || count<2 || !lo || hi>=1023U) return 0;
+    u_diag[0]=(uint16_t)sum; u_diag[1]=(uint16_t)(sum>>16);
+    u_diag[2]=count; u_diag[3]=lo; u_diag[4]=hi;
+    u_diag[5]=(uint16_t)(elapsed/DIAG_TICKS_PER_US);
+    return 1;
+}
+#endif
 int main(void)
 {
     init();
+#ifdef S72_ADC_DIAG
+    /* No remote ARM/SET or FB adjustment in this build. PB1 stays LOW. */
+    PORTB.OUTCLR=PWM;
+    TCA0.SINGLE.CTRLB &= (uint8_t)~TCA_SINGLE_CMP1EN_bm;
+    TCB0.CTRLA=0;
+    TCB0.CTRLB=TCB_CNTMODE_INT_gc;
+    TCB0.CCMP=UINT16_MAX;
+    TCB0.CNT=0;
+    TCB0.CTRLA=TCB_CLKSEL_CLKDIV2_gc|TCB_ENABLE_bm;
+#endif
     uint16_t duty=0;
     uint16_t target=0;
     uint8_t fault=FAULT_NONE, button_release=3;
@@ -133,6 +182,24 @@ int main(void)
     }
     PORTA.OUTCLR=LED;
     u_command=255; u_rx_state=0; /* no command accepted during boot */
+#ifdef S72_ADC_DIAG
+    for (;;) {
+        u_diag[2]=0; u_lease=0; u_command=255;
+        uint16_t mv=fault?0:read_mv();
+        if (!fault) fault=sample_fault(mv,0);
+        uint8_t event=button_pressed(PORTA.IN & BTN)?2U:0U;
+        if (!fault) {
+            u_current=adc_mux_sum(ADC_MUXPOS_AIN11_gc,4);
+            if (!u_current || u_current>=4092U || adc_restore_failed || !diag_window())
+                fault=FAULT_ADC;
+        }
+        if (button_pressed(PORTA.IN & BTN)) event|=2U;
+        uint8_t mode=auto_led_mode(fault,0,mv,0,0);
+        if (fault) PORTA.OUTCLR=LED; else PORTA.OUTSET=LED;
+        uart_capture(0,0,mode,fault,event,0,0);
+        if (fault) uart_wait(); /* long window otherwise replaces idle wait */
+    }
+#else
     for (;;) {
         uint8_t uart_event=0;
         uint16_t mv=fault ? 0 : read_mv();
@@ -218,4 +285,5 @@ int main(void)
         uart_capture(target,duty,mode,u_fault,uart_event,(uint8_t)(0xd0U|control.settled),0);
         uart_wait();
     }
+#endif
 }
