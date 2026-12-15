@@ -333,3 +333,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 
 
 15.12: Fixed missing in-window menus by explicitly disabling native/global menu export on Dashboard; compact fixed-width voltage, duty and duration inputs, Time last, graph tools inline (wrap only on narrow windows), explicit spin/combo arrows and gray scrollbar handles. Added actual menu opening/geometry regression. UI only; no control/firmware changes. CI pending; KDE interactive verification remains open.
+
+15.12: Documented test-menu integration contract and regression checklist against existing axon GUI/backend/report implementation. Documentation-only; no new runtime or hardware checks required. No feature merge.
