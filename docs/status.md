@@ -298,3 +298,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [RC retest](measurements/2026-12-15-rc-filter-retest.md) 1109 clean frames; user adjusted RC, values unknown. Fractional ACS sample means essentially unchanged, zero slightly improved. Reviewed candidate capacitors/time constants; no hardware choice finalized or code changed. PWM500Hz retained.
 
 15.12: [RC/contact retest](measurements/2026-12-15-rc-contact-retest.md): user confirms restored 1kohm/2.2uF ceramic; 2294 frames, one 102.33s gap and MCU restart, nine load intervals (six complete). Final fractional sample means still low, full-on stable; ROLLING 5s is range not mean. Actual component mapping to each segment unknown. No code changes.
+
+15.12: [PWM PP retest](measurements/2026-12-15-pwm-pp-retest.md) 1032 clean frames, fractional PP resembles previous independent DMM means but sample mean remains biased. PP is not mean; nominal RC response inconsistent with observed near-zero samples. Dynamic current qualification remains open; no code change.

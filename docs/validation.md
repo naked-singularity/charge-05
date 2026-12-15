@@ -258,3 +258,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [RC retest](measurements/2026-12-15-rc-filter-retest.md) shows no meaningful correction of fractional PWM measurement; actual filter population and new simultaneous DMM data absent. No dynamic CC/CP or emulator qualification.
 
 15.12: [RC/contact retest](measurements/2026-12-15-rc-contact-retest.md) archive directly parsed; seq reset/40 boot frames after102.33s gap, not archive corruption. Dynamic ACS mean qualification still open; no independent simultaneous DMM in this archive.
+
+15.12: [PWM PP retest](measurements/2026-12-15-pwm-pp-retest.md) clean uninterrupted archive confirms repeatability of fractional current discrepancy, not accuracy. No simultaneous new DMM/ADC voltage measurements. No hardware qualification.

@@ -57,3 +57,5 @@ Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, 
 15.12: [RC retest and capacitor selection](../measurements/2026-12-15-rc-filter-retest.md): no substantial fractional improvement, compare actual R/C and DC OUT/PB0. External filter candidate4.7uF or10uF with known R, leakage and step response; no accepted component change. Direct output capacitance limit10nF per ACS712 datasheet; use series R. Shared CC/CP input means filtering slows local limit detection.
 
 15.12: user confirms 1kohm/2.2uF ceramic restored after trying electrolytic4.7uF and polymer10uF; [contact retest](../measurements/2026-12-15-rc-contact-retest.md) shows one restart and remaining fractional bias. ROLLING 5s displays min/max/PP, not mean. Retain existing RC pending fresh uninterrupted comparison; no new hardware recommendation accepted.
+
+15.12: [PP retest](../measurements/2026-12-15-pwm-pp-retest.md): PP not usable as mean. Ideal 1kohm/2.2uF at500Hz and 50% would retain nonzero minimum ~1.09A with 2.8A on-current; observed 0..1.373A. Verify analog chain and actual RC before modifying sampling or calibration.
