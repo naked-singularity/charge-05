@@ -341,3 +341,5 @@ Final software checkpoint: [CI49529126922](https://github.com/naked-singularity/
 15.12: Fixed missing in-window menus by explicitly disabling native/global menu export on Dashboard; compact fixed-width voltage, duty and duration inputs, Time last, graph tools inline (wrap only on narrow windows), explicit spin/combo arrows and gray scrollbar handles. Added actual menu opening/geometry regression. UI only; no control/firmware changes. CI pending; KDE interactive verification remains open.
 
 15.12: Documented test-menu integration contract and regression checklist against existing axon GUI/backend/report implementation. Documentation-only; no new runtime or hardware checks required. No feature merge.
+
+15.12 GUI workflow correction: default passive A feedback envelope supplied by backend, no CHARGE05_FEEDBACK_CONFIG; capability gating retains fresh mean128, 500Hz, OFF, passive 8.6–9V and all original guards. Regression tests use default Remote construction and cover stale, wrong frequency, real OFF current, invalid telemetry and current limits. Automatic summary records envelope, stage, corrected current and fault. Physical test pending.
