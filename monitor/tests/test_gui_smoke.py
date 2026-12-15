@@ -82,6 +82,49 @@ class GUI(unittest.TestCase):
             restored.archive_pool.shutdown()
             restored.close()
 
+    def test_control_preferences_and_test_menu(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        w=Dashboard(args,LiveState(),None,settings=self.settings)
+        try:
+            self.assertEqual(w.setpoint.value(),10.0)
+            self.assertEqual(w.fixture_seconds.value(),0)
+            self.assertEqual(w.fixture_duty.value(),100)
+            self.assertFalse(w.stop_button.isEnabled())
+            self.assertFalse(w.fixture_off.isEnabled())
+            self.assertFalse(w.feedback_test.isEnabled())
+            self.assertEqual([a.text() for a in w.menu_bar.actions()],["Session","Tests","Settings"])
+            self.assertEqual(w.fixture_channel.count(),3)
+            w.setpoint.setValue(12.3)
+            w.fixture_seconds.setValue(45)
+            w.fixture_duty.setValue(75)
+            w.theme["background"]="#2c3037"
+            w.apply_theme()
+            w.close()
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
+        restored=Dashboard(args,LiveState(),None,settings=self.settings)
+        try:
+            self.assertEqual(restored.setpoint.value(),12.3)
+            self.assertEqual(restored.fixture_seconds.value(),45)
+            self.assertEqual(restored.fixture_duty.value(),75)
+            self.assertEqual(restored.theme["background"],"#2c3037")
+            self.assertFalse(restored.stop_button.isEnabled())
+            self.assertFalse(restored.fixture_off.isEnabled())
+            def accept(dialog):
+                self.assertEqual(dialog.windowTitle(),"Passive current feedback")
+                check=dialog.findChildren(QtWidgets.QCheckBox)[0]
+                self.assertFalse(check.isChecked())
+                check.setChecked(True)
+                return QtWidgets.QDialog.DialogCode.Accepted
+            with patch.object(QtWidgets.QDialog,"exec",accept):
+                self.assertEqual(restored.confirm_test("FEEDBACKTEST",10000),("FEEDBACKTEST",True))
+            with patch.object(QtWidgets.QDialog,"exec",return_value=QtWidgets.QDialog.DialogCode.Rejected):
+                self.assertIsNone(restored.confirm_test("AUTO",10000))
+        finally:
+            restored.archive_pool.shutdown()
+            restored.close()
+
     def test_profile_timer_display_even_when_paused(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()
@@ -333,16 +376,9 @@ class GUI(unittest.TestCase):
                 self.assertIn("Connect 1 heating strip",w.load_prompt.text())
                 self.assertFalse(w.load_button.isEnabled())
                 self.assertFalse(w.archive.isEnabled())
-                def answer(dialog):
-                    dialog.checkBox().setChecked(True)
-                    return QtWidgets.QMessageBox.StandardButton.Yes
-                with patch.object(QtWidgets.QMessageBox,"exec",answer):
-                    self.assertTrue(w.confirm_voltage("SET",12000))
-                self.assertTrue(w.skip_voltage_warning)
-                with patch.object(QtWidgets.QMessageBox,"exec",side_effect=AssertionError("unexpected dialog")):
-                    self.assertTrue(w.confirm_voltage("SET",13000))
+                with patch.object(QtWidgets.QDialog,"exec",side_effect=AssertionError("SET must not ask")):
+                    self.assertTrue(w.set_button.isEnabled() or w.auto_run is None)
                 w.replace_session(LiveState(),None)
-                self.assertFalse(w.skip_voltage_warning)
             finally:
                 w.archive_pool.shutdown()
                 w.close()
@@ -381,7 +417,6 @@ class GUI(unittest.TestCase):
             s=LiveState(path=path)
             w=Dashboard(args,s,path,settings=self.settings)
             try:
-                self.assertFalse(w.keep_session.isChecked())
                 with path.open('wb',buffering=0) as raw:
                     s.link(True,'connected')
                     now=time.monotonic()

@@ -17,6 +17,21 @@ COLORS = dict(text="#d0d0d0", dim="#8a8a8a", title="#e0e0e0", ok="#87d787",
               target="#87afd7", pwm="#af87d7")
 
 
+THEME_DEFAULTS = dict(background="#15171b", panel="#242932", text="#d0d0d0",
+                      muted="#8a8a8a", accent="#87afd7", border="#414852",
+                      plot_background="#15171b", plot_text="#bfc5cf")
+TEST_NAMES = {"AUTO":"Voltage regulation sweep", "LOAD":"Guided load cycles",
+              "PROFILE":"Charge profile — manual loads", "PROFILE GPIO":"Charge profile — automatic GPIO",
+              "PWMTEST":"PWM current acquisition (A/B)", "FEEDBACKTEST":"Passive current feedback"}
+
+
+def stored_number(settings,key,default,cast):
+    try:
+        return cast(settings.value(key,default))
+    except (TypeError,ValueError,OverflowError):
+        return default
+
+
 class LiveState(State):
     """The same validated samples drive reports, numerical display and graphs."""
     def __init__(self,hold_log=None,path=None):
@@ -221,32 +236,34 @@ class Dashboard(QtWidgets.QWidget):
         self.args,self.state,self.path=args,state,path
         self.last_plot=None
         self.last_event=0
-        self.skip_voltage_warning=False
+        self.pending_voltage_until=0.0
+        self.pending_load_until=0.0
         self.archive_job=None
         self.auto_run=None
         self.archive_pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='report-zip')
         self.setWindowTitle("Charge-05 · S72 monitor")
         self.resize(1320,740)
         self.setMinimumSize(940,560)
-        self.setStyleSheet("""
-            QWidget { background:#15171b; color:#d0d0d0; font-size:12px; }
-            QGroupBox { border:1px solid #343941; border-radius:5px; margin-top:9px; padding-top:8px; }
-            QGroupBox::title { subcontrol-origin:margin; left:8px; padding:0 4px; color:#bfc5cf; }
-            QPlainTextEdit { background:#101216; border:1px solid #343941; font-family:monospace; }
-            QPushButton,QComboBox { background:#242932; border:1px solid #414852; border-radius:4px; padding:4px 8px; }
-            QPushButton:disabled { color:#686d76; background:#1a1d22; border-color:#2b3037; }
-            QPushButton:hover:enabled { background:#333b48; border-color:#718096; }
-            QPushButton:pressed:enabled { background:#414b5a; }
-            QSplitter::handle { background:#30343b; }
-            QCheckBox { spacing:4px; }
-        """)
+        self.theme={key:default for key,default in THEME_DEFAULTS.items()}
+        for key,default in THEME_DEFAULTS.items():
+            color=QtGui.QColor(str(self.settings.value("theme/"+key,default)))
+            if color.isValid():
+                self.theme[key]=color.name()
         outer=QtWidgets.QVBoxLayout(self)
         outer.setContentsMargins(8,8,8,8)
         outer.setSpacing(5)
+        self.menu_bar=QtWidgets.QMenuBar(self)
+        outer.addWidget(self.menu_bar)
+        self.session_menu=self.menu_bar.addMenu("Session")
+        self.tests_menu=self.menu_bar.addMenu("Tests")
+        self.settings_menu=self.menu_bar.addMenu("Settings")
+        for menu in (self.session_menu,self.tests_menu,self.settings_menu):
+            menu.setToolTipsVisible(True)
         bar=QtWidgets.QHBoxLayout()
         self.status=QtWidgets.QLabel("DISCONNECTED")
         self.status.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
-        bar.addWidget(self.status,1)
+        self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        bar.addStretch(1)
         self.pause=QtWidgets.QCheckBox("Pause display")
         self.snapshots=QtWidgets.QCheckBox("1s snapshots")
         self.snapshots.setChecked(args.snapshots)
@@ -284,7 +301,7 @@ class Dashboard(QtWidgets.QWidget):
             for i,(key,name) in enumerate(fields):
                 rr,cc=divmod(i,columns)
                 label=QtWidgets.QLabel(name)
-                label.setStyleSheet("color:#8a8a8a")
+                label.setProperty("muted",True)
                 val=QtWidgets.QLabel("--")
                 val.setTextFormat(QtCore.Qt.TextFormat.PlainText)
                 val.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -313,8 +330,8 @@ class Dashboard(QtWidgets.QWidget):
         scroll.setWidget(left)
         scroll.setMinimumWidth(315)
         top.addWidget(scroll)
-        plots,self.axis,self.traces=create_plots(pg,QtCore)
-        top.addWidget(plots)
+        self.plot_widget,self.axis,self.traces=create_plots(pg,QtCore)
+        top.addWidget(self.plot_widget)
         top.setStretchFactor(0,0)
         top.setStretchFactor(1,1)
         top.setSizes([340,980])
@@ -336,58 +353,75 @@ class Dashboard(QtWidgets.QWidget):
         vertical.setStretchFactor(0,1)
         vertical.setStretchFactor(1,0)
         vertical.setSizes([560,130])
-        control=QtWidgets.QHBoxLayout()
+        controls=QtWidgets.QHBoxLayout()
+        controls.setSpacing(8)
+        voltage_box=QtWidgets.QGroupBox("Voltage")
+        control=QtWidgets.QHBoxLayout(voltage_box)
+        control.setContentsMargins(8,8,8,6)
         self.setpoint=QtWidgets.QDoubleSpinBox()
         self.setpoint.setDecimals(1)
         self.setpoint.setRange(10.0,14.5)
         self.setpoint.setSingleStep(0.1)
         self.setpoint.setSuffix(' V')
-        self.setpoint.setValue(10.0)
-        control.addWidget(self.setpoint)
+        self.setpoint.setValue(stored_number(self.settings,"control/voltage",10.0,float))
+        self.setpoint.setToolTip("Supervised bench only; confirm load rating. Above 13.5 V unloaded only.")
+        control.addWidget(self.setpoint,1)
         self.set_button=QtWidgets.QPushButton('Set voltage')
-        self.auto_button=QtWidgets.QPushButton('Run autotest')
-        self.load_button=QtWidgets.QPushButton('Load autotest')
-        self.profile_button=QtWidgets.QPushButton('Profile (manual loads)')
-        self.stop_button=QtWidgets.QPushButton('STOP / PWM 0')
-        for button in (self.set_button,self.auto_button,self.load_button,self.profile_button,self.stop_button):
-            button.setEnabled(False)
-            control.addWidget(button)
-        self.remote_status=QtWidgets.QLabel('Read only')
-        self.remote_status.setWordWrap(True)
-        self.remote_status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-        self.remote_status.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
-        self.remote_status.setMinimumWidth(160)
-        control.addWidget(self.remote_status,1)
-        outer.addLayout(control)
-        fixture_bar=QtWidgets.QHBoxLayout()
-        self.fixture_a=QtWidgets.QPushButton("A")
-        self.fixture_b=QtWidgets.QPushButton("B")
-        self.fixture_both=QtWidgets.QPushButton("A+B")
+        self.stop_button=QtWidgets.QPushButton('Stop')
+        self.stop_button.setToolTip("Stop regulation (also stops fixture loads); PSU remains energized")
+        control.addWidget(self.set_button)
+        control.addWidget(self.stop_button)
+        controls.addWidget(voltage_box,2)
+        load_box=QtWidgets.QGroupBox("Load")
+        fixture_bar=QtWidgets.QHBoxLayout(load_box)
+        fixture_bar.setContentsMargins(8,8,8,6)
         self.fixture_seconds=QtWidgets.QSpinBox()
         self.fixture_seconds.setRange(0,86400)
-        self.fixture_seconds.setValue(10)
+        self.fixture_seconds.setValue(stored_number(self.settings,"control/seconds",0,int))
         self.fixture_seconds.setSuffix(" s")
-        self.fixture_seconds.setSpecialValueText("Until OFF")
-        self.fixture_seconds.setToolTip("0 = until OFF, while connected and guarded")
+        self.fixture_seconds.setToolTip("0 = until OFF, while connected and guarded; ADC diagnostic requires 1–10 s")
+        fixture_bar.addWidget(QtWidgets.QLabel("Time"))
         fixture_bar.addWidget(self.fixture_seconds)
-        self.fixture_off=QtWidgets.QPushButton("Loads OFF")
-        self.fixture_duty=QtWidgets.QComboBox()
-        for duty in (100,75,50,25):
-            self.fixture_duty.addItem(f"{duty}%",duty)
-        self.fixture_duty.setEnabled(False)
+        self.fixture_duty=QtWidgets.QSpinBox()
+        self.fixture_duty.setRange(25,100)
+        self.fixture_duty.setSingleStep(25)
+        self.fixture_duty.setSuffix("%")
+        duty=stored_number(self.settings,"control/duty",100,int)
+        self.fixture_duty.setValue(duty if duty in (25,50,75,100) else 100)
+        self.fixture_duty.setToolTip("Type duty: current axon protocol accepts 25, 50, 75 or 100%; without PWM only 100%")
+        fixture_bar.addWidget(QtWidgets.QLabel("Duty"))
         fixture_bar.addWidget(self.fixture_duty)
-        self.fixture_profile=QtWidgets.QPushButton("Profile + GPIO")
-        self.pwm_test=QtWidgets.QPushButton("PWM autotest")
-        self.pwm_test.setEnabled(False)
-        self.pwm_test.setToolTip("Passive A/B current characterization at 500 Hz")
-        self.fixture_status=QtWidgets.QLabel("GPIO disabled")
-        self.fixture_profile.setToolTip("Automatic switched loads; requires GPIO-enabled axon service")
-        for widget in (self.fixture_a,self.fixture_b,self.fixture_both,self.fixture_off,self.fixture_profile):
-            widget.setEnabled(False)
-            fixture_bar.addWidget(widget)
-        fixture_bar.addWidget(self.pwm_test)
-        fixture_bar.addWidget(self.fixture_status,1)
-        outer.addLayout(fixture_bar)
+        self.fixture_channel=QtWidgets.QComboBox()
+        for name,command in (("A","FIXTURE A"),("B","FIXTURE B"),("A+B","FIXTURE BOTH")):
+            self.fixture_channel.addItem(name,command)
+        fixture_bar.addWidget(self.fixture_channel)
+        self.fixture_start=QtWidgets.QPushButton("Start")
+        self.fixture_off=QtWidgets.QPushButton("Stop")
+        self.fixture_off.setToolTip("Request fixture OFF; not a physical disconnect")
+        fixture_bar.addWidget(self.fixture_start)
+        fixture_bar.addWidget(self.fixture_off)
+        controls.addWidget(load_box,3)
+        outer.insertLayout(2,controls)
+        style=self.style()
+        for button,icon in ((self.set_button,QtWidgets.QStyle.StandardPixmap.SP_MediaPlay),
+                            (self.fixture_start,QtWidgets.QStyle.StandardPixmap.SP_MediaPlay),
+                            (self.stop_button,QtWidgets.QStyle.StandardPixmap.SP_MediaStop),
+                            (self.fixture_off,QtWidgets.QStyle.StandardPixmap.SP_MediaStop)):
+            button.setIcon(style.standardIcon(icon))
+            button.setEnabled(False)
+        for button in (self.stop_button,self.fixture_off):
+            button.setProperty("stop",True)
+        for attr,kind in (("auto_button","AUTO"),("load_button","LOAD"),("profile_button","PROFILE"),
+                          ("fixture_profile","PROFILE GPIO"),("pwm_test","PWMTEST"),("feedback_test","FEEDBACKTEST")):
+            action=self.tests_menu.addAction(TEST_NAMES[kind])
+            action.setEnabled(False)
+            setattr(self,attr,action)
+        self.tests_menu.addSeparator()
+        self.test_stop=self.tests_menu.addAction("Stop running test")
+        self.test_stop.setEnabled(False)
+        self.test_stop.setIcon(style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaStop))
+        self.feedback_test.setToolTip("Requires feature/axon-battery-integration, local envelope and passive mean128 telemetry")
+        self.settings_menu.addAction("Preferences…",self.show_preferences)
         self.load_prompt=QtWidgets.QLabel()
         self.load_prompt.setWordWrap(True)
         self.load_prompt.setTextFormat(QtCore.Qt.TextFormat.PlainText)
@@ -406,27 +440,26 @@ class Dashboard(QtWidgets.QWidget):
         self.test_result.hide()
         outer.addWidget(self.test_result)
         footer=QtWidgets.QHBoxLayout()
+        footer.setSpacing(8)
+        self.target_status=QtWidgets.QLabel("TARGET —")
+        self.load_status=QtWidgets.QLabel("LOAD —")
+        for label in (self.target_status,self.load_status):
+            label.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+            footer.addWidget(label)
+        footer.addWidget(self.status,2)
         self.session=QtWidgets.QLabel()
         self.session.setTextFormat(QtCore.Qt.TextFormat.PlainText)
         self.session.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
         self.session.setTextInteractionFlags(QtCore.Qt.TextInteractionFlag.TextSelectableByMouse)
         footer.addWidget(self.session,1)
-        self.keep_session=QtWidgets.QCheckBox("Keep current session")
-        self.keep_session.setChecked(False)
-        self.keep_session.setToolTip("Autotests create a new recording by default; checked: append to this session. ZIP is automatic.")
-        footer.addWidget(self.keep_session)
-        self.new_session_button=QtWidgets.QPushButton("New session")
-        self.new_session_button.setToolTip("Finish current reports, clear graphs and start a new recording; MCU unchanged")
-        footer.addWidget(self.new_session_button)
-        self.folder=QtWidgets.QPushButton("Open session folder")
+        self.new_session_button=self.session_menu.addAction("New Session")
+        self.new_session_button.setToolTip("Finish reports and clear history; MCU unchanged")
+        self.folder=self.session_menu.addAction("Open session folder",self.open_folder)
         self.folder.setEnabled(path is not None)
-        self.folder.clicked.connect(self.open_folder)
-        footer.addWidget(self.folder)
-        self.archive=QtWidgets.QPushButton('Export ZIP')
+        self.archive=self.session_menu.addAction("Export ZIP",self.save_archive)
         self.archive.setEnabled(path is not None)
-        self.archive.clicked.connect(self.save_archive)
-        footer.addWidget(self.archive)
         outer.addLayout(footer)
+        self.apply_theme()
         self.smooth.toggled.connect(lambda _:self.invalidate_plot())
         self.follow.toggled.connect(lambda _:self.invalidate_plot())
         self.window.currentIndexChanged.connect(lambda _:self.invalidate_plot())
@@ -450,8 +483,98 @@ class Dashboard(QtWidgets.QWidget):
         self.settings.setValue("layout/geometry",self.saveGeometry())
         self.settings.setValue("layout/top",self.top_splitter.saveState())
         self.settings.setValue("layout/vertical",self.vertical_splitter.saveState())
-        self.settings.sync()
+        self.save_preferences()
         super().closeEvent(event)
+
+    def save_preferences(self):
+        self.settings.setValue("control/voltage",self.setpoint.value())
+        self.settings.setValue("control/seconds",self.fixture_seconds.value())
+        if self.fixture_duty.value() in (25,50,75,100):
+            self.settings.setValue("control/duty",self.fixture_duty.value())
+        for key,color in self.theme.items():
+            self.settings.setValue("theme/"+key,color)
+        self.settings.sync()
+
+    def apply_theme(self):
+        t=self.theme
+        COLORS.update(text=t["text"],dim=t["muted"],target=t["accent"],event=t["accent"])
+        css="""
+            QWidget { background:@background; color:@text; font-size:12px; }
+            QLabel[muted="true"] { color:@muted; }
+            QGroupBox { border:1px solid @border; border-radius:5px; margin-top:10px; padding-top:4px; }
+            QGroupBox::title { subcontrol-origin:margin; left:8px; padding:0 4px; color:@accent; font-weight:bold; }
+            QPlainTextEdit { background:@plot_background; border:1px solid @border; font-family:monospace; }
+            QPushButton,QComboBox,QSpinBox,QDoubleSpinBox { background:@panel; border:1px solid @border; border-radius:4px; padding:4px 7px; }
+            QPushButton:hover:enabled { border-color:@accent; }
+            QPushButton:disabled { color:@muted; border-color:@border; }
+            QPushButton[stop="true"]:enabled { background:#713941; color:#fff0f0; border-color:#9c505a; font-weight:bold; }
+            QPushButton[stop="true"]:hover:enabled { background:#89464f; }
+            QMenuBar::item:selected,QMenu::item:selected { background:@panel; color:@accent; }
+            QMenu { border:1px solid @border; }
+            QSplitter::handle { background:@border; }
+            QCheckBox { spacing:4px; }
+        """
+        for key in sorted(t,key=len,reverse=True):
+            css=css.replace("@"+key,t[key])
+        self.setStyleSheet(css)
+        self.plot_widget.setBackground(t["plot_background"])
+        for row_index in range(3):
+            for col_index in range(2):
+                plot=self.plot_widget.ci.getItem(row_index,col_index)
+                if plot is None:
+                    continue
+                for axis in ("left","bottom"):
+                    plot.getAxis(axis).setPen(t["plot_text"])
+                    plot.getAxis(axis).setTextPen(t["plot_text"])
+                plot.setTitle(plot.titleLabel.text,color=t["plot_text"])
+                if plot.legend is not None:
+                    plot.legend.setLabelTextColor(t["plot_text"])
+        self.load_prompt.setStyleSheet("color:"+COLORS["warn"]+"; font-weight:bold;")
+        self.invalidate_plot()
+
+    def show_preferences(self):
+        dialog=QtWidgets.QDialog(self)
+        dialog.setWindowTitle("Preferences")
+        layout=QtWidgets.QFormLayout(dialog)
+        colors=dict(self.theme)
+        swatches={}
+        def update_swatch(key):
+            swatches[key].setText(colors[key])
+            swatches[key].setStyleSheet("border-left:18px solid "+colors[key]+";")
+        def choose(key):
+            color=QtWidgets.QColorDialog.getColor(QtGui.QColor(colors[key]),dialog,key.replace("_"," ").title())
+            if color.isValid():
+                colors[key]=color.name()
+                update_swatch(key)
+        for key in THEME_DEFAULTS:
+            button=QtWidgets.QPushButton()
+            swatches[key]=button
+            button.clicked.connect(lambda checked=False,k=key:choose(k))
+            update_swatch(key)
+            layout.addRow(key.replace("_"," ").title(),button)
+        snapshots=QtWidgets.QCheckBox("Write 1 s event snapshots")
+        snapshots.setChecked(self.snapshots.isChecked())
+        follow_log=QtWidgets.QCheckBox("Follow event log")
+        follow_log.setChecked(self.jfollow.isChecked())
+        layout.addRow(snapshots)
+        layout.addRow(follow_log)
+        reset=QtWidgets.QPushButton("Restore default colors")
+        def restore():
+            colors.update(THEME_DEFAULTS)
+            for key in colors:
+                update_swatch(key)
+        reset.clicked.connect(restore)
+        layout.addRow(reset)
+        buttons=QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok|QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addRow(buttons)
+        if dialog.exec()==QtWidgets.QDialog.DialogCode.Accepted:
+            self.theme=colors
+            self.snapshots.setChecked(snapshots.isChecked())
+            self.jfollow.setChecked(follow_log.isChecked())
+            self.apply_theme()
+            self.save_preferences()
 
     def reset_zoom(self):
         self.follow.setChecked(True)
@@ -464,49 +587,47 @@ class Dashboard(QtWidgets.QWidget):
         if self.path is not None:
             QtGui.QDesktopServices.openUrl(QtCore.QUrl.fromLocalFile(str(self.path.parent.resolve())))
 
-    def confirm_load(self):
+    def confirm_test(self,kind,value):
         dialog=QtWidgets.QDialog(self)
-        dialog.setWindowTitle("Load autotest")
+        dialog.setWindowTitle(TEST_NAMES[kind])
         layout=QtWidgets.QFormLayout(dialog)
-        strips=QtWidgets.QComboBox()
-        strips.addItems(["1 heating strip","2 heating strips in parallel"])
-        ceiling=QtWidgets.QComboBox()
-        ceiling.addItems(["12.0 V","13.0 V","13.5 V","14.2 V"])
-        ceiling.setCurrentIndex(3)
-        layout.addRow("Load",strips)
-        layout.addRow("Maximum voltage",ceiling)
-        warning=QtWidgets.QLabel("Supervised heating strips only. No battery, inverter or LED strip. Confirm ratings, external fuse/current limit <=10 A, independent power limit <=105 W, cooling and safe DC switching. Above 13.8 V is experimental. Three cycles per voltage; two-strip test includes a 20-minute final thermal dwell. Watch DMM and temperature. STOP returns PWM to zero, not power off.")
-        warning.setWordWrap(True)
-        warning.setMaximumWidth(480)
-        layout.addRow(warning)
+        descriptions={
+            "AUTO":f"Voltage sweep up to {value/1000:.1f} V; checks regulation and HOLD. Above 13.5 V unloaded only.",
+            "LOAD":"Three attach/detach cycles per voltage; two-strip test includes a final 20-minute thermal dwell. Use only the qualified heating strips, no LED strip. Above 13.8 V experimental.",
+            "PROFILE":"Both strips stay wired, initially electrically OFF. Use independent switching as prompted. At 10 V switch one strip on, then the second; never add a second at 14.2 V. Shed one in BULK; remove last after minimum absorption to test tail.",
+            "PROFILE GPIO":"Automatic scripted charge-profile regression, not an independent battery emulator. Both loads initially electrically OFF; A then A+B at 10 V, switch B OFF and qualify A before ramp, then A OFF for tail.",
+            "PWMTEST":"Passive 500 Hz A/B acquisition sweep; one fused strip at a time, both 10k G–S, external 225 capacitor removed. OFF between steps; low duty and repeated 50/100% references. About 4.6 minutes.",
+            "FEEDBACKTEST":"Passive fixed-current feedback qualification only, not live battery emulation. The root-owned axon envelope selects one qualified channel; 500/1000/500 mA then OFF. Stable passive 8.6–9.0 V, 500 Hz, valid mean128, both loads initially electrically OFF. No ARM/SET; maximum qualified duty 50%. Requires independently verified full-ON peak bound, meter and physical cutoff."
+        }
+        description=QtWidgets.QLabel(descriptions[kind]+"\n\nSupervised bench only: no real battery/inverter. Confirm fuses, ratings, independent current/power limits (at most 10 A / 105 W, lower local limits where applicable), cooling and physical cutoff. STOP does not disconnect PSU power.")
+        description.setTextFormat(QtCore.Qt.TextFormat.PlainText)
+        description.setWordWrap(True)
+        description.setMaximumWidth(520)
+        layout.addRow(description)
+        if kind=="LOAD":
+            strips=QtWidgets.QComboBox()
+            strips.addItems(["1 heating strip","2 heating strips in parallel"])
+            ceiling=QtWidgets.QComboBox()
+            ceiling.addItems(["12.0 V","13.0 V","13.5 V","14.2 V"])
+            ceiling.setCurrentIndex(3)
+            layout.addRow("Load",strips)
+            layout.addRow("Maximum voltage",ceiling)
+        keep=QtWidgets.QCheckBox("Keep current session")
+        keep.setChecked(False)
+        keep.setToolTip("Unchecked: create new recording. ZIP exported automatically after test.")
+        layout.addRow(keep)
         buttons=QtWidgets.QDialogButtonBox(QtWidgets.QDialogButtonBox.StandardButton.Ok|QtWidgets.QDialogButtonBox.StandardButton.Cancel)
-        buttons.accepted.connect(dialog.accept)
-        buttons.rejected.connect(dialog.reject)
+        buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setText("Start test")
         buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok).setAutoDefault(False)
         buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel).setDefault(True)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
         layout.addRow(buttons)
         if dialog.exec()!=QtWidgets.QDialog.DialogCode.Accepted:
             return None
-        return strips.currentIndex()+1,(12000,13000,13500,14200)[ceiling.currentIndex()]
-
-    def confirm_voltage(self, kind, value):
-        if kind=='SET' and self.skip_voltage_warning:
-            return True
-        dialog=QtWidgets.QMessageBox(self)
-        dialog.setWindowTitle('Confirm bench command')
-        dialog.setIcon(QtWidgets.QMessageBox.Icon.Warning)
-        dialog.setText(f'{kind} {value/1000:.1f} V?')
-        dialog.setInformativeText('Supervised bench only, no battery/inverter. Confirm load rating; above 13.5 V unloaded only. STOP is not a power disconnect.')
-        dialog.setStandardButtons(QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No)
-        dialog.setDefaultButton(QtWidgets.QMessageBox.StandardButton.No)
-        check=None
-        if kind=='SET':
-            check=QtWidgets.QCheckBox('Do not ask again in this session',dialog)
-            dialog.setCheckBox(check)
-        accepted=dialog.exec()==QtWidgets.QMessageBox.StandardButton.Yes
-        if accepted and check is not None and check.isChecked():
-            self.skip_voltage_warning=True
-        return accepted
+        text=(f"LOAD {(12000,13000,13500,14200)[ceiling.currentIndex()]} {strips.currentIndex()+1}" if kind=="LOAD"
+              else f"AUTO {value}" if kind=="AUTO" else kind)
+        return text,keep.isChecked()
 
     def save_archive(self):
         if self.auto_run is not None or self.state.tests.raw is not None or (self.state.row or {}).get('test_state')=='RUNNING':
@@ -545,13 +666,14 @@ class Dashboard(QtWidgets.QWidget):
         if s.test_result is not None and run['terminal'] is None:
             run['terminal']=now
             run['result']=s.test_result
-        if run['terminal'] is None and (s.health(now)!='LIVE' or
+        expired=run['command']=='FEEDBACKTEST' and now-run['start']>=95
+        if run['terminal'] is None and (expired or s.health(now)!='LIVE' or
                 (not run['seen'] and now-run['start']>=4)):
             # A newly rotated session initially has no sample. Allow the
             # normal start acknowledgement interval before declaring loss.
             if not run['seen'] and now-run['start']<4:
                 return
-            reason='Connection/telemetry lost' if run['seen'] else 'No TEST_START acknowledgement'
+            reason='Feedback test timeout' if expired else ('Connection/telemetry lost' if run['seen'] else 'No TEST_START acknowledgement')
             s.tests.finish(reason)
             s.remember_test_result('INTERRUPTED',reason,s.row)
             run['terminal']=now
@@ -560,7 +682,7 @@ class Dashboard(QtWidgets.QWidget):
             return
         # Include final idle/OFF evidence when available. Bound the wait on
         # a fault or disconnected device; do not claim a confirmed stop.
-        fixture_test=run['command'] in ('PWMTEST','PROFILE GPIO')
+        fixture_test=run['command'] in ('PWMTEST','PROFILE GPIO','FEEDBACKTEST')
         safe=(s.health(now)=='LIVE' and not r.get('boot') and r.get('fault')=='NONE'
               and not r.get('target_mv') and not r.get('pwm_counts')
               and not r.get('remote_armed')
@@ -568,6 +690,15 @@ class Dashboard(QtWidgets.QWidget):
               and r.get('test_state')!='RUNNING'
               and r.get('remote_host') not in ('ARMING','ACTIVE','STOPPING'))
         result=run['result'] or s.test_result or ('INTERRUPTED','No terminal result','')
+        if run['command']=='FEEDBACKTEST':
+            safe=bool(safe and r.get('test_kind')=='feedback' and r.get('fixture_duty')==0
+                      and r.get('remote_armed') is False and r.get('mode')=='IDLE'
+                      and r.get('current_mean_valid') is True
+                      and type(r.get('current_mean_ma')) is int and abs(r['current_mean_ma'])<=225)
+            if result[0]=='DONE' and not safe:
+                result=('FAILED','Feedback terminal OFF/current not confirmed; verify physical cutoff','')
+                s.remember_test_result(*result[:2],s.row)
+                run['result']=s.test_result
         if result[0]!='DONE' and not safe and run['stop_at'] is None and stop is not None:
             run['stop_at']=now
             if not stop():
@@ -604,7 +735,6 @@ class Dashboard(QtWidgets.QWidget):
 
     def replace_session(self,state,path):
         self.state,self.path=state,path
-        self.skip_voltage_warning=False
         self.last_event=0
         self.last_plot=None
         self.pause.setChecked(False)
@@ -658,7 +788,6 @@ class Dashboard(QtWidgets.QWidget):
         self.profile_timer.setText(timer_text)
         self.profile_timer.setVisible(bool(timer_text))
         self.profile_timer.setStyleSheet('color:'+COLORS['target' if live else 'dim'])
-        self.profile_button.setVisible(bool(r and r.get('profile_capable')))
         self.profile_button.setEnabled(bool(load_ready and r.get('profile_capable') and r.get('charge_state')=='OFF'))
         self.load_button.setToolTip('Run supervised heating-strip cycles' if load_ready else 'Requires updated OPI bridge, current telemetry, recording and passive IDLE')
         self.load_prompt.setVisible(bool(r and r.get('test_kind')=='load' and (running or r.get('load_prompt'))))
@@ -674,55 +803,83 @@ class Dashboard(QtWidgets.QWidget):
         diag_hz=(100,500,1000) if (r or {}).get('wire_version')==7 else (500,)
         diag_ready=bool(diag and live and r.get('adc_diag_valid') and r.get('fixture_hz') in diag_hz
                         and idle and not r['boot'] and r['fault']=='NONE' and self.fixture_seconds.value() in range(1,11))
+        off_current=(r.get('current_mean_ma') if r.get('current_mean_valid') is True else None) if r and r.get('current_acquisition') else (r or {}).get('current_ma')
         fixture_manual=bool(fixture_ok and (capable or diag_ready) and (idle and not active or manual_voltage)
                             and not profile_active and not running
                             and r.get('current_calibrated') and r.get('current_ma') is not None
-                            and (r.get('fixture_manual') or mask==0 and abs(r['current_ma'])<=300)
+                            and (r.get('fixture_manual') or mask==0 and off_current is not None and abs(off_current)<=300)
                             and r.get('out_mv') is not None and 8000<=r['out_mv']<= (14500 if manual_voltage else 10300)
                             and r['target_mv']<=14200)
         pwm_ready=bool(fixture_ok and r.get('fixture_pwm'))
-        self.fixture_duty.setEnabled(fixture_manual and pwm_ready)
-        if not pwm_ready:
-            self.fixture_duty.setCurrentIndex(0)
-        self.fixture_a.setEnabled(fixture_manual)
-        self.fixture_b.setEnabled(fixture_manual)
-        self.fixture_both.setEnabled(bool(fixture_manual and not diag and r['target_mv']<=12000 and r['out_mv']<=12300))
-        self.fixture_seconds.setEnabled(fixture_manual or bool(diag and fixture_ok and idle))
-        self.fixture_off.setEnabled(fixture_ok)
+        duty=self.fixture_duty.value()
+        duty_ok=duty in (25,50,75,100) and (pwm_ready or duty==100)
+        both=self.fixture_channel.currentData()=="FIXTURE BOTH"
+        both_ok=not both or bool(r and not diag and r['target_mv']<=12000 and r.get('out_mv') is not None and r['out_mv']<=12300)
+        voltage_pending=now<self.pending_voltage_until
+        load_pending=now<self.pending_load_until
+        if r and (r.get('target_mv') or active):
+            self.pending_voltage_until=0.0
+        if mask:
+            self.pending_load_until=0.0
+        load_active=bool(mask or (r or {}).get('fixture_manual') or load_pending)
+        test_active=bool(running or self.auto_run is not None)
+        busy=self.auto_run is not None or self.archive_job is not None
+        self.fixture_start.setEnabled(bool(fixture_manual and duty_ok and both_ok and not load_active and not busy))
+        self.fixture_start.setToolTip("Start selected fused load" if duty_ok and both_ok else
+                                      "Use supported duty (25/50/75/100; no PWM:100) and allowed channel/voltage")
+        for field in (self.fixture_seconds,self.fixture_duty,self.fixture_channel):
+            field.setEnabled(not busy and not running and not load_active)
+        self.fixture_off.setEnabled(bool(s.connected and (load_active or (test_active and fixture_ok))))
         self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
-        self.fixture_status.setText(('GPIO '+{0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'UNKNOWN')
-                                     +(f" | PWM {r.get('fixture_duty')}% / {r.get('fixture_hz') or 100} Hz" if pwm_ready else '')+' | '+(r.get('fixture_note') or '')) if fixture_ok else 'GPIO disabled / unavailable — configure axon service')
         self.pwm_test.setEnabled(bool(live and r and r.get('pwm_test_capable')
                                      and self.path is not None and not running))
-        if fixture_ok and mask:
-            for button in (self.auto_button,self.load_button,self.profile_button,self.pwm_test):
-                button.setEnabled(False)
-        self.stop_button.setEnabled(capable or fixture_ok or self.auto_run is not None)
-        busy=self.auto_run is not None or self.archive_job is not None
-        self.new_session_button.setEnabled(not busy and not running)
-        self.keep_session.setEnabled(not busy and not running)
-        if busy:
-            for button in (self.auto_button,self.load_button,self.profile_button,
-                           self.fixture_profile,self.pwm_test,self.set_button,
-                           self.fixture_a,self.fixture_b,self.fixture_both):
-                button.setEnabled(False)
+        self.feedback_test.setEnabled(bool(live and r and r.get('feedback_test_capable') is True
+                                           and self.path is not None and not running and idle and mask==0 and not active))
+        test_actions=(self.auto_button,self.load_button,self.profile_button,self.fixture_profile,self.pwm_test,self.feedback_test)
+        if load_active or voltage_pending or busy or running:
+            for action in test_actions:
+                action.setEnabled(False)
+        if busy or running or voltage_pending:
+            self.set_button.setEnabled(False)
+        if mask and self.setpoint.value()>(12.0 if mask==3 else 14.2):
+            self.set_button.setEnabled(False)
+        self.stop_button.setEnabled(bool(s.connected and (voltage_pending or active or (r and (r.get('target_mv') or r.get('pwm_counts') or r.get('remote_armed'))))))
+        self.test_stop.setEnabled(bool(s.connected and test_active))
+        self.new_session_button.setEnabled(not busy and not running and not active and not load_active and not voltage_pending)
         self.archive.setEnabled(self.path is not None and not busy and not running and s.tests.raw is None)
         reason=('Waiting for fresh compatible telemetry' if not capable else
                 'Autotest running: STOP first' if running else
                 'Waiting for ARM/STOP confirmation' if remote in ('ARMING','STOPPING') else
-                'Local target active: STOP first' if not can_set else '')
-        self.set_button.setToolTip(reason or 'Request selected voltage')
-        self.auto_button.setToolTip(reason or ('STOP first to start from IDLE' if not idle else 'Run a recorded autotest'))
+                'Local target active: STOP first' if not can_set else
+                'Target exceeds connected fixture limit' if mask and self.setpoint.value()>(12.0 if mask==3 else 14.2) else '')
+        self.set_button.setToolTip(reason or 'Request selected voltage; supervised only, above 13.5 V unloaded only')
+        self.auto_button.setToolTip(reason or ('STOP first to start from IDLE' if not idle else 'Run recorded voltage sweep'))
         self.archive.setToolTip('Finish or STOP the autotest first' if running or s.tests.raw is not None else 'Create ZIP snapshot without stopping recording')
         note=(r or {}).get('remote_note') or ('Remote '+remote if capable else 'Read only / not ready')
         if diag:
-            note = (f"ADC DIAG: short {r['current_ma']} mA | window mean {r['adc_diag_mean_ma']} mA"
-                    f" | n={r['adc_diag_count']}, {r['adc_diag_window_us']} us"
-                    if r.get('adc_diag_valid') else "ADC DIAG: waiting for valid window")
-            reason = "Passive only; one strip, 100/500/1000 Hz, 1–10 s" if r.get('wire_version')==7 else "Passive only; one strip, 500 Hz, 1–10 s"
-        self.remote_status.setText(note+(' | '+reason if reason else ''))
-        self.remote_status.setToolTip(self.remote_status.text())
+            note=(f"ADC DIAG: mean {r['adc_diag_mean_ma']} mA" if r.get('adc_diag_valid') else "ADC DIAG: waiting for valid window")
+        target=(r or {}).get('target_mv')
+        target_text=(f"{target/1000:.1f} V" if target else "arming" if voltage_pending or remote=='ARMING' else "OFF")
+        load_text=({0:'OFF',1:'A',2:'B',3:'A+B'}.get(mask,'unavailable')+
+                   (f" · {r.get('fixture_duty')}%" if mask and r.get('fixture_duty') is not None else ''))
+        if load_pending and not mask:
+            load_text="starting…"
+        if not live:
+            target_text=load_text="UNKNOWN"
+        for label,name,value,on in ((self.target_status,"TARGET",target_text,bool(target or voltage_pending or active)),
+                                    (self.load_status,"LOAD",load_text,load_active)):
+            label.setText(f"{name}  {value}")
+            label.setStyleSheet("border:1px solid "+(COLORS["ok"] if live and on else self.theme["border"])+
+                                "; border-radius:4px; padding:3px 6px; font-weight:bold; color:"+
+                                (COLORS["ok"] if live and on else COLORS["warn"] if not live else COLORS["dim"]))
+        mode=(r or {}).get('mode','—')
+        detail=(r or {}).get('fixture_note') if load_active else note
+        set_value(self.status,f"{health} | {mode} | {s.rate():.1f} fps"+(" | PAUSED" if paused else "")+
+                  (f" | {detail}" if detail else ""), "warn" if paused or not live else "ok")
+        self.status.setToolTip(f"{self.args.host}:{self.args.port} | age {age if age is not None else '--'} s\n{note}\n"+str((r or {}).get('fixture_note') or '')+("\n"+reason if reason else ""))
+        self.target_status.setToolTip(note)
+        self.load_status.setToolTip(str((r or {}).get('fixture_note') or 'No live fixture status'))
         # Results are visible even with display paused and survive STOP,
         # SET, and mutable bridge status messages until the next test/session.
         if running and not live:
@@ -737,6 +894,9 @@ class Dashboard(QtWidgets.QWidget):
             self.test_result.setText(message)
             self.test_result.setToolTip(message)
             self.test_result.setStyleSheet("font-weight:bold; color:"+COLORS["ok" if status=="DONE" else "error"])
+        report=s.tests.run_path
+        self.session.setText((self.path.parent.name+(" | AUTO: "+report.name if report else "") if self.path else "Recording disabled")+f" | Frames {s.total} | gaps/resets {s.gaps} | invalid {s.invalid} | boots {s.resets}")
+        self.session.setToolTip((str(self.path.parent.resolve())+"\n" if self.path else "")+self.session.text())
         if paused:
             return
         def show(key,text,color="text"):
@@ -777,9 +937,7 @@ class Dashboard(QtWidgets.QWidget):
             self.journal.appendPlainText("\n".join(f"{stamp} [{level.upper()}] {msg}" for stamp,level,msg in list(s.events)[-pending:]))
             scroll.setValue(scroll.maximum() if self.jfollow.isChecked() else pos)
             self.last_event=s.event_count
-        report=s.tests.run_path
-        self.session.setText((self.path.parent.name+(" | AUTO: "+report.name if report else "") if self.path else "Recording disabled")+f" | Frames {s.total} | gaps/resets {s.gaps} | invalid {s.invalid} | boots {s.resets}")
-        self.session.setToolTip((str(self.path.parent.resolve())+"\\n" if self.path else "")+self.session.text())
+
 
 
 def run_gui(args,path,raw,hold_log=None):
@@ -790,44 +948,42 @@ def run_gui(args,path,raw,hold_log=None):
     state.log("Connecting via existing SSH tunnel")
     window=Dashboard(args,state,path)
     receiver=Receiver(args,state,raw)
+    actions={"AUTO":window.auto_button,"LOAD":window.load_button,"PROFILE":window.profile_button,
+             "PROFILE GPIO":window.fixture_profile,"PWMTEST":window.pwm_test,"FEEDBACKTEST":window.feedback_test}
     def send(kind):
+        window.render()
         value=round(window.setpoint.value()*1000)
-        if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH','FIXTURE OFF','PROFILE GPIO'):
-            if kind!='FIXTURE OFF':
-                message=('Supervised bench only, no battery/inverter. Verify VGS, isolation, fuses and independent limits first. '
-                         + ('Both strips stay wired, initially electrically OFF. A, then A+B at 10 V, switch B OFF and qualify A before ramp; then A OFF for tail (PWM taper if enabled).'
-                            if kind=='PROFILE GPIO' else 'Selected load for the configured duration (0 = until OFF). A+B limited to 12 V, single to 14.2 V; instantaneous current/power limits apply. Verify physical wiring and rating.'))
-                if QtWidgets.QMessageBox.question(window,'Load fixture',message,
-                        QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
-                        QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
-                    return
-            text=(f"{kind} {window.fixture_duty.currentData() if (receiver.state.row or {}).get('fixture_pwm') else 100} {window.fixture_seconds.value()}" if kind in ('FIXTURE A','FIXTURE B','FIXTURE BOTH') else kind)
-        elif kind=='PWMTEST':
-            if QtWidgets.QMessageBox.question(window,'PWM acquisition autotest',
-                'Supervised passive 500 Hz test, both strips wired, energizes one fused heating strip at a time, both 10k G–S, 225 capacitor removed. OFF between steps. Includes low duty and repeated 50/100% references. Independent physical limits required; no battery/inverter. About 4.6 minutes.',
+        auto=kind in actions
+        keep=False
+        if auto:
+            if not actions[kind].isEnabled():
+                return
+            config=window.confirm_test(kind,value)
+            if config is None:
+                return
+            text,keep=config
+            window.render()
+            if not actions[kind].isEnabled():
+                QtWidgets.QMessageBox.warning(window,"Test not started","Controller conditions changed while confirming")
+                return
+        elif kind=='SET':
+            if not window.set_button.isEnabled():
+                return
+            text=f'SET {value}'
+        elif kind=='START':
+            if not window.fixture_start.isEnabled():
+                return
+            if QtWidgets.QMessageBox.question(window,'Start load',
+                'Supervised fused heating strips only, no real battery/inverter. Verify wiring, physical cutoff and independent limits. A+B limited to 12 V, single to 14.2 V.',
                 QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
                 QtWidgets.QMessageBox.StandardButton.No)!=QtWidgets.QMessageBox.StandardButton.Yes:
                 return
-            text=kind
-        elif kind=='PROFILE':
-            answer=QtWidgets.QMessageBox.question(window,'Supervised profile test',
-                'Resistive test load only. No battery or inverter. Start with BOTH loads electrically OFF. At 10 V follow prompts to switch one strip ON, then the second using independent switching. Never add a second strip at 14.2 V. Switch one OFF in BULK, keep one through minimum absorption, then switch the last OFF to test tail. For automatic switching use Profile + GPIO instead. STOP is not a disconnect.',
-                QtWidgets.QMessageBox.StandardButton.Yes|QtWidgets.QMessageBox.StandardButton.No,
-                QtWidgets.QMessageBox.StandardButton.No)
-            if answer!=QtWidgets.QMessageBox.StandardButton.Yes:
+            window.render()
+            if not window.fixture_start.isEnabled():
                 return
-            text='PROFILE'
-        elif kind=='LOAD':
-            config=window.confirm_load()
-            if config is None:
-                return
-            strips,value=config
-            text=f'LOAD {value} {strips}'
+            text=f"{window.fixture_channel.currentData()} {window.fixture_duty.value()} {window.fixture_seconds.value()}"
         else:
-            if kind!='STOP' and not window.confirm_voltage(kind,value):
-                return
-            text=kind if kind=='STOP' else f'{kind} {value}'
-        auto=kind in ('AUTO','LOAD','PROFILE','PROFILE GPIO','PWMTEST')
+            text=kind
         if auto:
             r=receiver.state.row or {}
             if (window.path is None or window.auto_run is not None or window.archive_job is not None
@@ -835,9 +991,9 @@ def run_gui(args,path,raw,hold_log=None):
                     or r.get('test_state')=='RUNNING' or r.get('fixture_mask',0) not in (0,None)
                     or r.get('remote_host') in ('ARMING','ACTIVE','STOPPING')
                     or r.get('remote_armed') or r.get('target_mv') or r.get('pwm_counts')):
-                QtWidgets.QMessageBox.warning(window,'Autotest not started','Requires idle controller, loads OFF and recording')
+                QtWidgets.QMessageBox.warning(window,'Test not started','Requires idle controller, loads OFF and recording')
                 return
-            if not window.keep_session.isChecked():
+            if not keep:
                 try:
                     new,new_path=receiver.new_session()
                 except OSError as exc:
@@ -851,18 +1007,21 @@ def run_gui(args,path,raw,hold_log=None):
                 receiver.state.remember_test_result('INTERRUPTED','Command not sent',receiver.state.row)
             QtWidgets.QMessageBox.warning(window,'Command not sent','UART bridge is disconnected')
         else:
+            if kind=='SET':
+                window.pending_voltage_until=time.monotonic()+4
+            if kind=='START':
+                window.pending_load_until=time.monotonic()+4
+            if kind in ('SET','START'):
+                window.save_preferences()
             receiver.state.log('Requested: '+text,'event')
+            window.render()
     window.set_button.clicked.connect(lambda:send('SET'))
-    window.auto_button.clicked.connect(lambda:send('AUTO'))
-    window.load_button.clicked.connect(lambda:send('LOAD'))
-    window.profile_button.clicked.connect(lambda:send('PROFILE'))
     window.stop_button.clicked.connect(lambda:send('STOP'))
-    window.fixture_a.clicked.connect(lambda:send('FIXTURE A'))
-    window.fixture_b.clicked.connect(lambda:send('FIXTURE B'))
-    window.fixture_both.clicked.connect(lambda:send('FIXTURE BOTH'))
+    window.fixture_start.clicked.connect(lambda:send('START'))
     window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
-    window.fixture_profile.clicked.connect(lambda:send('PROFILE GPIO'))
-    window.pwm_test.clicked.connect(lambda:send('PWMTEST'))
+    window.test_stop.triggered.connect(lambda:send('STOP'))
+    for kind,action in actions.items():
+        action.triggered.connect(lambda checked=False,k=kind:send(k))
     def rotate():
         if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
             QtWidgets.QMessageBox.warning(window,'Remote active','Stop remote control before rotating session.')
@@ -880,7 +1039,7 @@ def run_gui(args,path,raw,hold_log=None):
         window.replace_session(new,new_path)
         if new_path is not None:
             print(f"Session directory: {new_path.parent}",flush=True)
-    window.new_session_button.clicked.connect(rotate)
+    window.new_session_button.triggered.connect(rotate)
     timer=QtCore.QTimer()
     timer.setInterval(50)
     def tick():
