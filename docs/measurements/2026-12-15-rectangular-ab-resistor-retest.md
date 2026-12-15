@@ -12,3 +12,5 @@ Exclude first 3 frames per contiguous segment, first MUX conversion per capture.
 |B|50|60|8814.883|1.228|50.324|2.588|1029.078|39|48.070|49.032|
 |B|25|61|8870.115|0.627|25.698|2.636|513.135|48|48.871|48.871|
 Both channels show near-rectangular pulses without old ramp. A extra ON width106–126us, B13–29us. A normalized mean error relative requested duty +22.1/+10.5/+6.0% at25/50/75; B +2.8/+0.6/-0.1%. A apparent falling interval ~89–93us vs B~49–50us; near-sample-resolution rise times indistinguishable. This is opposite simple hypothesis of faster passive gate discharge from lower G-S resistance. Cannot attribute to resistor alone: different MOSFET/driver channel/load, possible wiring and phase timing differences. No direct gate timing or phase reference. Recommended controlled next comparison A alone before/after removing added 1k, same capacitor-absent condition, same load and 500Hz, 100/75/50/25%, OFF between. No hardware or firmware changes by assistant. No production qualification.
+
+[Final same-channel resistor removal comparison](2026-12-15-gate-resistor-removal-final.md): A mean unchanged; B changed too; no causal benefit established.

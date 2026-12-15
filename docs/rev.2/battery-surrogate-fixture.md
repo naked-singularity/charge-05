@@ -75,3 +75,5 @@ PWM0 export helper handles initially zero period before applying zero duty, and 
 15.12: [500Hz retest](../measurements/2026-12-15-manual-pwm-500hz.md) seed2438/HOLD2.861s, both channels stable for10s at100%, fractional duty/current mismatch unresolved. User's conditional 1kHz change withheld; [independent offline battery model](virtual-battery-model.md) begins under ADR-0061, no live actuation.
 
 15.12: [DMM comparison at500Hz](../measurements/2026-12-15-pwm-500hz-dmm-reference.md) broadly confirms physical single-channel mean follows duty at passive8.9V; ACS sample means severely low at fractional duty. Gate waveform and thermal qualification still pending. Diagnose analog OUT/PB0 vs ADC sampling, keep frequency and limits unchanged.
+
+15.12: [Final fixture comparison](../measurements/2026-12-15-gate-resistor-removal-final.md): user deprioritizes further switching optimization. Retain tested capacitor-absent configuration at500Hz, focus on mean-current acquisition and independent virtual battery feedback, still requiring staged qualification and separate fast guards.
