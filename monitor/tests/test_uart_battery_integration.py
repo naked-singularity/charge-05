@@ -193,6 +193,27 @@ class IntegrationTest(unittest.TestCase):
         self.assertGreater(f.excluded_ms,0)
         self.assertGreater(f.estimated_ms,0)
 
+    def test_receipt_estimate_includes_transition_charge(self):
+        model=BatterySurrogate(BatteryModelConfig(capacity_mah=100))
+        f=ReceiptFeedback(Envelope("A",8000,14200,3000,4000,100),0,model=model)
+        truth_mas=0.
+        for n in range(1,1001):
+            row=measured(n,mv=14200,duty=f.duty,full=3000)
+            truth_mas+=(row["current_mean_ma"]-38)*.06
+            f.update(row,n*60)
+            self.assertIsNone(f.fault)
+        self.assertGreater(f.transition_estimated_ms,0)
+        self.assertGreater(truth_mas,0)
+        self.assertLess(abs(model.charge_mas-truth_mas)/truth_mas,.02)
+        self.assertEqual(f.estimated_ms+f.excluded_ms,60000)
+        self.assertLessEqual(f.transition_estimated_ms,f.estimated_ms)
+        before=model.charge_mas
+        f.update(dict(measured(1001,mv=14200,duty=f.duty,full=3000),
+                      current_mean_valid=False),60060)
+        self.assertTrue(f.fault)
+        self.assertEqual(model.charge_mas,before)
+        self.assertEqual(f.duty,0)
+
     def test_minimum_duty_is_not_success(self):
         e=Envelope("A",8000,14200,3000,4000,50)
         f=ReceiptFeedback(e,0)
