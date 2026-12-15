@@ -13,3 +13,5 @@ If user confirms only external 225 removed, controlled evidence implicates that 
 
 ## Confirmed intervention
 User explicitly confirms that the only physical change before the final rectangular waveform retest was removal of the external 2.2uF (225) capacitor. The original ramp disappeared under the same v6 diagnostic and configured500Hz; evidence implicates the capacitor/interface in the tested configuration. Exact mechanism remains unresolved; no claim that a correctly implemented linear RC would cause the anomaly. Next user-planned comparison A (909ohm G-S) versus B (10kohm G-S), capacitor absent, 500Hz, one channel at a time, OFF between 10s tests at100/75/50/25%. Normalize to each channel's own full-load current; compare pulse duration, transitions and period-integrated current. No hardware or firmware change by assistant; production filtering and current algorithm remain unqualified.
+
+Follow-up: [capacitor-absent A/B resistor comparison](2026-12-15-rectangular-ab-resistor-retest.md); B closer to requested duty, cause not isolated.
