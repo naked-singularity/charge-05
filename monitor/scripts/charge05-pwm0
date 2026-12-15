@@ -11,16 +11,26 @@ done
 c=${chips[0]}
 p="$c/pwm0"
 if [[ $1 == stop ]]; then
-    [[ ! -d $p ]] || printf '0\n' > "$p/duty_cycle"
+    if [[ -d $p && $(cat "$p/period") != 0 ]]; then
+        printf '0\n' > "$p/duty_cycle"
+    fi
     exit 0
 fi
 if [[ ! -d $p ]]; then printf '0\n' > "$c/export"; fi
 for i in {1..20}; do [[ -e $p/duty_cycle ]] && break; sleep .1; done
 [[ -e $p/duty_cycle ]] || exit 1
-printf '0\n' > "$p/duty_cycle"
-printf '0\n' > "$p/enable"
-printf 'normal\n' > "$p/polarity"
+# A newly exported controller may have period=0; Linux rejects duty
+# writes before a valid period is installed.
+if [[ $(cat "$p/period") != 0 ]]; then
+    printf '0\n' > "$p/duty_cycle"
+fi
+if [[ $(cat "$p/enable") != 0 ]]; then
+    printf '0\n' > "$p/enable"
+fi
 printf '10000000\n' > "$p/period"
+if [[ $(cat "$p/polarity") != normal ]]; then
+    printf 'normal\n' > "$p/polarity"
+fi
 printf '0\n' > "$p/duty_cycle"
 printf '1\n' > "$p/enable"
 # Only duty writes, not export, period, polarity or enable, allowed to service.

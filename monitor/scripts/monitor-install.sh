@@ -15,7 +15,7 @@ scp "$opi/uart_bridge.py" "$opi/uart_decode.py" "$opi/uart_remote.py" "$opi/char
     "$src/install-opi-monitor.sh" "$opi/uart3-rx-pullup.dts" "$host:$stage/"
 if ssh "$host" 'test -f /etc/systemd/system/charge05-fb-monitor.service.d/95-pwm-deploy.conf'; then
     [[ $# == 1 ]] || { echo "Overlay changes require explicit admin setup" >&2; exit 2; }
-    ssh "$host" "set -eu; d=/var/lib/charge05-monitor-code; test -w \"\$d\" || { echo 'Reconnect SSH after group setup' >&2; exit 1; }; sudo -n /usr/bin/systemctl stop charge05-fb-monitor.service; for n in uart_bridge.py uart_decode.py uart_remote.py charge_profile.py load_fixture.py; do tmp=\$(mktemp \"\$d/.update.XXXXXXXX\"); install -m 0640 '$stage/'\"\$n\" \"\$tmp\"; mv -Tf \"\$tmp\" \"\$d/\$n\"; done; sudo -n /usr/bin/systemctl start charge05-fb-monitor.service; systemctl is-active --quiet charge05-fb-monitor.service"
+    ssh "$host" "set -eu; d=/var/lib/charge05-monitor-code; test -w \"\$d\" || { echo 'Reconnect SSH after group setup' >&2; exit 1; }; sudo -n /usr/bin/systemctl stop charge05-fb-monitor.service; for n in uart_bridge.py uart_decode.py uart_remote.py charge_profile.py load_fixture.py; do tmp=\$(mktemp \"\$d/.update.XXXXXXXX\"); install -m 0640 -g charge05-deploy '$stage/'\"\$n\" \"\$tmp\"; mv -Tf \"\$tmp\" \"\$d/\$n\"; done; sudo -n /usr/bin/systemctl start charge05-fb-monitor.service; systemctl is-active --quiet charge05-fb-monitor.service"
     echo "Updated delegated monitor without sudo password."
 else
     ssh -t "$host" "sudo bash '$stage/install-opi-monitor.sh' ${2:-}"

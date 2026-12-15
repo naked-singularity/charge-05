@@ -136,3 +136,31 @@ class FixtureTest(unittest.TestCase):
         for now in (500,600,700):
             e.observe(sample(14200,0,14200,True),now,True,tail_allowed=True)
         self.assertEqual(e.state,"FLOAT")
+
+    def test_automatic_pwm_taper_and_tail(self):
+        pulses=[]
+        class PWM:
+            def set(self,duty):
+                pulses.append(duty)
+        self.r.fixture=Fixture(lambda *v:None,pwm=PWM())
+        self.r.profile_config=ProfileConfig.bench(bulk_ms=200,abs_min_ms=200,
+            tail_ms=200,abs_valid_ms=20000,abs_wall_ms=30000)
+        self.r.observe(sample(),0)
+        self.r.command(self.a,b"PROFILE GPIO",0)
+        self.r.observe(sample(armed=True),.1)
+        for n in range(2,150):
+            now=n/10
+            self.r.command(self.a,b"PING",now)
+            target=self.r.desired
+            mask=self.r.fixture.mask
+            ma=({OFF:0,A:2800,BOTH:5600}[mask] if target==10000
+                else 0 if mask==OFF else 3000)
+            self.r.observe(sample(target,ma,target,True),now)
+            if self.r.profile_engine.state=="FLOAT":
+                break
+        self.assertEqual(self.r.profile_engine.state,"FLOAT")
+        self.assertEqual(self.r.fixture.mask,OFF)
+        self.assertIn(75,pulses)
+        self.assertIn(50,pulses)
+        self.assertIn(25,pulses)
+        self.assertEqual(pulses[-1],0)

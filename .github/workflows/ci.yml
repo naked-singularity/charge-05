@@ -61,7 +61,7 @@ jobs:
         run: |
           export PYTHONPATH=monitor:monitor/opi
           python -m unittest discover -s monitor/tests -p 'test_uart*.py'
-          for script in monitor/run monitor/scripts/*.sh; do bash -n "$script"; done
+          for script in monitor/run monitor/scripts/*.sh monitor/scripts/charge05-pwm0; do bash -n "$script"; done
           monitor/run --help
       - name: Unified Qt monitor smoke test
         env:
