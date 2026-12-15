@@ -97,6 +97,8 @@ class GUI(unittest.TestCase):
             w.setpoint.setValue(12.3)
             w.fixture_seconds.setValue(45)
             w.fixture_duty.setValue(75)
+            w.snapshots.setChecked(True)
+            w.jfollow.setChecked(False)
             w.theme["background"]="#2c3037"
             w.apply_theme()
             w.close()
@@ -108,6 +110,9 @@ class GUI(unittest.TestCase):
             self.assertEqual(restored.setpoint.value(),12.3)
             self.assertEqual(restored.fixture_seconds.value(),45)
             self.assertEqual(restored.fixture_duty.value(),75)
+            self.assertTrue(restored.snapshots.isChecked())
+            self.assertTrue(restored.state.show_samples)
+            self.assertFalse(restored.jfollow.isChecked())
             self.assertEqual(restored.theme["background"],"#2c3037")
             self.assertFalse(restored.stop_button.isEnabled())
             self.assertFalse(restored.fixture_off.isEnabled())
@@ -124,6 +129,38 @@ class GUI(unittest.TestCase):
         finally:
             restored.archive_pool.shutdown()
             restored.close()
+
+    def test_stop_gates_and_feedback_readiness(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        s=LiveState()
+        w=Dashboard(args,s,Path(self.settings.fileName()).parent/"record.jsonl",settings=self.settings)
+        try:
+            s.link(True,"connected")
+            base=dict(wire_version=4,remote_capable=True,adc_calibrated=True,remote_armed=False,
+                      remote_host="IDLE",mode="IDLE",target_mv=0,pwm_counts=0,
+                      out_mv=8800,current_calibrated=True,current_ma=0,
+                      fixture_capable=True,fixture_pwm=True,fixture_hz=500,
+                      fixture_mask=0,fixture_duty=0,feedback_test_capable=True)
+            def update(seq,**kw):
+                s.ingest(row(seq,**dict(base,**kw)),time.monotonic(),None)
+                w.render()
+            update(1)
+            self.assertTrue(w.feedback_test.isEnabled())
+            self.assertTrue(w.fixture_start.isEnabled())
+            self.assertFalse(w.stop_button.isEnabled())
+            self.assertFalse(w.fixture_off.isEnabled())
+            update(2,fixture_mask=1,fixture_duty=50,fixture_manual=True)
+            self.assertFalse(w.feedback_test.isEnabled())
+            self.assertTrue(w.fixture_off.isEnabled())
+            self.assertFalse(w.fixture_start.isEnabled())
+            self.assertIn("A",w.load_status.text())
+            update(3,test_kind="feedback",test_state="RUNNING")
+            self.assertTrue(w.test_stop.isEnabled())
+            self.assertFalse(w.fixture_off.isEnabled())
+            self.assertFalse(w.feedback_test.isEnabled())
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
 
     def test_profile_timer_display_even_when_paused(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
@@ -376,8 +413,8 @@ class GUI(unittest.TestCase):
                 self.assertIn("Connect 1 heating strip",w.load_prompt.text())
                 self.assertFalse(w.load_button.isEnabled())
                 self.assertFalse(w.archive.isEnabled())
-                with patch.object(QtWidgets.QDialog,"exec",side_effect=AssertionError("SET must not ask")):
-                    self.assertTrue(w.set_button.isEnabled() or w.auto_run is None)
+                self.assertFalse(w.set_button.isEnabled())
+                self.assertTrue(w.test_stop.isEnabled())
                 w.replace_session(LiveState(),None)
             finally:
                 w.archive_pool.shutdown()

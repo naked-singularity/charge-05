@@ -328,3 +328,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 
 
 15.12: Monitor UI refactor: compact Voltage/Load sections, persisted local inputs, Session/Tests/Settings menus, explicit per-test confirmation and optional Keep current session, target/load status and theme preferences. SET is direct; manual fixture start still confirms; server guards unchanged. Typed manual duty remains restricted to existing 25/50/75/100 protocol. FEEDBACKTEST uses the existing monitor socket/heartbeat/report lifecycle; enabled only when axon advertises capability. No active emulator or firmware changes. Added Qt preferences/menu regression and feedback report naming; CI pending. No physical tests or device deployment.
+
+15.12 UI follow-up: persisted snapshots/Follow log, tightened manual load Start/Stop state and added passive feedback readiness/STOP-state regression. Previous UI revision passed Qt smoke, UART/TUI and host C checks in both branches. Follow-up CI pending; no hardware operation.

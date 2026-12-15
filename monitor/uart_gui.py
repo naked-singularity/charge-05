@@ -266,7 +266,8 @@ class Dashboard(QtWidgets.QWidget):
         bar.addStretch(1)
         self.pause=QtWidgets.QCheckBox("Pause display")
         self.snapshots=QtWidgets.QCheckBox("1s snapshots")
-        self.snapshots.setChecked(args.snapshots)
+        self.snapshots.setChecked(self.settings.value("display/snapshots",args.snapshots,type=bool))
+        self.set_snapshots(self.snapshots.isChecked())
         self.snapshots.toggled.connect(self.set_snapshots)
         self.follow=QtWidgets.QCheckBox("Follow")
         self.follow.setChecked(True)
@@ -341,7 +342,7 @@ class Dashboard(QtWidgets.QWidget):
         jbar=QtWidgets.QHBoxLayout()
         jbar.addWidget(QtWidgets.QLabel("EVENT LOG"),1)
         self.jfollow=QtWidgets.QCheckBox("Follow log")
-        self.jfollow.setChecked(True)
+        self.jfollow.setChecked(self.settings.value("display/follow_log",True,type=bool))
         jbar.addWidget(self.jfollow)
         jlayout.addLayout(jbar)
         self.journal=QtWidgets.QPlainTextEdit()
@@ -489,6 +490,8 @@ class Dashboard(QtWidgets.QWidget):
     def save_preferences(self):
         self.settings.setValue("control/voltage",self.setpoint.value())
         self.settings.setValue("control/seconds",self.fixture_seconds.value())
+        self.settings.setValue("display/snapshots",self.snapshots.isChecked())
+        self.settings.setValue("display/follow_log",self.jfollow.isChecked())
         if self.fixture_duty.value() in (25,50,75,100):
             self.settings.setValue("control/duty",self.fixture_duty.value())
         for key,color in self.theme.items():
@@ -739,7 +742,6 @@ class Dashboard(QtWidgets.QWidget):
         self.last_plot=None
         self.pause.setChecked(False)
         self.follow.setChecked(True)
-        self.jfollow.setChecked(True)
         self.journal.clear()
         for label in self.values.values():
             set_value(label,'--','dim')
@@ -764,8 +766,6 @@ class Dashboard(QtWidgets.QWidget):
         live=health=="LIVE"
         age=s.age(now)
         paused=self.pause.isChecked()
-        set_value(self.status,f"{health} | {self.args.host}:{self.args.port} | age "+("--" if age is None else f"{age:.2f}s")+f" | {s.rate():.1f} frames/s"+(" | DISPLAY PAUSED (recording continues)" if paused else " | UART"),"warn" if paused or not live else "ok")
-        self.status.setToolTip(self.status.text())
         r=s.row
         # Do not clamp the initial value while awaiting a live frame.
         # Only older firmware requires the historical 12 V lower bound.
@@ -823,12 +823,14 @@ class Dashboard(QtWidgets.QWidget):
         load_active=bool(mask or (r or {}).get('fixture_manual') or load_pending)
         test_active=bool(running or self.auto_run is not None)
         busy=self.auto_run is not None or self.archive_job is not None
-        self.fixture_start.setEnabled(bool(fixture_manual and duty_ok and both_ok and not load_active and not busy))
+        duration_ok=not diag or 1<=self.fixture_seconds.value()<=10
+        self.fixture_start.setEnabled(bool(fixture_manual and duty_ok and both_ok and duration_ok
+                                           and not load_active and not busy and not voltage_pending))
         self.fixture_start.setToolTip("Start selected fused load" if duty_ok and both_ok else
                                       "Use supported duty (25/50/75/100; no PWM:100) and allowed channel/voltage")
         for field in (self.fixture_seconds,self.fixture_duty,self.fixture_channel):
             field.setEnabled(not busy and not running and not load_active)
-        self.fixture_off.setEnabled(bool(s.connected and (load_active or (test_active and fixture_ok))))
+        self.fixture_off.setEnabled(bool(s.connected and load_active))
         self.fixture_profile.setEnabled(bool(fixture_ok and load_ready and mask==0
                                              and r.get('profile_external') and r.get('charge_state')=='OFF'))
         self.pwm_test.setEnabled(bool(live and r and r.get('pwm_test_capable')
@@ -873,7 +875,8 @@ class Dashboard(QtWidgets.QWidget):
                                 "; border-radius:4px; padding:3px 6px; font-weight:bold; color:"+
                                 (COLORS["ok"] if live and on else COLORS["warn"] if not live else COLORS["dim"]))
         mode=(r or {}).get('mode','—')
-        detail=(r or {}).get('fixture_note') if load_active else note
+        fixture_note=(r or {}).get("fixture_note") or ""
+        detail=fixture_note if load_active or fixture_note.startswith(("Rejected","GPIO failure")) else note
         set_value(self.status,f"{health} | {mode} | {s.rate():.1f} fps"+(" | PAUSED" if paused else "")+
                   (f" | {detail}" if detail else ""), "warn" if paused or not live else "ok")
         self.status.setToolTip(f"{self.args.host}:{self.args.port} | age {age if age is not None else '--'} s\n{note}\n"+str((r or {}).get('fixture_note') or '')+("\n"+reason if reason else ""))
