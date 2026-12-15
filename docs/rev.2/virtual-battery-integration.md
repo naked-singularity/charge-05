@@ -21,41 +21,10 @@ Mocked fixture and Remote tests: default disabled, local config bounds, owner ar
 - Previous full integration CI [49528593384](https://github.com/naked-singularity/charge-05/actions/runs/49528593384) PASS on a53c51a (143 Python, 13 Qt, C/AVR and shell checks). Telemetry follow-up CI49528790495 PASS. Offline receipt estimator regression at f89d611 checks <2% error versus exact synthetic delivered integral over60s (not a physical accuracy threshold), frozen charge on invalid sample and transition accounting. Final CI checked separately.
 - No direct network git clone in this runtime (DNS); changes via GitHub API, no hardware I/O, no deployment or merge into source branches. Candidate default physical test configuration must be explicitly supplied by operator, not installed automatically.
     
-## First physical feedback qualification (operator action)
-Do NOT start until both established fused thermal-cable channels remain wired, correct return through ACS, only selected channel energized, no battery/inverter/other load, independent protection and manual cutoff, known tested 500Hz configuration, temperature monitoring and passive voltage have been confirmed. Limit first test to the previously observed passive range; no FB ARM/SET or BOTH. Need independent verification that full-ON instantaneous envelope is safe even at low duty; the proposed 4A ceiling is NOT a measured peak guarantee. If not established, stop and establish it with independent measurement/protection first.
+## Physical feedback qualification — standard GUI workflow (supersedes earlier local config procedure)
+User explicitly rejected additional manual configuration, CLI test launcher, manual report and confirmation steps. Existing Tests > Passive current feedback action, common Start test/Cancel dialog, Keep current session option, Receiver/PING/STOP and automatic ZIP are the only normal interaction. Both established thermal cable channels stay physically wired; B stays electrically OFF. Fixed backend PASSIVE_A envelope: min/max 8600/9000mV, gain reference 2750mA (prior A full-on mean, not an instantaneous bound), diagnostic ceiling4000mA/36W at9V, maximum duty50%, 500Hz. These values were already proposed for this stage; not a measured peak guarantee or independent hardware limiter. No change to hardware, firmware, calibration, FB strategy or larger test envelope. Valid mean128, fresh calibrated passive IDLE, both commanded OFF, ownership and existing guards required; unexpected load current, invalid telemetry, overcurrent, lost lease, STOP etc abort. No automatic retry. Explicit user supervision and physical cutoff; warnings in shared test dialog. Independent meter readings useful if available, not required to run; absolute calibration remains unverified. Record fixed envelope in telemetry/terminal summary and automatic ZIP. No CHARGE05_FEEDBACK_CONFIG, no root configuration file or separate TCP client needed. Normal installation updates backend and GUI together; instructions to operator in chat.
     
-On workstation, preserve any existing working tree:
-    git fetch origin feature/axon-battery-integration
-    git worktree add --detach ../charge05-feedback FETCH_HEAD
-    cd ../charge05-feedback
-After STOP, verify both channels electrically OFF and close the GUI; update axon with existing installer:
-    ./monitor/run install-opi axon
-    
-Root-owned local config on axon, example for A ONLY after the operator confirms the bound; full_on_ma=2750 is approximate measured passive gain reference from mean128 report, not a new calibration. min/max 8600/9000 conservative test window, max_duty50. peak_bound_ma4000 is a proposed ceiling, use a tighter independently verified value if appropriate (must include actual instantaneous current, short and observed peak, and any sensor offset). No default file in repository. On axon:
-    sudo install -d -m 0755 /etc/charge05
-    sudo tee /etc/charge05/passive-feedback.json >/dev/null <<'EOF'
-    {"channel":"A","min_mv":8600,"max_mv":9000,"full_on_ma":2750,"peak_bound_ma":4000,"max_duty":50}
-    EOF
-    sudo chown root:root /etc/charge05/passive-feedback.json
-    sudo chmod 0644 /etc/charge05/passive-feedback.json
-    sudo install -d -m 0755 /etc/systemd/system/charge05-fb-monitor.service.d
-    sudo tee /etc/systemd/system/charge05-fb-monitor.service.d/96-passive-feedback.conf >/dev/null <<'EOF'
-    [Service]
-    Environment=CHARGE05_FEEDBACK_CONFIG=/etc/charge05/passive-feedback.json
-    EOF
-    sudo systemctl daemon-reload
-    sudo systemctl restart charge05-fb-monitor.service
-    systemctl status charge05-fb-monitor.service --no-pager
-    
-Keep both established channels wired. Verify passive IDLE, A and B electrically OFF, independent cutoff and limits; no wiring change required. On workstation with GUI closed, use sole SSH tunnel:
-    ssh -NT -o ExitOnForwardFailure=yes -L 127.0.0.1:8765:127.0.0.1:8765 axon
-In another terminal, run from integration worktree:
-    python3 monitor/feedback_test.py --confirm-passive --output /tmp/charge05-feedback-A.jsonl
-Output path must not exist. Monitor current with independent series meter, voltage, temperature and gate/output behavior. Stop on anomaly, physical cutoff if uncertain. Ctrl+C requests STOP, loss/disconnect also commands OFF; no guarantee under process/kernel/GPIO hang. A software watchdog checks 250ms receipt age when polled, actual selector/scheduler/IO response may be later; measure STOP/lease timing, not asserted hard deadline. Save JSONL even on failure and record independent readings at settled500/1000/500mA, OFF, maximum/peak evidence, temperature and any anomalies. No automatic retry. After test STOP, verify physical OFF, disable local enable by removing only 96-passive-feedback.conf then daemon-reload/restart with both channels electrically OFF. No AVR upload.
-    
-Next gate: inspect feedback data, compare settled current/overshoot and delay, test local STOP, disconnect, heartbeat and active voltage/lease response in separately approved safe configurations. Qualify single-channel active voltage and full-ON bound, then expose active emulator control through same Remote owner, not current Profile + GPIO. Existing ChargeProfile guided START requires discrete loads at10V; it cannot be treated as independent battery test without explicitly agreeing an appropriate independent charge-policy start and mean-tail source. No physical or full-cycle qualification claimed.
-
-Final software checkpoint: [CI49529126922](https://github.com/naked-singularity/charge-05/actions/runs/49529126922) PASS on f89d611: 144 Python tests (including transition-aware receipt estimator <2% synthetic-integral error), 13 Qt tests and all C/AVR/shell/link checks. Subsequent changes documentation only. No physical test or deployment; operator gate remains as documented.
+The prior full integration software CI passed; new default readiness and envelope tests verify no manual configuration needed. Physical current-feedback test still pending; active independent battery test remains separate. No hardware operation from this session.
 
 ## Permanent wiring and PROFILE GPIO false-abort correction
 User establishes permanent wiring of A/B. Attached archive s72-20261215-133203-767547-20261215-133206-197.zip: PROFILE GPIO 39 frames, duration 2.283035s, all mean valid, no sequence gaps/faults, commanded mask/duty0. AVG24..48mA, mean37.23mA, SD6.03mA; SHORT -334..107mA, observed peak143..621mA. Final seq539 OUT9739mV target10000, SHORT -334mA, AVG36mA, peak143mA. Legacy START rejected abs(short)>300. Not evidence of a conducting load or reverse current. STOP passive/OFF reported in next frame (48.392ms receipt interval, not physical latency). Corrected GPIO phase and OFF checks use valid mean, retain original short guard and separate mean/observed peak limits, reject loss of extended acquisition mid-profile. Legacy PROFILE GPIO remains scripted regression, not independent emulator. FEEDBACKTEST is passive qualification. New regressions cover reported frame, actual abnormal mean, invalid/lost acquisition, existing short/peak guards. No hardware, calibration or firmware changes. Operator instructions directly in chat per AGENTS.md.
