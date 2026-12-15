@@ -72,6 +72,15 @@ class IntegrationTest(unittest.TestCase):
             self.assertIsNone(self.r.feedback_test)
             self.assertEqual(self.fx.mask,OFF)
 
+    def test_off_short_outlier_does_not_block_mean_feedback(self):
+        self.r.observe(measured(0,short=-334),0)
+        self.start()
+        for n in range(1,40):
+            self.r.command(self.owner,b"PING",n*.06)
+            self.r.observe(measured(n,duty=self.fx.duty,short=-334),n*.06)
+            self.assertIsNotNone(self.r.feedback_test,self.r.note)
+        self.assertEqual(self.r.feedback_test.control.offset_ma,38)
+
     def test_complete_stages_and_exclusive_owner(self):
         self.start()
         stages=set()
