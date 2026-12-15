@@ -272,3 +272,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: HMD-IV100-10A distributor specifications and wiring descriptions checked; datasheet wiring figure inaccessible, actual harness and common-ground topology must be verified. External low-side test proposed after restoring stock PSU return. No physical validation.
 
 15.12: User-confirmed internal contact between negative nodes, HMD R018 visible in photo. [HMD return diagnosis](measurements/2026-12-15-hmd-panel-return-diagnosis.md): post-disassembly continuity, actual HMD pinout, corrected current, pad ampacity, and ACS PWM causal link unverified. Documentation/calculation only; no physical test performed by agent.
+
+15.12: [PWM frequency / alias audit](measurements/2026-12-15-pwm-frequency-alias-audit.md): latest ZIP 994 records/59.416s, no faults/gaps; 500Hz configured, 16.7127Hz telemetry predicts 1.38Hz alias, observed 1.31–1.41Hz. Sysfs ns conversion and mainline H3 driver arithmetic verified; physical frequency unmeasured. Dynamic current mean discrepancy remains unresolved; no frequency/firmware/calibration change or live emulator qualification. Offline analysis only.
