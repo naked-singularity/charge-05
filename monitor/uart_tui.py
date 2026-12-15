@@ -232,7 +232,7 @@ class TestReports:
                        hold=self.run_path.stem+"-hold.jsonl",
                        test_kind=self.kind,load_strips=self.strips,
                        reason=(row.get("remote_note") or status) if row else status,
-                       last_sample={k:row.get(k) for k in ("target_mv","out_mv","current_ma","power_mw","current_mean_ma","current_mean_valid","current_peak_ma","power_mean_mw","fault","load_stage","load_cycle","load_voltage_index","load_voltage_count","fixture_mask","fixture_duty","fixture_hz","pwm_test_index","pwm_test_count","pwm_test_mask","pwm_test_duty")} if row else None)
+                       last_sample={k:row.get(k) for k in ("target_mv","out_mv","current_ma","power_mw","current_mean_ma","current_mean_valid","current_peak_ma","power_mean_mw","fault","load_stage","load_cycle","load_voltage_index","load_voltage_count","fixture_mask","fixture_duty","fixture_hz","pwm_test_index","pwm_test_count","pwm_test_mask","pwm_test_duty","feedback_channel","feedback_stage","feedback_stage_count","feedback_demand_ma","feedback_mean_corrected_ma","feedback_zero_ma","feedback_status","feedback_fault","feedback_done","feedback_full_on_ma","feedback_peak_bound_ma","feedback_max_duty","feedback_min_mv","feedback_max_mv","feedback_estimated_ms","feedback_excluded_ms")} if row else None)
         try:
             self.run_path.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2)+"\n")
             self.log("TEST REPORT "+self.run_path.name+" | "+status, "event" if status=="done" else "warn")
