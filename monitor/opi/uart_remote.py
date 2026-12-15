@@ -2,7 +2,7 @@
 import time
 from charge_profile import ChargeProfile, ProfileConfig
 from load_fixture import OFF, A, B, BOTH
-from battery_receipt_feedback import PassiveFeedbackTest
+from battery_receipt_feedback import PASSIVE_A, PassiveFeedbackTest, MAX_GAP_MS
 ARM, STOP, PROFILE = 27, 29, 30
 FIRST, LAST = 12000, 14500
 FIRST_V4 = 10000
@@ -221,7 +221,7 @@ class LoadTest:
 
 
 class Remote:
-    def __init__(self, send, profile_config=None, fixture=None, feedback_config=None):
+    def __init__(self, send, profile_config=None, fixture=None):
         self.send = send
         self.profile_config = ProfileConfig.bench() if profile_config is None else profile_config
         self.owner = self.last = self.stages = self.held = self.auto_state = None
@@ -251,7 +251,7 @@ class Remote:
         # Dedicated passive acquisition test; no MCU ARM/SET.
         self.pwm_scan = None
         self.pwm_scan_fields = {}
-        self.feedback_config = feedback_config
+        self.feedback_config = PASSIVE_A
         self.feedback_test = None
         self.feedback_owner = None
         self.feedback_ping = 0.
@@ -259,11 +259,10 @@ class Remote:
 
     def feedback_ready(self, now):
         r = self.last
-        if (self.feedback_config is None or self.feedback_test is not None
-                or not self.pwm_scan_ready(now)):
+        if (self.feedback_test is not None or not self.pwm_scan_ready(now)
+                or self.fixture.duty != 0 or not 0 <= now-self.last_data < MAX_GAP_MS/1000):
             return False
-        # No legacy or diagnostic fallback. The local config is explicit
-        # operator authorization for this particular passive envelope.
+        # Fixed known A-channel envelope; no legacy or diagnostic fallback.
         test = PassiveFeedbackTest(self.feedback_config, round(now*1000))
         return (test.control._valid(r)
                 and abs(r["current_mean_ma"]) <= 150
@@ -271,7 +270,7 @@ class Remote:
 
     def start_feedback(self, owner, now):
         if not self.feedback_ready(now):
-            self.note = "Rejected: passive feedback requires local envelope, mean128, OFF and 500 Hz"
+            self.note = "Rejected: passive feedback requires 8.6-9.0 V, fresh mean128, both channels OFF, 500 Hz"
             return
         self.feedback_test = PassiveFeedbackTest(self.feedback_config, round(now*1000))
         self.feedback_owner, self.feedback_ping = owner, now
@@ -313,7 +312,7 @@ class Remote:
             return reason
         e = self.feedback_config
         if row["current_ma"] > e.peak_bound_ma:
-            return "Feedback short current exceeded local bound"
+            return "Feedback short current exceeded 4 A test bound"
         return None
 
     def observe_feedback(self, row, now):
