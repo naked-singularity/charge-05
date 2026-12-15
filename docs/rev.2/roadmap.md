@@ -64,3 +64,5 @@
 
 
 15.12 — [MVP power/safety candidate](mvp-power-safety.md): design review on feature/mvp-power-safety, pending user approval before schematic/netlist/ADR change. Before first real battery: reverse blocking, DC manual disconnect, independent bounded voltage/current and fault release, calibrated complete charger, thermal/wiring gates; first test on single healthy battery without inverter. Future ideal diode/back-to-back, reverse-polarity electronics, e-fuse, precision redundant OCP/OVP, UVLO/standby, auto-resume, total current/inverter integration and scaling remain backlog. 105W project ceiling, not continuous rating. No new hardware authorization.
+
+15.12 — [ADR-0064](../decisions/0064-mvp-relay-disconnect.md): для MVP принято реле K1 NO; MOSFET-отсечка в backlog. Подбор, питание катушки, предотвращение обратной подпитки/самоподдержания и квалификация открыты; low-side отложен до прямого указания.
