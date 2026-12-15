@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
-from PySide6 import QtCore, QtWidgets
+from PySide6 import QtCore, QtGui, QtWidgets, QtTest
 
 import pyqtgraph as pg
 from uart_gui import Dashboard, LiveState, Receiver, profile_timer_text
@@ -81,6 +81,52 @@ class GUI(unittest.TestCase):
         finally:
             restored.archive_pool.shutdown()
             restored.close()
+
+    def test_visible_menus_and_compact_toolbar(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        w=Dashboard(args,LiveState(),Path(self.settings.fileName()).parent/"record.jsonl",
+                    settings=self.settings)
+        try:
+            w.resize(1366,740)
+            w.show()
+            self.app.processEvents()
+            self.assertFalse(w.menu_bar.isNativeMenuBar())
+            self.assertTrue(w.menu_bar.isVisible())
+            self.assertGreaterEqual(w.menu_bar.height(),24)
+            for action,menu in zip(w.menu_bar.actions(),(w.session_menu,w.tests_menu,w.settings_menu)):
+                rect=w.menu_bar.actionGeometry(action)
+                self.assertFalse(rect.isEmpty())
+                QtTest.QTest.mouseClick(w.menu_bar,QtCore.Qt.MouseButton.LeftButton,pos=rect.center())
+                self.app.processEvents()
+                self.assertTrue(menu.isVisible(),action.text())
+                menu.hide()
+                self.app.processEvents()
+            self.assertTrue(w.folder.isEnabled())
+            self.assertTrue(w.archive.isEnabled())
+            self.assertEqual(w.toolbar_layout.direction(),QtWidgets.QBoxLayout.Direction.LeftToRight)
+            self.assertLess(w.fixture_duty.mapTo(w,QtCore.QPoint()).x(),
+                            w.fixture_channel.mapTo(w,QtCore.QPoint()).x())
+            self.assertLess(w.fixture_off.mapTo(w,QtCore.QPoint()).x(),
+                            w.fixture_seconds.mapTo(w,QtCore.QPoint()).x())
+            widths=[f.width() for f in (w.setpoint,w.fixture_duty,w.fixture_seconds)]
+            self.assertLess(max(widths),150)
+            w.fixture_seconds.setValue(86400)
+            self.assertGreaterEqual(w.fixture_seconds.width(),
+                                    w.fixture_seconds.fontMetrics().horizontalAdvance("86400 s")+30)
+            w.resize(1500,740)
+            self.app.processEvents()
+            self.assertEqual(widths,[f.width() for f in (w.setpoint,w.fixture_duty,w.fixture_seconds)])
+            w.resize(940,740)
+            self.app.processEvents()
+            self.assertLessEqual(w.graph_box.mapTo(w,QtCore.QPoint()).x()+w.graph_box.width(),w.width())
+            self.assertTrue(w.menu_bar.isVisible())
+            for name in ("chevron-up.svg","chevron-down.svg"):
+                icon=Path(__file__).resolve().parents[1]/"icons"/name
+                self.assertFalse(QtGui.QPixmap(str(icon)).isNull())
+            self.assertIn("QScrollBar::handle:vertical",w.styleSheet())
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
 
     def test_control_preferences_and_test_menu(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)

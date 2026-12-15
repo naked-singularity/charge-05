@@ -253,18 +253,26 @@ class Dashboard(QtWidgets.QWidget):
         outer.setContentsMargins(8,8,8,8)
         outer.setSpacing(5)
         self.menu_bar=QtWidgets.QMenuBar(self)
+        # KDE/global-menu platforms can export and hide a native menu bar.
+        # All actions must remain reachable inside this standalone QWidget.
+        self.menu_bar.setNativeMenuBar(False)
+        self.menu_bar.setSizePolicy(QtWidgets.QSizePolicy.Policy.Expanding,
+                                    QtWidgets.QSizePolicy.Policy.Fixed)
         outer.addWidget(self.menu_bar)
         self.session_menu=self.menu_bar.addMenu("Session")
         self.tests_menu=self.menu_bar.addMenu("Tests")
         self.settings_menu=self.menu_bar.addMenu("Settings")
         for menu in (self.session_menu,self.tests_menu,self.settings_menu):
             menu.setToolTipsVisible(True)
-        bar=QtWidgets.QHBoxLayout()
+        self.graph_box=QtWidgets.QGroupBox("Graphs")
+        bar=QtWidgets.QHBoxLayout(self.graph_box)
+        bar.setContentsMargins(6,8,6,6)
+        bar.setSpacing(5)
         self.status=QtWidgets.QLabel("DISCONNECTED")
         self.status.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,QtWidgets.QSizePolicy.Policy.Preferred)
         self.status.setTextFormat(QtCore.Qt.TextFormat.PlainText)
-        bar.addStretch(1)
-        self.pause=QtWidgets.QCheckBox("Pause display")
+        self.pause=QtWidgets.QCheckBox("Pause")
+        self.pause.setToolTip("Pause display; recording continues")
         self.snapshots=QtWidgets.QCheckBox("1s snapshots")
         self.snapshots.setChecked(self.settings.value("display/snapshots",args.snapshots,type=bool))
         self.set_snapshots(self.snapshots.isChecked())
@@ -282,7 +290,6 @@ class Dashboard(QtWidgets.QWidget):
         self.reset_zoom_button.clicked.connect(self.reset_zoom)
         for control in (self.pause,self.snapshots,self.follow,self.smooth,self.window,self.reset_zoom_button):
             bar.addWidget(control)
-        outer.addLayout(bar)
         self.vertical_splitter=vertical=QtWidgets.QSplitter(QtCore.Qt.Orientation.Vertical)
         outer.addWidget(vertical,1)
         self.top_splitter=top=QtWidgets.QSplitter(QtCore.Qt.Orientation.Horizontal)
@@ -354,11 +361,22 @@ class Dashboard(QtWidgets.QWidget):
         vertical.setStretchFactor(0,1)
         vertical.setStretchFactor(1,0)
         vertical.setSizes([560,130])
-        controls=QtWidgets.QHBoxLayout()
-        controls.setSpacing(8)
-        voltage_box=QtWidgets.QGroupBox("Voltage")
+        self.toolbar=QtWidgets.QWidget()
+        # The toolbar may wrap on a narrow window, rather than impose its
+        # single-row minimum width on the whole dashboard.
+        self.toolbar.setSizePolicy(QtWidgets.QSizePolicy.Policy.Ignored,
+                                   QtWidgets.QSizePolicy.Policy.Preferred)
+        self.toolbar_layout=QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.Direction.LeftToRight,self.toolbar)
+        self.toolbar_layout.setContentsMargins(0,0,0,0)
+        self.toolbar_layout.setSpacing(6)
+        self.manual_controls=QtWidgets.QWidget()
+        controls=QtWidgets.QHBoxLayout(self.manual_controls)
+        controls.setContentsMargins(0,0,0,0)
+        controls.setSpacing(6)
+        self.voltage_box=voltage_box=QtWidgets.QGroupBox("Voltage")
         control=QtWidgets.QHBoxLayout(voltage_box)
-        control.setContentsMargins(8,8,8,6)
+        control.setContentsMargins(6,8,6,6)
+        control.setSpacing(5)
         self.setpoint=QtWidgets.QDoubleSpinBox()
         self.setpoint.setDecimals(1)
         self.setpoint.setRange(10.0,14.5)
@@ -366,23 +384,22 @@ class Dashboard(QtWidgets.QWidget):
         self.setpoint.setSuffix(' V')
         self.setpoint.setValue(stored_number(self.settings,"control/voltage",10.0,float))
         self.setpoint.setToolTip("Supervised bench only; confirm load rating. Above 13.5 V unloaded only.")
-        control.addWidget(self.setpoint,1)
+        control.addWidget(self.setpoint)
         self.set_button=QtWidgets.QPushButton('Set voltage')
         self.stop_button=QtWidgets.QPushButton('Stop')
         self.stop_button.setToolTip("Stop regulation (also stops fixture loads); PSU remains energized")
         control.addWidget(self.set_button)
         control.addWidget(self.stop_button)
-        controls.addWidget(voltage_box,2)
-        load_box=QtWidgets.QGroupBox("Load")
+        controls.addWidget(voltage_box)
+        self.load_box=load_box=QtWidgets.QGroupBox("Load")
         fixture_bar=QtWidgets.QHBoxLayout(load_box)
-        fixture_bar.setContentsMargins(8,8,8,6)
+        fixture_bar.setContentsMargins(6,8,6,6)
+        fixture_bar.setSpacing(5)
         self.fixture_seconds=QtWidgets.QSpinBox()
         self.fixture_seconds.setRange(0,86400)
         self.fixture_seconds.setValue(stored_number(self.settings,"control/seconds",0,int))
         self.fixture_seconds.setSuffix(" s")
         self.fixture_seconds.setToolTip("0 = until OFF, while connected and guarded; ADC diagnostic requires 1–10 s")
-        fixture_bar.addWidget(QtWidgets.QLabel("Time"))
-        fixture_bar.addWidget(self.fixture_seconds)
         self.fixture_duty=QtWidgets.QSpinBox()
         self.fixture_duty.setRange(25,100)
         self.fixture_duty.setSingleStep(25)
@@ -401,8 +418,20 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_off.setToolTip("Request fixture OFF; not a physical disconnect")
         fixture_bar.addWidget(self.fixture_start)
         fixture_bar.addWidget(self.fixture_off)
-        controls.addWidget(load_box,3)
-        outer.insertLayout(2,controls)
+        self.time_label=QtWidgets.QLabel("Time")
+        fixture_bar.addWidget(self.time_label)
+        fixture_bar.addWidget(self.fixture_seconds)
+        controls.addWidget(load_box)
+        for widget in (voltage_box,load_box,self.manual_controls,self.graph_box,
+                       self.setpoint,self.fixture_duty,self.fixture_seconds,
+                       self.fixture_channel,self.window,self.time_label):
+            widget.setSizePolicy(QtWidgets.QSizePolicy.Policy.Fixed,
+                                 QtWidgets.QSizePolicy.Policy.Fixed)
+        for combo in (self.fixture_channel,self.window):
+            combo.setSizeAdjustPolicy(QtWidgets.QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.toolbar_layout.addWidget(self.manual_controls,0,QtCore.Qt.AlignmentFlag.AlignLeft)
+        self.toolbar_layout.addWidget(self.graph_box,0,QtCore.Qt.AlignmentFlag.AlignRight)
+        outer.insertWidget(1,self.toolbar)
         style=self.style()
         for button,icon in ((self.set_button,QtWidgets.QStyle.StandardPixmap.SP_MediaPlay),
                             (self.fixture_start,QtWidgets.QStyle.StandardPixmap.SP_MediaPlay),
@@ -470,6 +499,30 @@ class Dashboard(QtWidgets.QWidget):
             shortcut.activated.connect(action)
             self.shortcuts.append(shortcut)
         self.restore_layout()
+        self.reflow_toolbar()
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        if hasattr(self,"toolbar_layout"):
+            self.reflow_toolbar()
+
+    def reflow_toolbar(self):
+        needed=(self.manual_controls.sizeHint().width()+self.graph_box.sizeHint().width()
+                +self.toolbar_layout.spacing())
+        direction=(QtWidgets.QBoxLayout.Direction.LeftToRight if self.width()-16>=needed
+                   else QtWidgets.QBoxLayout.Direction.TopToBottom)
+        if self.toolbar_layout.direction()!=direction:
+            self.toolbar_layout.setDirection(direction)
+            self.toolbar.updateGeometry()
+
+    def fit_numeric_fields(self):
+        # Reserve width for the largest allowed value (including suffix and
+        # explicit arrow column), not a fraction of the entire window.
+        for field,maximum in ((self.setpoint,"14.5 V"),(self.fixture_duty,"100%"),
+                              (self.fixture_seconds,"86400 s")):
+            width=max(field.sizeHint().width(),field.fontMetrics().horizontalAdvance(maximum)+36)
+            field.setFixedWidth(width)
+        self.reflow_toolbar()
 
     def restore_layout(self):
         geometry=self.settings.value("layout/geometry")
@@ -512,14 +565,48 @@ class Dashboard(QtWidgets.QWidget):
             QPushButton:disabled { color:@muted; border-color:@border; }
             QPushButton[stop="true"]:enabled { background:#713941; color:#fff0f0; border-color:#9c505a; font-weight:bold; }
             QPushButton[stop="true"]:hover:enabled { background:#89464f; }
+            QMenuBar { background:@background; color:@text; }
+            QMenuBar::item { background:transparent; color:@text; padding:3px 9px; }
             QMenuBar::item:selected,QMenu::item:selected { background:@panel; color:@accent; }
-            QMenu { border:1px solid @border; }
+            QMenu { background:@panel; color:@text; border:1px solid @border; }
+            QMenu::item { padding:5px 20px; }
+            QMenu::item:disabled { color:@muted; }
+            QSpinBox,QDoubleSpinBox { padding-right:19px; }
+            QSpinBox::up-button,QDoubleSpinBox::up-button {
+                subcontrol-origin:border; subcontrol-position:top right;
+                width:16px; border-left:1px solid @border; background:@panel;
+            }
+            QSpinBox::down-button,QDoubleSpinBox::down-button {
+                subcontrol-origin:border; subcontrol-position:bottom right;
+                width:16px; border-left:1px solid @border; background:@panel;
+            }
+            QSpinBox::up-button:hover,QDoubleSpinBox::up-button:hover,
+            QSpinBox::down-button:hover,QDoubleSpinBox::down-button:hover { background:@border; }
+            QSpinBox::up-arrow,QDoubleSpinBox::up-arrow { image:url("@arrow_up"); width:10px; height:7px; }
+            QSpinBox::down-arrow,QDoubleSpinBox::down-arrow { image:url("@arrow_down"); width:10px; height:7px; }
+            QComboBox { padding-right:20px; }
+            QComboBox::drop-down { subcontrol-origin:border; subcontrol-position:top right;
+                width:17px; border-left:1px solid @border; }
+            QComboBox::down-arrow { image:url("@arrow_down"); width:10px; height:7px; }
+            QScrollBar:vertical { background:@background; width:11px; margin:0; }
+            QScrollBar:horizontal { background:@background; height:11px; margin:0; }
+            QScrollBar::handle:vertical { background:#626974; border-radius:4px; min-height:24px; }
+            QScrollBar::handle:horizontal { background:#626974; border-radius:4px; min-width:24px; }
+            QScrollBar::handle:hover { background:#818995; }
+            QScrollBar::add-line,QScrollBar::sub-line { width:0; height:0; }
+            QScrollBar::add-page,QScrollBar::sub-page { background:transparent; }
             QSplitter::handle { background:@border; }
             QCheckBox { spacing:4px; }
         """
         for key in sorted(t,key=len,reverse=True):
             css=css.replace("@"+key,t[key])
+        icons=Path(__file__).resolve().parent/"icons"
+        css=css.replace("@arrow_up",(icons/"chevron-up.svg").as_posix())
+        css=css.replace("@arrow_down",(icons/"chevron-down.svg").as_posix())
         self.setStyleSheet(css)
+        self.menu_bar.ensurePolished()
+        self.menu_bar.setMinimumHeight(max(24,self.menu_bar.sizeHint().height()))
+        self.fit_numeric_fields()
         self.plot_widget.setBackground(t["plot_background"])
         for row_index in range(3):
             for col_index in range(2):

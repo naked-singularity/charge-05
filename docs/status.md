@@ -368,3 +368,6 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 
 
 15.12: Monitor UI refactor: compact Voltage/Load sections, persisted local inputs, Session/Tests/Settings menus, explicit per-test confirmation and optional Keep current session, target/load status and theme preferences. SET is direct; manual fixture start still confirms; server guards unchanged. Typed manual duty remains restricted to existing 25/50/75/100 protocol. FEEDBACKTEST uses the existing monitor socket/heartbeat/report lifecycle; enabled only when axon advertises capability. No active emulator or firmware changes.
+
+
+15.12: Fixed missing in-window menus by explicitly disabling native/global menu export on Dashboard; compact fixed-width voltage, duty and duration inputs, Time last, graph tools inline (wrap only on narrow windows), explicit spin/combo arrows and gray scrollbar handles. Added actual menu opening/geometry regression. UI only; no control/firmware changes.
