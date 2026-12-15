@@ -264,3 +264,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [PB0 DC reference](measurements/2026-12-15-pwm-pb0-dmm-voltage.md) corroborates low fractional analog readings, not concurrent series-current accuracy. No dynamic CC/CP qualification, no code changes.
 
 15.12: ACS OUT/PB0 matching DMM voltage excludes a large settled DC drop across external 1kohm at meter resolution; cause of discrepancy with earlier nonconcurrent DMM series current remains unconfirmed. No live emulation or frequency qualification.
+
+15.12: [Breadboard transfer](measurements/2026-12-15-breadboard-transfer-retest.md) confirms repeatable fractional discrepancy after physical board replacement. No new series-current reference or waveform qualification; dynamic sensing still open.

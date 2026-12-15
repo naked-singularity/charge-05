@@ -63,3 +63,5 @@ Current layout: `monitor/` and CLI `./monitor/run`. New session closes reports, 
 15.12: [DMM PB0 voltage](../measurements/2026-12-15-pwm-pb0-dmm-voltage.md) agrees approximately with earlier ADC sample means. Measure ACS OUT before series R and PB0 with common reference, confirm actual branch current; distinguish RC/wiring from sensor/current path/meter response. Keep 1kohm/2.2uF ceramic and 500Hz pending diagnosis.
 
 15.12: ACS OUT and PB0 agree at0/50/100%; see [follow-up](../measurements/2026-12-15-pwm-pb0-dmm-voltage.md). Prioritize concurrent DMM series current and sensor supply/ground checks. Breadboard replacement is a controlled low-current diagnostic, not proven repair.
+
+15.12: [Breadboard transfer](../measurements/2026-12-15-breadboard-transfer-retest.md) with unchanged components did not remove fractional discrepancy. Zero offset shifted to ~49mA; do not recalibrate yet. Verify actual mean current in same branch, PWM waveform and sensor supply/ground before changing other components.

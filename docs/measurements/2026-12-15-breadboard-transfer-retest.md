@@ -1,0 +1,8 @@
+# Breadboard transfer retest — 2026-12-15
+User transferred circuit to another breadboard without component changes. Last confirmed R=1kohm C=2.2uF ceramic. Archive s72-20261215-064731-984468-20261215-064839-951.zip directly parsed: 1134 records, 67.753s, empty HOLD sidecar; no seq gaps, faults, boot or RX errors. Passive voltage, channel A, 500Hz; VDD5070..5080mV. Arithmetic current statistics per contiguous segment exclude first five and last three frames:
+| Duty | Frames before exclusion | Mean mA | Min..max mA | SD mA | Mean VOUT mV |
+|---:|---:|---:|---:|---:|---:|
+|100|167|2866.8|2818..2937|29.8|8847|
+|25|168|196.8|48..764|208.9|8906|
+|50|168|520.2|48..1373|460.4|8883|
+OFF means 48.7..49.1mA (previous ~9..15mA); corrected means approx2818/148/471mA at100/25/50%, comparable to old board. No 75% test recorded. Zero shift observed but not a calibration change. Breadboard replacement did not resolve fractional discrepancy. No new simultaneous independent current reference. Earlier ACS OUT/PB0 DC agreement supports ADC not being sole cause; suspect actual PWM current waveform or measurement/reference path, not proven sensor failure. Source HardwarePWM.set writes period_ns*duty//100; no software squared-duty mapping. Next check series DC current in same branch simultaneously with log, and if possible measure PA5 and VGS waveform (including VDS/current), ACS VCC/GND. Prefer independent DC average voltage across a known low-ohm adequately rated shunt if DMM current reading ambiguous; keep power wiring off breadboard, fuse and disconnect power before rewiring. No new frequency, firmware, calibration or hardware decision.
