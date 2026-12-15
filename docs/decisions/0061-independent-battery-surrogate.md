@@ -12,3 +12,6 @@ Offline tests voltage response, integral, invalid/stale data, taper at fixed14.2
 
 ## 15.12 offline feedback continuation (isolated branch)
 [Source and actuator contract, implementation and local tests](../rev.2/virtual-battery-feedback-contract.md). Existing acceptance law and charge-only constraints retained; independent integer duty feedback, explicitly qualified windows, initial SOC, simulation/replay and latched OFF on invalid input. No live adapter, no hardware/firmware/charge-policy change; 500Hz unchanged. Gate optimization ended at user direction after final passive test, not full physical qualification. Parallel mean acquisition must meet contract; no automatic merge.
+
+## Sampled mean continuation
+[Sampled contract and offline results](../rev.2/virtual-battery-sampled-contract.md): distinguish measured apertures from estimated charge between samples; do not represent unobserved transition intervals as measured. Inject common parallel duty primitive, no branch merge. Conservative 1pp per >=250ms candidate for sampled offline experiments only. No change to acceptance law, hardware, guards or production policy.
