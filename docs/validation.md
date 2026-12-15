@@ -296,3 +296,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [PWM ramp hypotheses](rev.2/pwm-ramp-hypotheses.md): raw trace reanalysis, asymmetric apparent fall tau~37–40us and slope~1.25A/ms. Datasheet check, falsification matrix and discriminating measurements; exact cause unresolved. No code, hardware, calibration or guard changes.
 
 15.12: [RC placement retest](measurements/2026-12-15-rc-placement-retest.md): user corrected capacitor placement, reports stable20mV component rail/PSU return difference. Before/after A50% baseline-corrected0.438/0.430A; identical ramp slope~1.24A/ms. Four LOW frames before restart, no faults thereafter. Root cause remains open; prioritize independent true current and local analog/ground checks. No code or design change.
+
+15.12: ACS OUT2.53/2.58V at0/50%, VCC5.07V stable, local ACS–MCU GND1.5mV unchanged; DC ground/supply offsets weakened, transient effects open. Analog OUT mean corroborates low ADC mean. Item3 zero likely across R but label ambiguous. [RC retest follow-up](measurements/2026-12-15-rc-placement-retest.md#follow-up-dc-measurements); no new wiring/code changes.
