@@ -2,7 +2,7 @@
 import unittest
 from dataclasses import replace
 
-from battery_receipt_feedback import Envelope, ReceiptFeedback, PassiveFeedbackTest
+from battery_receipt_feedback import Envelope, ReceiptFeedback, PassiveFeedbackTest, PASSIVE_A
 from battery_surrogate import BatteryModelConfig, BatterySurrogate
 from load_fixture import Fixture, OFF, A, B
 from uart_remote import Remote
@@ -32,12 +32,12 @@ class PWM:
 
 class IntegrationTest(unittest.TestCase):
     def setUp(self):
-        self.envelope=Envelope("A",8600,9000,2750,3500,50)
+        self.envelope=PASSIVE_A
         self.pwm=PWM()
         self.fx=Fixture(lambda *v:None,pwm=self.pwm)
         self.tx=[]
         self.r=Remote(lambda packet:self.tx.append(packet) or True,
-                      fixture=self.fx,feedback_config=self.envelope)
+                      fixture=self.fx)
         self.owner,self.other=object(),object()
         self.r.observe(measured(0),0)
 
@@ -60,13 +60,15 @@ class IntegrationTest(unittest.TestCase):
                 return n
         self.fail("never enabled")
 
-    def test_disabled_and_refuses_old_or_active(self):
-        self.r.feedback_config=None
-        self.r.command(self.owner,b"FEEDBACKTEST",0)
-        self.assertIsNone(self.r.feedback_test)
-        self.r.feedback_config=self.envelope
+    def test_default_ready_without_config_and_rejects_old_or_active(self):
+        self.assertTrue(self.r.feedback_ready(0))
+        self.assertFalse(self.r.feedback_ready(.251))
+        self.pwm.hz=100
+        self.assertFalse(self.r.feedback_ready(0))
+        self.pwm.hz=500
         for patch in (dict(current_mean_valid=False),dict(current_acquisition=None),
-                      dict(remote_armed=True),dict(target_mv=10000),dict(out_mv=9100)):
+                      dict(remote_armed=True),dict(target_mv=10000),dict(out_mv=9100),
+                      dict(current_mean_ma=500,current_peak_ma=600)):
             self.r.observe(dict(measured(0),**patch),.1)
             self.r.command(self.owner,b"FEEDBACKTEST",.1)
             self.assertIsNone(self.r.feedback_test)
@@ -104,12 +106,15 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(self.fx.duty,0)
         self.assertEqual(self.tx,[])
         self.assertTrue(row["feedback_done"])
+        self.assertEqual(row["feedback_channel"],"A")
+        self.assertEqual(row["feedback_peak_bound_ma"],4000)
+        self.assertEqual(row["feedback_max_duty"],50)
         self.assertEqual(row["feedback_zero_ma"],38)
         self.assertIn("TEST_END",row["event"])
 
     def test_guard_failures(self):
         for patch in (dict(current_mean_valid=False),dict(current_mean_ma=None),
-                      dict(current_peak_ma=3501),dict(current_ma=3501),
+                      dict(current_peak_ma=4001),dict(current_ma=4001),
                       dict(interval_max_mv=9001),dict(seq_gap=1),dict(boot=True),
                       dict(remote_armed=True),dict(mode="LIMIT"),dict(event=["TOUCH_SHORT"]),
                       dict(loop=5),dict(seq=0),dict(current_acquisition=None)):
@@ -161,7 +166,7 @@ class IntegrationTest(unittest.TestCase):
 
     def test_config_envelope(self):
         for kw in (dict(channel="BOTH"),dict(max_mv=9100),dict(max_duty=51),
-                   dict(peak_bound_ma=4001),dict(full_on_ma=3501)):
+                   dict(peak_bound_ma=4001),dict(full_on_ma=4001)):
             with self.assertRaises(ValueError):
                 replace(self.envelope,**kw).passive_checked()
 
