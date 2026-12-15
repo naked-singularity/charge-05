@@ -248,3 +248,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: [PWM first cycle](measurements/2026-12-15-hardware-pwm-first-cycle.md) 4686 frames, no reported fault/gap/transport error, but physical PWM and averaged current NOT qualified. 100% commanded duty anomalous, actual waveform and independent current unknown. Discrete profile remains prior reference. No STOP evidence in this archive; no firmware changes.
 
 15.12: [Manual PWM retest](measurements/2026-12-15-manual-pwm-retest.md) records stable 100% short tests, fractional sample aliasing and failed startup assist. New host regression cases manual SET coexistence, duration and BOTH; C test idle noise qualification. New PWM frequency and firmware build unqualified physically; check CI exact head.
+
+15.12: Empty archive after update confirms no recorded samples, not proof of UART electrical failure. Added RxHealth unit regression for no bytes vs invalid frames and recovery. No hardware fix or actual axon execution claimed.

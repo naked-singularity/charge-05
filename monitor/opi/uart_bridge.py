@@ -22,6 +22,35 @@ PORT = 8765
 MAX_CLIENTS = 8
 
 
+class RxHealth:
+    """Report UART silence separately from bytes without valid CRC frames."""
+    def __init__(self, now, emit):
+        self.emit = emit
+        self.last_frame = self.last_report = now
+        self.bytes = 0
+        self.warned = False
+
+    def received(self, count):
+        self.bytes += count
+
+    def frame(self, now):
+        if self.warned:
+            self.emit('UART valid frames resumed')
+        self.last_frame = self.last_report = now
+        self.bytes = 0
+        self.warned = False
+
+    def poll(self, now, clients):
+        if now-self.last_frame < 3 or now-self.last_report < 3:
+            return
+        detail = (f'{self.bytes} UART bytes, no valid frame' if self.bytes
+                  else 'no UART bytes in diagnostic interval')
+        self.emit(f'UART stalled {now-self.last_frame:.1f}s: {detail}; TCP clients={clients}')
+        self.bytes = 0
+        self.last_report = now
+        self.warned = True
+
+
 def open_uart(device):
     fd = os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
@@ -65,6 +94,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
         except OSError:
             return False # no renewal on the MCU if the link is gone
     remote = Remote(transmit, profile_config, fixture)
+    rx_health = RxHealth(time.monotonic(), lambda msg: print(msg, file=sys.stderr, flush=True))
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")
         sel.register(server, selectors.EVENT_READ, "listen")
@@ -98,7 +128,9 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                             continue
                         if not chunk:
                             raise OSError("UART disconnected")
+                        rx_health.received(len(chunk))
                         for payload in parser.feed(chunk):
+                            rx_health.frame(time.monotonic())
                             row = remote.observe(json.loads(encoder.encode(payload)), time.monotonic())
                             line = (json.dumps(row, separators=(",", ":")) + "\n").encode("ascii")
                             for conn in tuple(clients):
@@ -130,7 +162,9 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                             line, _, rest = buf.partition(b"\n")
                             buf[:] = rest
                             remote.command(conn, bytes(line), time.monotonic())
-                remote.poll(time.monotonic())
+                now = time.monotonic()
+                remote.poll(now)
+                rx_health.poll(now, len(clients))
         finally:
             remote.fixture_off()
             for conn in tuple(clients):

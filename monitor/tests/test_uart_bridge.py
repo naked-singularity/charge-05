@@ -208,3 +208,25 @@ class BridgeTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RxHealthTest(unittest.TestCase):
+    def test_silence_bad_frames_and_recovery(self):
+        from uart_bridge import RxHealth
+        messages=[]
+        h=RxHealth(0, messages.append)
+        h.poll(2.9,1)
+        self.assertEqual(messages,[])
+        h.poll(3.0,1)
+        self.assertIn("no UART bytes",messages[-1])
+        h.received(17)
+        h.poll(4,1)
+        self.assertEqual(len(messages),1)
+        h.poll(6,1)
+        self.assertIn("17 UART bytes, no valid frame",messages[-1])
+        h.frame(6.1)
+        self.assertEqual(messages[-1],"UART valid frames resumed")
+        h.frame(6.2)
+        self.assertEqual(len(messages),3)
+        h.poll(9.3,0)
+        self.assertIn("TCP clients=0",messages[-1])
