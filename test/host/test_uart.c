@@ -63,22 +63,27 @@ int main(void) {
     uint8_t crc=0; const char *vector="123456789";
     for(unsigned i=0;i<9;i++) crc=uart_crc(crc,(uint8_t)vector[i]);
     assert(crc==0xf4); // CRC-8/ATM check vector
+    assert(UART_SIZE==34);
+    u_mean=2174; u_peak=571;
     u_mv=12000; u_raw=6000;
     u_vdd=5075; u_ref=8063; u_current=2300; u_ntc=2046;
     uart_capture(12000,1234,1,0,1,0,0);
     USART0.STATUS=0; uart_wait(); assert(u_pos==0); // DRE not ready: never block
-    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x5d);
+    assert(u_pos==0 && u_frame[0]==0xa5 && u_frame[1]==0x61);
     assert(word(2)==0 && word(6)==12000 && word(8)==12000 && word(10)==1234);
     assert(word(18)==12000 && word(20)==12000 && (u_frame[24]&1));
     crc=0; for(unsigned i=2;i<UART_SIZE-1;i++) crc=uart_crc(crc,u_frame[i]); assert(crc==u_frame[UART_SIZE-1]);
     assert(word(26)==8063 && u_frame[28]==190U && word(14)==2046);
     assert(u_rx_bad==0);
+    assert(word(29)==2174 && word(31)==571);
     assert(word(16)==2300 && PORTB.PIN0CTRL==PORT_ISC_INPUT_DISABLE_gc);
+    u_mean=2180; u_peak=575;
     u_mv=11900; uart_capture(12000,1235,1,0,2,0,0);
-    assert(word(10)==1234); // do not overwrite in-flight packet
+    assert(word(10)==1234 && word(29)==2174 && word(31)==571); // do not overwrite in-flight packet
     drain();
     u_mv=12100; uart_capture(12000,1235,1,0,0,0,0);
     assert(word(2)==1 && word(18)==11900 && word(20)==12100 && (u_frame[24]&2));
+    assert(word(29)==2180 && word(31)==575);
     drain();
     /* Target/PWM changes are sampled, not event triggers. */
     uart_capture(12100,1236,1,0,0,0,0);
