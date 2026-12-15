@@ -1,4 +1,5 @@
 """OPI-side supervised test sequencer; MCU retains local safety limits."""
+import time
 from charge_profile import ChargeProfile, ProfileConfig
 from load_fixture import OFF, A, B, BOTH
 from battery_receipt_feedback import PassiveFeedbackTest
@@ -261,7 +262,7 @@ class Remote:
             reason = "Feedback: final GPIO OFF failed; use physical cutoff"
             done = False
             test.control.stop(reason)
-        self.feedback_fields = dict(test.fields(), feedback_done=done)
+        self.feedback_fields.update(test.fields(), feedback_done=done)
         self.auto_state = "DONE" if done else "FAILED"
         self.events.append("TEST_END")
         self.note = reason
@@ -295,16 +296,23 @@ class Remote:
         if self.fixture.mask != (mask if previous else OFF) or self.fixture.duty != previous:
             self.finish_feedback("Feedback command mismatch", now)
             return
-        duty = test.observe(row, round(now*1000))
+        receipt_ms = round(now*1000)
+        age_ms = receipt_ms-test.control.changed_ms
+        duty = test.observe(row, receipt_ms)
         if test.control.fault:
             self.finish_feedback(test.control.fault, now)
             return
+        began_ns = time.monotonic_ns()
         try:
             self.fixture.set(mask if duty else OFF, duty)
         except (OSError, RuntimeError, ValueError) as exc:
             self.finish_feedback("Feedback GPIO failure: "+str(exc), now)
             return
-        self.feedback_fields = test.fields()
+        elapsed_us = (time.monotonic_ns()-began_ns)//1000
+        self.feedback_fields = dict(test.fields(),
+            feedback_receipt_ms=receipt_ms, feedback_prior_duty=previous,
+            feedback_prior_command_age_ms=age_ms, feedback_requested_duty=duty,
+            feedback_apply_us=elapsed_us, feedback_settled=test.control.settled)
         self.note = "Passive feedback: "+test.control.status
         self.fixture_note = self.note
         if test.done:
