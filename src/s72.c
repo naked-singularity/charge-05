@@ -117,7 +117,7 @@ static uint16_t read_mv(void)
  * TCB ticks at 20MHz (78.1us); phase spacing across 5 periods ~15.6us.
  * No interrupt, no new blocking UART operation. Capture is from the
  * preceding wait, not synchronized to axon or an FB change. */
-#define MEAN_STEP ((uint16_t)(F_CPU/256000UL))
+#include "s72_current_timing.h"
 static void current_wait(void)
 {
     u_mean=u_peak=UINT16_MAX;
@@ -129,14 +129,25 @@ static void current_wait(void)
     uint32_t sum=0;
     uint16_t peak=0, start=TCB0.CNT;
     uint8_t valid=ok;
-    for (uint8_t i=0;ok && i<128U;i++) {
+    for (uint8_t i=0;ok && i<MEAN_SAMPLES;i++) {
         uint16_t v=read_adc();
         if (v>1023U) { adc_restore_failed=1; ok=0; break; }
         if (!v || v==1023U) valid=0;
         sum+=v;
         if (v>peak) peak=v;
         uart_poll();
-        if ((uint16_t)(TCB0.CNT-start)>=MEAN_STEP) { ok=0; break; }
+        /* Missed deadline: invalidate this mean, not the ADC. Skip any
+         * elapsed slots rather than extending the 10 ms wait or catching
+         * up with clustered samples. Actual ADC/timer failure still latches. */
+        uint16_t elapsed=(uint16_t)(TCB0.CNT-start);
+        if (elapsed>=MEAN_STEP) {
+            valid=0;
+            while (elapsed>=MEAN_STEP && i<MEAN_SAMPLES-1U) {
+                start+=MEAN_STEP;
+                elapsed-=MEAN_STEP;
+                ++i;
+            }
+        }
         uint16_t timeout=2000;
         while ((uint16_t)(TCB0.CNT-start)<MEAN_STEP && --timeout) uart_poll();
         if (!timeout) ok=0;
@@ -148,9 +159,9 @@ static void current_wait(void)
         u_mean=(uint16_t)((sum+16U)>>5); /* rounded equivalent of 4 conversions */
         u_peak=peak;
     }
-    /* A timing/ADC failure cannot silently supply stale mean. Latch the
-     * existing ADC fault on missed timing; rail samples invalidate mean only.
-     * Next fast loop still uses the original short conversion and limits. */
+    /* ADC conversion/restore failure or a stalled timer is a latched
+     * fault. Late slots/rail samples invalidate the new mean only; original
+     * short acquisition and local control protections remain unchanged. */
     if (!ok) adc_restore_failed=1;
 }
 

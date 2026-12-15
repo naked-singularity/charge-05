@@ -298,7 +298,7 @@ class Dashboard(QtWidgets.QWidget):
                     grid.addWidget(val,rr,cc*2+1)
                 self.values[key]=val
             side.addWidget(box)
-        group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT"),("power","POWER")],2,True)
+        group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT / SHORT"),("current_mean","CURRENT AVG / 10ms"),("power","POWER")],2,True)
         group("REGULATION",[("error","ERROR"),("pwm","PWM"),("mode","MODE"),("fault","FAULT"),("hold","TO HOLD / REHOLD")])
         group("CONTROL VALUES",[("gate","TEMP / VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS")])
         group("ROLLING 5s",[("range_out","OUT"),("range_gate","TEMP / VGS"),("range_current","I / ADJ")])
@@ -720,8 +720,10 @@ class Dashboard(QtWidgets.QWidget):
             est="" if r.get("current_calibrated") else " EST"
             p=r.get("power_mean_mw",r.get("power_mw"))
             ic="warn" if r.get("current_ma") is not None and est else "text"
-            show("current",current_text(r),ic)
-            self.values["current"].setToolTip("10 ms mean; short sample and observed peak retained in JSONL" if r.get("current_acquisition") else "Short ADC sample")
+            show("current",current_text(r,mean=False),ic)
+            show("current_mean",current_text(r,mean=True),"text" if r.get("current_mean_valid") else "warn")
+            self.values["current"].setToolTip("Original short ADC sample; used by local CC/CP")
+            self.values["current_mean"].setToolTip("128-sample 10 ms mean; invalid/missing window is --. Both values and observed peak retained in JSONL.")
             show("power","--" if p is None else f"{p/1000:.2f} W"+est,ic)
             show("pwm",f"{r['pwm_pct']:.3f}% ({r['pwm_counts']}/4096)","pwm")
             show("gate",temperature_text(r.get("temp_mc")) if r.get("ntc_present") else voltage(r["gate_mv"]))

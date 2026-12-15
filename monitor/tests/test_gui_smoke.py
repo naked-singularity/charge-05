@@ -383,6 +383,29 @@ class GUI(unittest.TestCase):
                 w.archive_pool.shutdown()
                 w.close()
 
+    def test_mean_and_short_display_separately(self):
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        s=LiveState()
+        w=Dashboard(args,s,None)
+        try:
+            s.link(True,"connected")
+            s.ingest(row(1,current_ma=2800,current_calibrated=True,
+                         current_acquisition="mean128-10ms-v1",current_mean_valid=True,
+                         current_mean_ma=1530,current_peak_ma=2900,power_mean_mw=13500),
+                     time.monotonic(),None)
+            w.render()
+            self.assertEqual(w.values["current"].text(),"2.800 A")
+            self.assertEqual(w.values["current_mean"].text(),"1.530 A AVG")
+            s.ingest(row(2,current_ma=100,current_calibrated=True,
+                         current_acquisition="mean128-10ms-v1",current_mean_valid=False,
+                         current_mean_ma=None),time.monotonic(),None)
+            w.render()
+            self.assertEqual(w.values["current"].text(),"0.100 A")
+            self.assertEqual(w.values["current_mean"].text(),"--")
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
+
     def test_reset_without_recording(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
         s=LiveState()

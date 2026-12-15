@@ -24,6 +24,10 @@ jobs:
           done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude test/host/test_uart.c -o /tmp/s72-uart-test
           /tmp/s72-uart-test
+          for cpu in 16000000 20000000; do
+            gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DF_CPU=${cpu}UL test/host/test_current_timing.c -o /tmp/s72-current-timing
+            /tmp/s72-current-timing
+          done
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-test
           /tmp/s72-adc-test
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DINTREF_MV=2498UL -DOUT_GAIN_Q14=16262UL -DOUT_OFFSET_MV=-20 -DADC_CALIBRATED=1 test/host/test_adc_comp.c -o /tmp/s72-adc-cal-test

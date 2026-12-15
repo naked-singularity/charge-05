@@ -232,7 +232,7 @@ class TestReports:
                        hold=self.run_path.stem+"-hold.jsonl",
                        test_kind=self.kind,load_strips=self.strips,
                        reason=(row.get("remote_note") or status) if row else status,
-                       last_sample={k:row.get(k) for k in ("target_mv","out_mv","current_ma","power_mw","fault","load_stage","load_cycle","load_voltage_index","load_voltage_count","fixture_mask","fixture_duty","fixture_hz","pwm_test_index","pwm_test_count","pwm_test_mask","pwm_test_duty")} if row else None)
+                       last_sample={k:row.get(k) for k in ("target_mv","out_mv","current_ma","power_mw","current_mean_ma","current_mean_valid","current_peak_ma","power_mean_mw","fault","load_stage","load_cycle","load_voltage_index","load_voltage_count","fixture_mask","fixture_duty","fixture_hz","pwm_test_index","pwm_test_count","pwm_test_mask","pwm_test_duty")} if row else None)
         try:
             self.run_path.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2)+"\n")
             self.log("TEST REPORT "+self.run_path.name+" | "+status, "event" if status=="done" else "warn")
@@ -513,9 +513,10 @@ def temperature_text(value):
     return "--" if value is None else f"{value/1000:.1f} C EST"
 
 
-def current_text(row):
-    mean = row.get("current_acquisition") == "mean128-10ms-v1"
-    value = row.get("current_mean_ma") if mean else row.get("current_ma")
+def current_text(row, *, mean=None):
+    if mean is None:
+        mean = row.get("current_acquisition") == "mean128-10ms-v1"
+    value = (row.get("current_mean_ma") if row.get("current_mean_valid") else None) if mean else row.get("current_ma")
     if value is None:
         return "--"
     return f"{value/1000:.3f} A" + (" AVG" if mean else "" if row.get("current_calibrated") else " EST")
