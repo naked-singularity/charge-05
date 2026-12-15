@@ -25,5 +25,14 @@ install -d -m 0755 /usr/local/lib/charge05-fb-monitor
 install -m 0644 "$src/uart_bridge.py" "$src/uart_decode.py" "$src/uart_remote.py" "$src/charge_profile.py" "$src/load_fixture.py" /usr/local/lib/charge05-fb-monitor/
 install -m 0644 "$src/charge05-fb-monitor.service" /etc/systemd/system/
 systemctl daemon-reload
-echo "Installed; not started. Check UART and competing readers, then:"
-echo "  sudo systemctl enable --now charge05-fb-monitor.service"
+if [[ ${1:-} == --install-overlay ]]; then
+    echo "Installed; not started. Reboot and verify UART before starting the service."
+    echo "  sudo systemctl enable --now charge05-fb-monitor.service"
+    exit 0
+fi
+if ! systemctl enable --now charge05-fb-monitor.service || ! systemctl is-active --quiet charge05-fb-monitor.service; then
+    echo "Installed, but service startup failed. Check UART, competing readers and GPIO permissions." >&2
+    systemctl status --no-pager charge05-fb-monitor.service >&2 || true
+    exit 1
+fi
+echo "Installed; service enabled and running."

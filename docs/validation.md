@@ -238,3 +238,5 @@ Final [CI49177865436](https://github.com/naked-singularity/charge-05/actions/run
 15.12: GPIO fixture candidate adds mock GPIO and host policy tests; physical GPIO permissions/pinmux, VGS, switching/current and fail-off on axon pending. No actual PWM, flash or deployment performed. See [fixture](rev.2/battery-surrogate-fixture.md).
 
 15.12: fixture tests renamed to test_uart_load_fixture.py to match existing CI discovery; cover enable order, disconnect, guard, timeout, staged shedding and GPIO error. CI results must be checked against exact commit, not inferred.
+
+15.12: Installer autostart regression added (mock systemctl; fresh/reinstall, failed enable, inactive service and overlay no-start). CI pending; actual axon install/reboot not verified by agent. User confirms fixture manual mode works, not automatic profile/fail-off qualification.
