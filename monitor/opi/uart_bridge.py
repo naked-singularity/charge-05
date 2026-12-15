@@ -16,6 +16,7 @@ from uart_decode import FrameParser, RecordEncoder
 from uart_remote import Remote
 from charge_profile import ProfileConfig
 from load_fixture import Fixture
+from battery_receipt_feedback import Envelope
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -84,7 +85,7 @@ def listen(port):
         raise
 
 
-def serve(fd, server, stop=None, profile_config=None, fixture=None):
+def serve(fd, server, stop=None, profile_config=None, fixture=None, feedback_config=None):
     parser, encoder = FrameParser(), RecordEncoder()
     clients = set()
     buffers = {}
@@ -93,7 +94,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             return os.write(fd, packet)==len(packet)
         except OSError:
             return False # no renewal on the MCU if the link is gone
-    remote = Remote(transmit, profile_config, fixture)
+    remote = Remote(transmit, profile_config, fixture, feedback_config)
     rx_health = RxHealth(time.monotonic(), lambda msg: print(msg, file=sys.stderr, flush=True))
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")
@@ -180,13 +181,18 @@ def main():
     ap.add_argument('--fixture-chip', default=os.environ.get('CHARGE05_FIXTURE_CHIP'),
                     help='explicit H3 GPIO device; absent means disabled')
     ap.add_argument('--fixture-pwm', action='store_true', default=os.environ.get('CHARGE05_FIXTURE_PWM')=='1')
+    ap.add_argument('--feedback-config', default=os.environ.get('CHARGE05_FEEDBACK_CONFIG'),
+                    help='explicit local passive feedback envelope; absent means disabled')
     args = ap.parse_args()
     if args.fixture_pwm and (not args.fixture_chip or os.path.realpath(args.device)!='/dev/ttyS3'):
         ap.error('PWM0 requires configured GPIO and migrated UART3 /dev/ttyS3')
     try:
         profile_config = ProfileConfig.from_json(args.profile_config) if args.profile_config else None
-    except (OSError, ValueError) as exc:
-        ap.error(f"invalid profile config: {exc}")
+        feedback_config = Envelope.from_json(args.feedback_config) if args.feedback_config else None
+        if feedback_config is not None and not args.fixture_pwm:
+            raise ValueError('passive feedback requires hardware PWM')
+    except (OSError, ValueError, TypeError) as exc:
+        ap.error(f"invalid bench config: {exc}")
     fixture = None
     if args.fixture_chip:
         try:
@@ -203,7 +209,7 @@ def main():
         with listen(args.port) as server:
             print(f"{args.device}: 9600 8N1 -> {HOST}:{args.port} JSONL",
                   file=sys.stderr, flush=True)
-            serve(fd, server, profile_config=profile_config, fixture=fixture)
+            serve(fd, server, profile_config=profile_config, fixture=fixture, feedback_config=feedback_config)
     except KeyboardInterrupt:
         pass
     finally:
