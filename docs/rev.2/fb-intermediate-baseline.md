@@ -1,6 +1,6 @@
 # FB — verified intermediate baseline, 13.12.2026
 
-User accepts completion of current supervised FB milestone, wants further algorithm tuning in a separate session before proceeding with charger logic. Preserve this checkpoint as regression reference, do not treat as final production firmware or repeat already accepted tests without a specific reason. Branch `rev-2`, checkpoint branch `checkpoint/fb-v5-20261213` to be created at documentation commit. Source implementation at parent `beb0ca02d684f43d2e95dfdad18738eb0a485964`; AVR recovery implementation e542f10 unchanged by host-only work. Last code CI [49159481148](https://github.com/naked-singularity/charge-05/actions/runs/49159481148) PASS; no new code in checkpoint.
+User accepts completion of current supervised FB milestone, wants further algorithm tuning in a separate session before proceeding with charger logic. Preserve this checkpoint as regression reference, do not treat as final production firmware or repeat already accepted tests without a specific reason. The frozen `checkpoint/fb-v5` points to the original dated checkpoint, `c66f295`. Source implementation at parent `beb0ca02d684f43d2e95dfdad18738eb0a485964`; AVR recovery implementation e542f10 unchanged by host-only work. Last code CI [49159481148](https://github.com/naked-singularity/charge-05/actions/runs/49159481148) PASS; no new code in checkpoint.
 
 ## As-tested configuration
 
