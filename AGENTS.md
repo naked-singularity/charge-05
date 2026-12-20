@@ -1,5 +1,7 @@
 # Charge-05 — правила работы
 
+- `axon-supervisor` is the pre-surrogate Axon branch. Keep timed charge policy on Axon; fast feedback, local CC/CP and bounded target/STOP protections remain on ATtiny. Virtual battery code belongs on `axon-batterry`, CV/HOLD smoothing on `feature/s72-cv-hold-filter`. The frozen FB reference is `checkpoint/fb-v5`; older branch names below describe historical work.
+
 - Активная ветка rev-2. main и rev-1 — завершённая исходная Rev.1, rev-1.1 — прекращённая незавершённая модернизация; не сливать её в main. Перед работой проверять HEAD, рабочее дерево, remote, docs/status.md, docs/decisions/README.md и профильные документы.
 - Источник истины — целевая ветка. Позднее явное решение пользователя имеет приоритет; конфликты отмечать, не угадывать. ADR — решение, статус, причины, альтернативы и критерии проверки.
 - Не смешивать основную Rev.2 и стенд S72. Стендовая карта PB1 PWM, PB3 RX через C945, PA1 ADC, PA2 LED, PA3 touch, PB2 open-drain TX, PA5 диагностика не является основной картой ADR-0021. PA0 UPDI сохранить. Не менять топологию, пины, уставки, калибровку, алгоритм или защиты без согласования. Не переносить уставки Rev.1.
