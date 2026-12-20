@@ -1,7 +1,7 @@
 """Receipt-time mean feedback and bounded passive qualification, no hardware I/O.
 
 No acquisition timestamp is invented. Physical qualification uses settled
-same-command samples; offline model charge estimates all valid receipts,
+same-command samples; model charge estimates all valid receipts,
 explicitly classifying transition intervals. Not a physical coulomb counter.
 """
 from dataclasses import dataclass
@@ -26,10 +26,10 @@ class Envelope:
     max_duty: int
 
     def __post_init__(self):
-        if (self.channel not in ("A", "B")
+        if (self.channel not in ("A", "B", "LOAD")
                 or any(type(x) is not int for x in
                        (self.min_mv,self.max_mv,self.full_on_ma,self.peak_bound_ma,self.max_duty))
-                or not 8000 <= self.min_mv <= self.max_mv <= 14200
+                or not 8000 <= self.min_mv <= self.max_mv <= (14500 if self.channel == "LOAD" else 14200)
                 or not 0 < self.full_on_ma <= self.peak_bound_ma <= 10000
                 or self.max_mv*self.peak_bound_ma > 105000000
                 or not 1 <= self.max_duty <= 100):
@@ -49,7 +49,7 @@ PASSIVE_A = Envelope("A",8600,9000,2750,4000,50).passive_checked()
 
 
 class ReceiptFeedback:
-    """Model optional for offline experiments only. Remote uses fixed targets."""
+    """Shared regulator for fixed-current qualification and virtual load."""
     def __init__(self, envelope, start_ms, *, model=None):
         if type(start_ms) is not int or start_ms < 0:
             raise ValueError("invalid receipt clock")
@@ -68,6 +68,7 @@ class ReceiptFeedback:
         self.status = "ZERO"
         self.settled = False
         self.fault = None
+        self.zero_limit = 300 if envelope.channel == "LOAD" else 150
         if model is not None:
             model.skip_to(start_ms)
 
@@ -87,11 +88,8 @@ class ReceiptFeedback:
             return self.stop("feedback telemetry timeout or clock")
         return self.duty
 
-    def _valid(self,row):
-        e = self.envelope
-        v,lo,hi,mean,peak,seq,loop = (row.get(k) for k in
-                ("out_mv","interval_min_mv","interval_max_mv","current_mean_ma",
-                 "current_peak_ma","seq","loop"))
+    @staticmethod
+    def compatible(row):
         return (row.get("wire_version")==4
                 and row.get("current_acquisition")=="mean128-10ms-v1"
                 and row.get("current_mean_valid") is True
@@ -100,12 +98,18 @@ class ReceiptFeedback:
                 and row.get("current_calibrated") is True
                 and row.get("adc_calibrated") is True
                 and row.get("boot") is False and row.get("fault")=="NONE"
-                and row.get("seq_gap")==0 and not row.get("remote_rx_error")
-                and all(type(x) is int for x in (v,lo,hi,mean,peak,seq,loop))
+                and row.get("seq_gap")==0 and not row.get("remote_rx_error"))
+
+    def valid_receipt(self,row):
+        e = self.envelope
+        v,lo,hi,mean,peak,seq,loop = (row.get(k) for k in
+                ("out_mv","interval_min_mv","interval_max_mv","current_mean_ma",
+                 "current_peak_ma","seq","loop"))
+        return (self.compatible(row) and all(type(x) is int for x in (v,lo,hi,mean,peak,seq,loop))
                 and 0 <= seq <= 65535 and 0 <= loop <= 65535
                 and e.min_mv <= lo <= v <= hi <= e.max_mv
-                and -150 <= mean <= e.peak_bound_ma
-                and -150 <= peak <= e.peak_bound_ma and mean <= peak
+                and -self.zero_limit <= mean <= e.peak_bound_ma
+                and -self.zero_limit <= peak <= e.peak_bound_ma and mean <= peak
                 and (self.seq is None or (seq-self.seq)&65535==1)
                 and (self.loop is None or (loop-self.loop)&65535==5))
 
@@ -116,7 +120,7 @@ class ReceiptFeedback:
             self.model.skip_to(now_ms)
 
     def _estimate_model(self,now_ms,delivered,settling):
-        """Offline candidate: trapezoid of valid mean samples, not duty.
+        """Trapezoid of valid mean samples, not duty.
 
         Receipt times approximate acquisition times. Keep transition duration
         visible; unknown latency/coverage is not a measured charge interval.
@@ -140,19 +144,19 @@ class ReceiptFeedback:
             self.settled = False
         return self.duty
 
-    def update(self,row,now_ms,*,fixed_target_ma=0):
+    def update(self,row,now_ms,*,fixed_target_ma=0,enable=True):
         self.poll(now_ms)
         if self.fault:
             return 0
-        if (not self._valid(row) or (self.seq is not None and now_ms-self.last_ms < 20)
+        if (not self.valid_receipt(row) or (self.seq is not None and now_ms-self.last_ms < 20)
                 or type(fixed_target_ma) is not int or not 0 <= fixed_target_ma <= 3000):
             return self.stop("invalid/discontinuous mean128 receipt or envelope")
         self.seq,self.loop = row["seq"],row["loop"]
         raw = row["current_mean_ma"]
         self.settled = False
         if self.offset_ma is None:
-            if abs(raw)>150:
-                return self.stop("OFF baseline outside 150mA")
+            if abs(raw)>self.zero_limit:
+                return self.stop(f"OFF baseline outside {self.zero_limit}mA")
             if self.zero_start is None:
                 self.zero_start = now_ms
             self.zero.append(raw)
@@ -169,7 +173,7 @@ class ReceiptFeedback:
         settling = now_ms-self.changed_ms<SETTLE_MS
         if corrected < -DEADBAND_MA or (not settling and not self.duty and abs(corrected)>75):
             return self.stop("unexpected signed/OFF current")
-        # For the offline model, integrate the valid measured mean, including
+        # Integrate the valid measured mean, including
         # in-flight/transition observations. Never substitute command or demand.
         delivered = max(0,corrected)
         if self.model is not None:
@@ -179,6 +183,12 @@ class ReceiptFeedback:
             self.target_ma = self.model.demand_ma(row["out_mv"])
         else:
             self.target_ma = fixed_target_ma
+        if not enable:
+            if self.duty:
+                return self.stop("load enabled without acknowledged charger target")
+            self.last_ms = now_ms
+            self.status = "INHIBITED"
+            return 0
         if settling:
             if self.model is None:
                 self._exclude(now_ms)
@@ -205,7 +215,7 @@ class ReceiptFeedback:
         result=feedback_step(target_ma=self.target_ma,delivered_ma=corrected,
                              full_on_ma=self.envelope.full_on_ma,duty=self.duty,
                              max_duty=self.envelope.max_duty,qualified=True,
-                             deadband_ma=DEADBAND_MA,max_step=1)
+                             deadband_ma=DEADBAND_MA,max_step=3 if self.envelope.channel == "LOAD" else 1)
         if result.stop:
             return self.stop("feedback "+result.status)
         self.status=result.status
@@ -266,3 +276,8 @@ class PassiveFeedbackTest:
                     feedback_channel=e.channel,feedback_min_mv=e.min_mv,
                     feedback_max_mv=e.max_mv,feedback_full_on_ma=e.full_on_ma,
                     feedback_peak_bound_ma=e.peak_bound_ma,feedback_max_duty=e.max_duty)
+
+
+def virtual_envelope(full_on_ma, peak_bound_ma):
+    """Measured same-fixture reference and independently qualified upper bound."""
+    return Envelope("LOAD",8000,14500,full_on_ma,peak_bound_ma,100)

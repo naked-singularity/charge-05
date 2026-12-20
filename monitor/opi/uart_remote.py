@@ -1,8 +1,12 @@
 """OPI-side supervised test sequencer; MCU retains local safety limits."""
 import time
+from collections import deque
+from statistics import median
 from charge_profile import ChargeProfile, ProfileConfig
-from load_fixture import OFF, A, B, BOTH
-from battery_receipt_feedback import PASSIVE_A, PassiveFeedbackTest, MAX_GAP_MS
+from load_fixture import OFF, A, B, BOTH, LOAD_DUTIES
+from battery_receipt_feedback import (PASSIVE_A, PassiveFeedbackTest, ReceiptFeedback,
+                                      MAX_GAP_MS, SETTLE_MS, virtual_envelope)
+from battery_surrogate import BatterySurrogate
 ARM, STOP, PROFILE = 27, 29, 30
 FIRST, LAST = 12000, 14500
 FIRST_V4 = 10000
@@ -256,6 +260,219 @@ class Remote:
         self.feedback_owner = None
         self.feedback_ping = 0.
         self.feedback_fields = {}
+        self.zero_samples = deque(maxlen=128)
+        self.current_zero_ma = None
+        self.zero_note = ''
+        self.virtual = None
+        self.virtual_fields = {}
+
+    def virtual_readiness(self, now):
+        r = self.last
+        if not self.fixture_ready() or not self.fixture.single or getattr(self.fixture.pwm, 'hz', None) != 500:
+            return 'Requires single-load PA5 PWM0 at 500 Hz'
+        if not self.fresh(now) or now-self.last_data >= MAX_GAP_MS/1000:
+            return 'Waiting for fresh calibrated telemetry'
+        if not r.get('profile_external') or not r.get('profile_capable') or r.get('wire_version') != 4:
+            return 'Requires compatible external-profile firmware'
+        if (self.phase != 'IDLE' or self.owner is not None or self.auto_state == 'RUNNING'
+                or self.fixture_owner is not None or self.fixture.mask != OFF or self.fixture.duty
+                or not self.virtual_passive(r)):
+            return 'Requires passive IDLE and load OFF'
+        # No assumed actuator data; measured bounds are mandatory in the start command.
+        if (not ReceiptFeedback.compatible(r)
+                or not fixture_off_current(r) or not 8000 <= r['out_mv'] <= 10300):
+            return 'Requires valid mean128 and low-voltage OFF readings'
+        return load_guard(r) or fixture_mean_guard(r)
+
+    @staticmethod
+    def virtual_passive(r):
+        return (r['mode'] == 'IDLE' and r.get('remote_armed') is False
+                and not r['target_mv'] and not r['pwm_counts'])
+
+    def start_virtual(self, owner, line, now):
+        reason = self.virtual_readiness(now)
+        if reason:
+            self.note = 'Virtual battery rejected: '+reason
+            return
+        parts = line.split()
+        try:
+            if (len(parts) != 3 or not all(1 <= len(x) <= 5 and x.isdigit() for x in parts[1:])):
+                raise ValueError('supply measured full-on mean and qualified peak bound (mA)')
+            envelope = virtual_envelope(int(parts[1]),int(parts[2]))
+            control = ReceiptFeedback(envelope,round(now*1000),model=BatterySurrogate())
+            if not control.valid_receipt(self.last) or self.last['current_ma'] > envelope.peak_bound_ma:
+                raise ValueError('initial telemetry outside supplied envelope')
+        except ValueError as exc:
+            self.note = 'Virtual battery rejected: '+str(exc)
+            return
+        self.virtual = dict(control=control,stage='ZERO',started=now,since=now,
+                            previous_target=0,tracking_seen=False,stable=None,off_observed=False)
+        self.profile_engine = ChargeProfile(ProfileConfig.bench(),bench=True)
+        self.owner,self.last_client,self.version,self.profile = owner,now,4,True
+        self.load_tx_start,self.ping_count,self.timeout_detail = self.tx_errors,0,None
+        self.desired,self.acked = 0,False
+        self.test_kind,self.auto_state,self.events = 'virtual_battery','RUNNING',['TEST_START']
+        self.note = 'Virtual battery: checking OFF-current baseline'
+        self.virtual_fields = {}
+
+    def virtual_snapshot(self):
+        run = self.virtual
+        control = run['control']
+        e = control.envelope
+        return dict(**control.fields(),virtual_stage=run['stage'],
+                    virtual_charge_stage=self.profile_engine.state,virtual_charge_reason=self.profile_engine.reason,
+                    virtual_off_observed=run['off_observed'],virtual_tracking_seen=run['tracking_seen'],
+                    feedback_receipt_ms=control.last_ms,feedback_prior_duty=run.get('prior_duty'),
+                    feedback_prior_command_age_ms=run.get('prior_age_ms'),
+                    feedback_requested_duty=control.duty,feedback_settled=control.settled,
+                    feedback_full_on_ma=e.full_on_ma,feedback_peak_bound_ma=e.peak_bound_ma,
+                    feedback_max_duty=e.max_duty,feedback_min_mv=e.min_mv,feedback_max_mv=e.max_mv)
+
+    def finish_virtual(self, reason, now, *, done=False):
+        if not done:
+            self.virtual['control'].stop(reason)
+        self.virtual_fields = self.virtual_snapshot()
+        self.virtual = None
+        self.finish(reason,now,done=done,transmit=not done)
+        if not self.fixture_ready():
+            self.note += ' | Fixture unavailable: verify physical cutoff'
+
+    def poll_virtual(self, now):
+        run = self.virtual
+        control = run['control']
+        control.poll(round(now*1000))
+        stage = run['stage']
+        if control.fault or now-self.last_client >= CLIENT_TIMEOUT or self.tx_errors != self.load_tx_start:
+            self.finish_virtual(control.fault or ('Virtual battery: client timeout' if now-self.last_client >= CLIENT_TIMEOUT
+                                                  else 'Virtual battery: UART write failed'),now)
+        elif now-run['started'] >= 375 or (stage in ('ARM','FINAL_OFF') and now-run['since'] >= 2):
+            self.finish_virtual('Virtual battery: timeout in '+stage,now)
+        elif stage == 'CHARGE' and not self.acked and now-run['since'] >= 2:
+            self.finish_virtual('Virtual battery: target not acknowledged',now)
+        elif stage != 'ZERO' and now-self.last_tx >= KEEPALIVE:
+            self.tx(ARM if stage == 'ARM' else STOP if stage == 'FINAL_OFF'
+                    else target_code(self.desired,self.version),now)
+
+    def observe_virtual(self, r, now):
+        run = self.virtual
+        control,stage = run['control'],run['stage']
+        try:
+            if now-self.last_client >= CLIENT_TIMEOUT or self.tx_errors != self.load_tx_start:
+                raise ValueError('client lease expired or UART write failed')
+            if not self.fixture_ready() or not self.fresh(now) or not r.get('profile_external') or not r.get('profile_capable'):
+                raise ValueError('fixture or supervisor capability lost')
+            if any(x in r['event'] for x in ('TOUCH_SHORT','TOUCH_LONG')):
+                raise ValueError('local button took priority')
+            reason = load_guard(r) or fixture_mean_guard(r)
+            if reason or r['current_ma'] > control.envelope.peak_bound_ma:
+                raise ValueError(reason or 'short-current sample exceeds supplied bound')
+            passive = self.virtual_passive(r)
+            if stage == 'ZERO' and not passive:
+                raise ValueError('controller left passive IDLE during baseline')
+            if stage == 'ARM' and (r['target_mv'] or r['pwm_counts']):
+                raise ValueError('unexpected target while arming')
+            expected = r['target_mv'] == self.desired or (not self.acked and r['target_mv'] == run['previous_target'])
+            if stage == 'CHARGE' and (not r.get('remote_armed') or not expected):
+                raise ValueError('MCU lease ended or unexpected target')
+            if stage == 'FINAL_OFF' and (r['target_mv'] not in (0,self.desired)
+                    or not r.get('remote_armed') and not passive):
+                raise ValueError('unexpected controller state after STOP')
+            enabled = stage == 'CHARGE' and (r['target_mv'] == self.desired or self.profile_engine.state == 'FLOAT')
+            previous_duty = control.duty
+            t = round(now*1000)
+            run.update(prior_duty=previous_duty,prior_age_ms=t-control.changed_ms)
+            duty = control.update(r,t,enable=enabled)
+            if control.fault:
+                raise ValueError(control.fault)
+            if duty != self.fixture.duty:
+                self.fixture.set_virtual(duty)
+            if stage == 'ZERO' and control.offset_ma is not None:
+                run.update(stage='ARM',since=now)
+                self.phase,self.note = 'ARMING','Virtual battery: arming controller'
+                self.tx(ARM,now)
+            elif stage == 'ARM' and r.get('remote_armed'):
+                self.desired = self.profile_engine.start(r['out_mv'],t)
+                if self.profile_engine.state != 'BULK':
+                    raise ValueError('expected Bulk from passive startup')
+                run.update(stage='CHARGE',since=now)
+                self.phase = 'ACTIVE'
+                self.tx(target_code(self.desired,self.version),now)
+            elif stage == 'CHARGE':
+                engine = self.profile_engine
+                self.acked |= r['target_mv'] == self.desired
+                tracking = (control.settled and previous_duty > 0 and duty > 0 and control.target_ma > 0
+                            and 0 < control.mean_ma and abs(control.mean_ma-control.target_ma) <= 75)
+                if tracking and control.target_ma > engine.config.tail_ma and control.mean_ma > engine.config.tail_ma:
+                    run['tracking_seen'] = True
+                old_state = engine.state
+                target = engine.observe(r,t,self.acked,bench_measured_mean_ma=control.mean_ma,
+                                        tail_allowed=tracking and run['tracking_seen']
+                                        and control.target_ma <= engine.config.tail_ma)
+                if engine.reason == 'ABS_TIMEOUT' or old_state == 'FLOAT' and engine.state != 'FLOAT':
+                    raise ValueError('absorption timed out without a qualified model-driven tail')
+                if engine.state != old_state:
+                    r['event'].append('CHARGE_STATE')
+                if target != self.desired:
+                    run.update(previous_target=self.desired,since=now)
+                    self.desired,self.acked = target,False
+                    self.tx(target_code(target,self.version),now)
+                self.note = f'Virtual battery: {engine.state} | request {control.target_ma} mA | mean {control.mean_ma} mA | {duty}% | {control.status}'
+                if (engine.state == 'FLOAT' and engine.reason == 'ABS_TAIL' and self.acked
+                        and r['mode'] == 'HOLD' and r['target_mv'] == target
+                        and abs(r['out_mv']-target) <= engine.config.band_mv
+                        and duty == 0 and control.settled and control.target_ma == 0):
+                    if run['stable'] is None:
+                        run['stable'] = now
+                    elif now-run['stable'] >= HOLD_SECONDS:
+                        run.update(stage='FINAL_OFF',since=now,stable=None)
+                        self.phase,self.note = 'STOPPING','Virtual battery: verifying passive OFF after STOP'
+                        self.tx(STOP,now)
+                else:
+                    run['stable'] = None
+            elif stage == 'FINAL_OFF':
+                if passive and self.fixture.mask == OFF and not duty and abs(control.mean_ma) <= 75:
+                    if run['stable'] is None:
+                        run['stable'] = now
+                    elif now-run['stable'] >= SETTLE_MS/1000:
+                        run['off_observed'] = True
+                        self.finish_virtual('ABS_TAIL; Float held and passive OFF observed in telemetry',now,done=True)
+                else:
+                    run['stable'] = None
+        except (OSError,RuntimeError,ValueError) as exc:
+            self.finish_virtual('Virtual battery: '+str(exc),now)
+
+    def zero_ready(self, now):
+        return bool(self.zero_samples and now-self.zero_samples[-1][0]<MAX_GAP_MS/1000
+                    and self.zero_samples[-1][0]-self.zero_samples[0][0]>=2
+                    and self.fixture_ready() and self.fixture.single
+                    and self.fixture.mask==OFF and self.fixture.duty==0
+                    and self.phase=='IDLE' and self.owner is None
+                    and self.fixture_owner is None and self.auto_state!='RUNNING')
+
+    def observe_zero(self, row, now):
+        mean=row.get('current_mean_ma')
+        if row.get('boot'):
+            self.current_zero_ma=None
+            self.zero_note='Current zero cleared by MCU boot'
+        if (not self.fixture_ready() or not self.fixture.single or self.fixture.mask!=OFF
+                or self.fixture.duty!=0 or self.phase!='IDLE' or self.auto_state=='RUNNING'
+                or self.owner is not None or self.fixture_owner is not None
+                or not self.fresh(now) or row.get('mode')!='IDLE'
+                or row.get('remote_armed') or row.get('target_mv') or row.get('pwm_counts')
+                or row.get('seq_gap')!=0 or row.get('remote_rx_error')
+                or row.get('current_acquisition')!='mean128-10ms-v1'
+                or row.get('current_mean_valid') is not True or row.get('current_calibrated') is not True
+                or type(mean) is not int or abs(mean)>LOAD_OFF_MA):
+            self.zero_samples.clear()
+            return
+        if self.zero_samples and not 0 < now-self.zero_samples[-1][0]<MAX_GAP_MS/1000:
+            self.zero_samples.clear()
+        self.zero_samples.append((now,mean))
+        while len(self.zero_samples)>1 and self.zero_samples[1][0]<=now-2:
+            self.zero_samples.popleft()
+        values=[v for _,v in self.zero_samples]
+        if max(values)-min(values)>50:
+            self.zero_samples.clear()
 
     def feedback_ready(self, now):
         r = self.last
@@ -264,7 +481,7 @@ class Remote:
             return False
         # Fixed known A-channel envelope; no legacy or diagnostic fallback.
         test = PassiveFeedbackTest(self.feedback_config, round(now*1000))
-        return (test.control._valid(r)
+        return (test.control.valid_receipt(r)
                 and abs(r["current_mean_ma"]) <= 150
                 and r["current_ma"] <= self.feedback_config.peak_bound_ma)
 
@@ -351,6 +568,7 @@ class Remote:
     def pwm_scan_ready(self, now):
         r = self.last
         return bool(self.fixture_ready() and self.fixture.pwm is not None
+                    and not self.fixture.single
                     and getattr(self.fixture.pwm, 'hz', None) == 500
                     and self.phase == 'IDLE' and self.owner is None
                     and self.fixture_owner is None and not self.fixture_auto
@@ -475,13 +693,12 @@ class Remote:
             except (OSError, RuntimeError) as exc:
                 self.fixture_note = 'GPIO failure: '+str(exc)
 
-    @staticmethod
-    def fixture_target_limit(mask):
-        return 12000 if mask == BOTH else LOAD_MAX_MV
+    def fixture_target_limit(self, mask):
+        return LAST if self.fixture.single else 12000 if mask == BOTH else LOAD_MAX_MV
 
     def fixture_manual_guard(self, row, mask):
         # Manual loads may coexist with leased SET from the same client.
-        # BOTH is bounded to 12 V regardless of duty (instantaneous load).
+        # The legacy independently switched A+B fixture retains its ceiling.
         reason = load_guard(row) or fixture_mean_guard(row)
         if reason:
             return reason
@@ -503,7 +720,7 @@ class Remote:
         return None
 
     def fixture_manual(self, owner, line, now):
-        if line == b'FIXTURE OFF':
+        if line in (b'FIXTURE OFF', b'FIXTURE LOAD 0 0'):
             if self.fixture_auto:
                 self.finish('Operator fixture OFF', now)
             else:
@@ -519,12 +736,16 @@ class Remote:
             self.fixture_note = 'Rejected: GPIO unavailable or controller busy'
             return
         parts = line.split()
-        channels = {b'A':A,b'B':B,b'BOTH':BOTH}
+        channels = {b'LOAD': BOTH} if self.fixture.single else {b'A':A,b'B':B,b'BOTH':BOTH}
+        if self.fixture.single and len(parts) != 4:
+            self.fixture_note = 'Rejected: use FIXTURE LOAD <duty> <seconds>'
+            return
         if len(parts) not in (2,3,4) or parts[1] not in channels:
             self.fixture_note = 'Rejected: invalid fixture command'
             return
         mask=channels[parts[1]]
-        duty=100 if len(parts)==2 else int(parts[2]) if parts[2] in (b'25',b'50',b'75',b'100') else 0
+        allowed = LOAD_DUTIES[1:] if self.fixture.single else (25,50,75,100)
+        duty=100 if len(parts)==2 else next((d for d in allowed if parts[2]==str(d).encode()),0)
         seconds=10 if len(parts)<4 else int(parts[3]) if parts[3].isdigit() and len(parts[3])<=5 else -1
         r=self.last
         if (not duty or not 0<=seconds<=86400 or (duty!=100 and self.fixture.pwm is None)
@@ -541,6 +762,7 @@ class Remote:
             self.fixture_note = 'GPIO failure: '+str(exc)
             return
         self.fixture_owner,self.fixture_ping=owner,now
+        self.zero_samples.clear()
         self.fixture_deadline=now+seconds if seconds else float('inf')
         self.fixture_note=f'Manual {parts[1].decode()} {duty}% / {str(seconds)+" s" if seconds else "until OFF"}'
 
@@ -587,6 +809,9 @@ class Remote:
             self.tx(STOP, now)
 
     def disconnect(self, owner, now):
+        if self.virtual is not None and owner is self.owner:
+            self.finish_virtual('Virtual battery: client disconnected',now)
+            return
         if self.feedback_test is not None and owner is self.feedback_owner:
             self.finish_feedback('Feedback: client disconnected',now)
         if self.pwm_scan is not None and owner is self.pwm_scan['owner']:
@@ -598,6 +823,13 @@ class Remote:
             self.finish("Controlling client disconnected", now)
 
     def command(self, owner, line, now):
+        if self.virtual is not None:
+            if line == b'PING' and owner is self.owner:
+                self.last_client = now
+                self.ping_count += 1
+            elif line in (b'STOP',b'FIXTURE OFF'):
+                self.finish_virtual('Virtual battery: operator STOP',now)
+            return
         if self.feedback_test is not None:
             if line == b'PING' and owner is self.feedback_owner:
                 self.feedback_ping = now
@@ -615,6 +847,16 @@ class Remote:
             return
         if line == b"PWMTEST":
             self.start_pwm_scan(owner,now)
+            return
+        if line.split(maxsplit=1)[:1] == [b'VBATTEST']:
+            self.start_virtual(owner,line,now)
+            return
+        if line == b'ZERO CURRENT':
+            if self.zero_ready(now):
+                self.current_zero_ma=round(median(v for _,v in self.zero_samples))
+                self.zero_note=f'Current display zero: {self.current_zero_ma:+d} mA (raw guards unchanged)'
+            else:
+                self.zero_note='Zero rejected: requires at least 2 s of stable, fresh passive OFF readings'
             return
         if line == b"PING":
             if self.fixture_owner is owner:
@@ -644,6 +886,9 @@ class Remote:
                 self.finish("Operator STOP", now)
             return
         fixture_auto = line == b"PROFILE GPIO"
+        if fixture_auto and self.fixture_ready() and self.fixture.single:
+            self.note = 'Rejected: Profile GPIO requires independent physical loads'
+            return
         is_profile = line == b"PROFILE" or fixture_auto
         parts = b"SET 14200".split() if is_profile else line.split(b" ")
         is_load=len(parts)==3 and parts[0]==b"LOAD" and parts[2] in (b"1",b"2")
@@ -714,6 +959,9 @@ class Remote:
         self.tx(ARM, now)
 
     def poll(self, now):
+        if self.virtual is not None:
+            self.poll_virtual(now)
+            return
         if self.feedback_test is not None:
             test = self.feedback_test
             if now-self.feedback_ping>=CLIENT_TIMEOUT:
@@ -775,6 +1023,10 @@ class Remote:
     def observe(self,row,now):
         gap = now-self.last_data>=DATA_TIMEOUT
         self.last,self.last_data = row.copy(),now
+        self.observe_zero(row,now)
+        virtual_frame = self.virtual is not None
+        if virtual_frame:
+            self.observe_virtual(row,now)
         if self.feedback_test is not None:
             if gap:
                 self.finish_feedback('Feedback: telemetry gap',now)
@@ -790,10 +1042,10 @@ class Remote:
                 or any(x in row['event'] for x in ('TOUCH_SHORT','TOUCH_LONG'))):
             self.fixture_off()
             self.fixture_note = 'Manual fixture guard: OFF'
-        if self.phase=="STOPPING" and not row.get("remote_armed") and not row["target_mv"] and not row["pwm_counts"] and row["fault"]=="NONE" and not row["boot"]:
+        if not virtual_frame and self.phase=="STOPPING" and not row.get("remote_armed") and not row["target_mv"] and not row["pwm_counts"] and row["fault"]=="NONE" and not row["boot"]:
             self.phase="IDLE"
             self.note += " | PWM 0 confirmed"
-        if self.owner is not None:
+        if self.owner is not None and not virtual_frame:
             if gap or row.get("wire_version",3)!=self.version or row["boot"] or row["fault"]!="NONE" or row.get("seq_gap") or not row.get("remote_capable"):
                 self.finish("MCU fault, reset or telemetry gap",now)
             elif any(x in row["event"] for x in ("TOUCH_SHORT","TOUCH_LONG")):
@@ -939,16 +1191,32 @@ class Remote:
             row.update(self.pwm_scan_fields)
             row['test_kind']='pwm'
             row['remote_note']=self.note
-        if self.auto_state is not None and (row.get('remote_capable') or self.test_kind=='pwm'):
+        if self.test_kind=='virtual_battery':
+            row.update(self.virtual_snapshot() if self.virtual is not None else self.virtual_fields)
+            row['test_kind']='virtual_battery'
+            row['remote_note']=self.note
+        if self.auto_state is not None and (row.get('remote_capable') or self.test_kind in ('pwm','virtual_battery')):
             row["test_state"],row["test_source"]=self.auto_state,"opi"
             row["event"]=row["event"]+self.events
             self.events=[]
         row['pwm_test_capable']=self.pwm_scan_ready(now)
         row['feedback_test_capable']=self.feedback_ready(now)
+        virtual_reason = self.virtual_readiness(now)
+        row['virtual_battery_capable'] = virtual_reason is None
+        row['virtual_battery_readiness'] = virtual_reason
+        row['current_zero_ready']=self.zero_ready(now)
+        row['current_zero_ma']=self.current_zero_ma
+        row['current_zero_note']=self.zero_note
+        row['current_mean_zeroed_ma']=(row['current_mean_ma']-self.current_zero_ma
+            if self.current_zero_ma is not None and row.get('current_mean_valid') is True
+            and row.get('current_calibrated') is True
+            and type(row.get('current_mean_ma')) is int else None)
         return self.fixture_fields(row)
 
     def fixture_fields(self, row):
         row['fixture_capable'] = self.fixture_ready()
+        row['fixture_single'] = self.fixture_ready() and self.fixture.single
+        row['fixture_manual_target_max_mv'] = LAST if row['fixture_single'] else None
         row['fixture_mask'] = self.fixture.mask if self.fixture_ready() else None
         row['fixture_pwm'] = self.fixture_ready() and self.fixture.pwm is not None
         row['fixture_duty'] = self.fixture.duty if self.fixture_ready() else None

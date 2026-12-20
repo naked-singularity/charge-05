@@ -233,6 +233,12 @@ class TestReports:
                        test_kind=self.kind,load_strips=self.strips,
                        reason=(row.get("remote_note") or status) if row else status,
                        last_sample={k:row.get(k) for k in ("target_mv","out_mv","current_ma","power_mw","current_mean_ma","current_mean_valid","current_peak_ma","power_mean_mw","fault","load_stage","load_cycle","load_voltage_index","load_voltage_count","fixture_mask","fixture_duty","fixture_hz","pwm_test_index","pwm_test_count","pwm_test_mask","pwm_test_duty","feedback_channel","feedback_stage","feedback_stage_count","feedback_demand_ma","feedback_mean_corrected_ma","feedback_zero_ma","feedback_status","feedback_fault","feedback_done","feedback_full_on_ma","feedback_peak_bound_ma","feedback_max_duty","feedback_min_mv","feedback_max_mv","feedback_estimated_ms","feedback_excluded_ms")} if row else None)
+        if row and self.kind=="virtual_battery":
+            summary["last_sample"].update({k:row.get(k) for k in (
+                "virtual_charge_stage","virtual_charge_reason","virtual_stage","virtual_off_observed",
+                "virtual_tracking_seen","feedback_soc","feedback_charge_mah",
+                "feedback_effective_mv","feedback_transition_estimated_ms")})
+            summary["physical_off_verified"] = False
         try:
             self.run_path.with_suffix(".summary.json").write_text(json.dumps(summary, indent=2)+"\n")
             self.log("TEST REPORT "+self.run_path.name+" | "+status, "event" if status=="done" else "warn")
@@ -262,7 +268,8 @@ class TestReports:
             stamp=dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
             self.kind=row.get("test_kind","voltage")
             self.strips=row.get("load_strips") if self.kind=="load" else None
-            suffix={"load":"-load.jsonl","pwm":"-pwm.jsonl","profile":"-profile.jsonl","feedback":"-feedback.jsonl"}.get(self.kind,"-auto.jsonl")
+            suffix={"load":"-load.jsonl","pwm":"-pwm.jsonl","profile":"-profile.jsonl",
+                    "feedback":"-feedback.jsonl","virtual_battery":"-virtual-battery.jsonl"}.get(self.kind,"-auto.jsonl")
             self.run_path=self.path.with_name(self.path.stem+"-"+stamp+suffix)
             try:
                 self.raw=self.run_path.open("xb",buffering=0)
@@ -519,6 +526,9 @@ def current_text(row, *, mean=None):
     if mean is None:
         mean = row.get("current_acquisition") == "mean128-10ms-v1"
     value = (row.get("current_mean_ma") if row.get("current_mean_valid") else None) if mean else row.get("current_ma")
+    corrected = row.get('current_mean_zeroed_ma')
+    if mean and value is not None and type(corrected) is int:
+        return f"{corrected/1000:.3f} A AVG (zeroed)"
     if value is None:
         return "--"
     return f"{value/1000:.3f} A" + (" AVG" if mean else "" if row.get("current_calibrated") else " EST")

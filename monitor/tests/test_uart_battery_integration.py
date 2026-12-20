@@ -4,7 +4,7 @@ from dataclasses import replace
 
 from battery_receipt_feedback import Envelope, ReceiptFeedback, PassiveFeedbackTest, PASSIVE_A
 from battery_surrogate import BatteryModelConfig, BatterySurrogate
-from load_fixture import Fixture, OFF, A, B
+from load_fixture import Fixture, OFF, A, B, BOTH
 from uart_remote import Remote
 from test_uart_load_fixture import sample
 
@@ -28,6 +28,61 @@ class PWM:
         self.writes=[]
     def set(self,duty):
         self.writes.append(duty)
+
+
+class SingleFixtureTest(unittest.TestCase):
+    def setUp(self):
+        self.pwm=PWM()
+        self.fx=Fixture(lambda *_:None,pwm=self.pwm,single=True)
+        self.r=Remote(lambda _:True,fixture=self.fx)
+        self.owner=object()
+
+    def test_shared_load_quantization_and_legacy_guards(self):
+        self.assertTrue(self.r.observe(measured(0),0)['fixture_single'])
+        for command in (b'FIXTURE A 100 0',b'FIXTURE BOTH 100 0',b'FIXTURE LOAD 25 0',
+                        b'PROFILE GPIO',b'FEEDBACKTEST',b'PWMTEST'):
+            self.r.command(self.owner,command,0)
+            self.assertFalse(self.pwm.writes,command)
+            self.assertIsNone(self.r.owner,command)
+            self.assertIsNone(self.r.feedback_test,command)
+            self.assertIsNone(self.r.pwm_scan,command)
+        for duty in range(10,101,10):
+            self.r.command(self.owner,f'FIXTURE LOAD {duty} 0'.encode(),0)
+            self.assertEqual((self.fx.mask,self.fx.duty),(BOTH,duty))
+        self.r.disconnect(self.owner,.01)
+        self.assertEqual((self.fx.mask,self.pwm.writes[-1]),(OFF,0))
+
+    def test_raw_current_guard_stops_combined_load(self):
+        self.r.observe(measured(0,mv=8900),0)
+        self.r.command(self.owner,b'FIXTURE LOAD 10 10',0)
+        self.assertEqual(self.fx.duty,10)
+        self.r.observe(measured(1,duty=10,full=11000),.06)
+        self.assertEqual((self.fx.mask,self.pwm.writes[-1]),(OFF,0))
+
+    def test_zero_is_explicit_stable_and_does_not_change_raw(self):
+        for n in range(35):
+            row=self.r.observe(measured(n,offset=191),n*.06)
+        self.assertTrue(row['current_zero_ready'])
+        self.assertIsNone(row['current_zero_ma'])
+        self.r.command(self.owner,b'ZERO CURRENT',2.04)
+        row=self.r.observe(measured(35,offset=191),2.1)
+        self.assertEqual((row['current_mean_ma'],row['current_ma'],row['current_peak_ma']),(191,191,201))
+        self.assertEqual((row['current_zero_ma'],row['current_mean_zeroed_ma']),(191,0))
+        self.r.command(self.owner,b'FIXTURE LOAD 10 0',2.1)
+        self.r.command(self.owner,b'ZERO CURRENT',2.1)
+        row=self.r.observe(measured(36,duty=10),2.16)
+        self.assertIn('rejected',row['current_zero_note'])
+        self.assertFalse(row['current_zero_ready'])
+        self.assertEqual(row['current_mean_zeroed_ma'],row['current_mean_ma']-191)
+        boot=dict(measured(37),boot=True)
+        self.assertIsNone(self.r.observe(boot,2.22)['current_zero_ma'])
+
+    def test_zero_rejects_current_outside_existing_off_window(self):
+        for n in range(35):
+            row=self.r.observe(measured(n,offset=301),n*.06)
+        self.assertFalse(row['current_zero_ready'])
+        self.r.command(self.owner,b'ZERO CURRENT',2.04)
+        self.assertIsNone(self.r.current_zero_ma)
 
 
 class IntegrationTest(unittest.TestCase):

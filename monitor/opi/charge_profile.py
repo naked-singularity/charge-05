@@ -196,7 +196,8 @@ class ChargeProfile:
                 self.condition = prompts[self.start_phase]
         return self.target_mv
 
-    def observe(self, row, now_ms, eligible, *, battery_sample=None, tail_allowed=True):
+    def observe(self, row, now_ms, eligible, *, battery_sample=None, tail_allowed=True,
+                bench_measured_mean_ma=None):
         """Return target. Caller stops on ValueError or transport/guard failure.
         Voltage checks include MCU interval extrema. Both adjacent current
         samples must qualify; unobserved within-frame current is not known.
@@ -225,6 +226,14 @@ class ChargeProfile:
             current_ma, raw = mean, mean_raw
         if self.state == 'START':
             return self._observe_start(now_ms, dt, eligible, lo, hi, current_ma)
+        if bench_measured_mean_ma is not None:
+            if (not self.bench or self.battery or self.guided_start
+                    or type(bench_measured_mean_ma) is not int
+                    or not -10000 <= bench_measured_mean_ma <= 10000):
+                raise ValueError("invalid bench mean current source")
+            current_ma = bench_measured_mean_ma
+            # Same own-current criterion, expressed in calibrated mA.
+            raw = 2048 + round(current_ma*83.75/1000)
         if self.battery:
             v, lo, hi, current_ma = self._battery_values(battery_sample)
         own_good = raw >= c.own_charge_raw and (not self.battery or current_ma > 0)
