@@ -22,6 +22,8 @@ jobs:
             gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude -DTEST_VDD_MV=${v}U test/host/test_s72.c -o /tmp/s72-test
             /tmp/s72-test
           done
+          gcc -std=c11 -O2 -Wall -Wextra -Werror -fsanitize=undefined -Iinclude test/host/test_cv_filter.c -o /tmp/s72-cv-filter
+          /tmp/s72-cv-filter
           gcc -std=c11 -O2 -Wall -Wextra -Werror -Iinclude test/host/test_uart.c -o /tmp/s72-uart-test
           /tmp/s72-uart-test
           for cpu in 16000000 20000000; do
