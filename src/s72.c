@@ -1,5 +1,6 @@
 #include "s72_map.h"
 #include "s72_limits.h"
+#include "s72_cv_filter.h"
 /* Experimental bench working margins, NOT revised project ceilings.
  * Z=2048, G=83.75 counts/A, accepted working calibration.
  * 9A/90W with ~0.2A/2W release band. No hard instantaneous guarantee. */
@@ -15,6 +16,7 @@ static const LimitConfig working={2048,737,753,42,7370000UL,7537500UL,670,670000
 #include <util/delay.h>
 #include "s72_uart.h"
 static uint8_t u_fault, u_sense_tick;
+static uint16_t cv_q, early_cv;
 
 #define PWM PIN1_bm
 #define LED PIN2_bm
@@ -244,21 +246,32 @@ int main(void)
                 target=requested;
                 if (!target) duty=0;
                 ticks=groups=0; early_mv=UINT16_MAX;
+                cv_q=0;
             }
             uint8_t assist=target?map_wait(&control,target,mv,u_vdd,u_current):0;
             if (assist==2) {
                 duty=0;
                 ticks=groups=0; map_reset(&control); early_mv=UINT16_MAX;
             }
+            /* Only normal CV sees the smoothed sample. Safety, limiting,
+             * startup qualification and UART extrema use the original ADC. */
+            if (target && !assist) {
+                if (region==LIMIT_CV) {
+                    if (!cv_q) early_cv=UINT16_MAX;
+                    mv=cv_filter_step(&cv_q,mv);
+                } else cv_q=0;
+            }
             if (target && !assist && ++ticks==CONTROL_GROUP_LOOPS) {
                 ticks=0;
                 ++groups;
-                if (region==LIMIT_CC || region==LIMIT_CP || map_due(&control,groups,target,mv,early_mv)) {
-                    duty=limit_pwm(region,duty,map_feedback(&control,duty,target,mv,early_mv));
+                uint16_t early=region==LIMIT_CV?early_cv:early_mv;
+                if (region==LIMIT_CC || region==LIMIT_CP || map_due(&control,groups,target,mv,early)) {
+                    duty=limit_pwm(region,duty,map_feedback(&control,duty,target,mv,early));
                     if (region>=LIMIT_BAND && region<=LIMIT_CP) control.settled=0;
                     groups=0;
                 }
-                early_mv=mv;
+                early_mv=u_mv;
+                early_cv=mv;
             }
         }
         pwm_set(duty); /* one bounded hardware write per loop */
