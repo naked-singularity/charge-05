@@ -1,5 +1,7 @@
 # Charge-05 — правила работы
 
+- Work in the main checkout (`charge-05`) and switch branches there. Do not create additional Git worktrees, even temporary ones, without Andre's explicit instruction. Place any authorized new worktree only under `<project-root>/.worktree/<name>`, never beside the project. Do not move or remove existing worktrees without explicit instruction and a check for tracked, untracked, and ignored local data.
+
 - `axon-batterry` branches from `axon-supervisor` and adds virtual-battery integration. Isolate CV/HOLD smoothing on `feature/s72-cv-hold-filter`; no integration into `rev-2` or `main` without explicit approval. The frozen FB reference is `checkpoint/fb-v5`; older branch names below describe historical work.
 
 - Активная ветка rev-2. main и rev-1 — завершённая исходная Rev.1, rev-1.1 — прекращённая незавершённая модернизация; не сливать её в main. Перед работой проверять HEAD, рабочее дерево, remote, docs/status.md, docs/decisions/README.md и профильные документы.
