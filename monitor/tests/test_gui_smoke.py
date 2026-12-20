@@ -105,7 +105,7 @@ class GUI(unittest.TestCase):
             self.assertTrue(w.archive.isEnabled())
             self.assertEqual(w.toolbar_layout.direction(),QtWidgets.QBoxLayout.Direction.LeftToRight)
             self.assertLess(w.fixture_duty.mapTo(w,QtCore.QPoint()).x(),
-                            w.fixture_channel.mapTo(w,QtCore.QPoint()).x())
+                            w.fixture_start.mapTo(w,QtCore.QPoint()).x())
             self.assertLess(w.fixture_off.mapTo(w,QtCore.QPoint()).x(),
                             w.fixture_seconds.mapTo(w,QtCore.QPoint()).x())
             widths=[f.width() for f in (w.setpoint,w.fixture_duty,w.fixture_seconds)]
@@ -134,15 +134,16 @@ class GUI(unittest.TestCase):
         try:
             self.assertEqual(w.setpoint.value(),10.0)
             self.assertEqual(w.fixture_seconds.value(),0)
-            self.assertEqual(w.fixture_duty.value(),100)
+            self.assertEqual(w.fixture_duty.value(),0)
             self.assertFalse(w.stop_button.isEnabled())
             self.assertFalse(w.fixture_off.isEnabled())
             self.assertFalse(w.feedback_test.isEnabled())
             self.assertEqual([a.text() for a in w.menu_bar.actions()],["Session","Tests","Settings"])
-            self.assertEqual(w.fixture_channel.count(),3)
+            self.assertEqual(w.fixture_duty.minimum(),0)
+            self.assertEqual(w.fixture_duty.singleStep(),10)
             w.setpoint.setValue(12.3)
             w.fixture_seconds.setValue(45)
-            w.fixture_duty.setValue(75)
+            w.fixture_duty.setValue(70)
             w.snapshots.setChecked(True)
             w.jfollow.setChecked(False)
             w.theme["background"]="#2c3037"
@@ -155,7 +156,7 @@ class GUI(unittest.TestCase):
         try:
             self.assertEqual(restored.setpoint.value(),12.3)
             self.assertEqual(restored.fixture_seconds.value(),45)
-            self.assertEqual(restored.fixture_duty.value(),75)
+            self.assertEqual(restored.fixture_duty.value(),70)
             self.assertTrue(restored.snapshots.isChecked())
             self.assertTrue(restored.state.show_samples)
             self.assertFalse(restored.jfollow.isChecked())
@@ -192,15 +193,24 @@ class GUI(unittest.TestCase):
                 w.render()
             update(1)
             self.assertTrue(w.feedback_test.isEnabled())
+            self.assertFalse(w.fixture_start.isEnabled())
+            w.fixture_duty.setValue(20)
+            update(2,fixture_single=True,feedback_test_capable=False,current_zero_ready=True)
             self.assertTrue(w.fixture_start.isEnabled())
+            self.assertTrue(w.zero_current.isEnabled())
+            self.assertFalse(w.feedback_test.isVisible())
+            w.fixture_duty.setValue(25)
+            w.render()
+            self.assertFalse(w.fixture_start.isEnabled())
+            w.fixture_duty.setValue(20)
             self.assertFalse(w.stop_button.isEnabled())
             self.assertFalse(w.fixture_off.isEnabled())
-            update(2,fixture_mask=1,fixture_duty=50,fixture_manual=True)
+            update(3,fixture_single=True,feedback_test_capable=False,fixture_mask=3,fixture_duty=20,fixture_manual=True)
             self.assertFalse(w.feedback_test.isEnabled())
             self.assertTrue(w.fixture_off.isEnabled())
             self.assertFalse(w.fixture_start.isEnabled())
-            self.assertIn("A",w.load_status.text())
-            update(3,test_kind="feedback",test_state="RUNNING")
+            self.assertIn("ON",w.load_status.text())
+            update(4,test_kind="feedback",test_state="RUNNING")
             self.assertTrue(w.test_stop.isEnabled())
             self.assertFalse(w.fixture_off.isEnabled())
             self.assertFalse(w.feedback_test.isEnabled())
@@ -587,6 +597,106 @@ class GUI(unittest.TestCase):
         finally:
             w.archive_pool.shutdown()
             w.close()
+
+    def test_virtual_battery_menu_manual_range_and_confirmation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'run.jsonl'
+            args=SimpleNamespace(host='127.0.0.1',port=8765,snapshots=False)
+            s=LiveState(path=path)
+            s.link(True,'connected')
+            w=Dashboard(args,s,path,settings=self.settings)
+            try:
+                fixture=dict(wire_version=4,remote_capable=True,adc_calibrated=True,current_calibrated=True,
+                             fixture_single=True,fixture_capable=True,fixture_pwm=True,
+                             fixture_manual_target_max_mv=14500,current_ma=0,target_mv=0,pwm_counts=0,
+                             out_mv=8900,remote_armed=False,mode='IDLE')
+                def update(n,**fields):
+                    s.ingest(row(n,**dict(fixture,**fields)),time.monotonic(),None)
+                    w.render()
+                update(1,virtual_battery_capable=False,virtual_battery_readiness='Requires 500 Hz')
+                self.assertFalse(w.virtual_test.isEnabled())
+                self.assertIn('500 Hz',w.virtual_test.toolTip())
+                update(2,virtual_battery_capable=True,fixture_mask=0,fixture_duty=0)
+                self.assertTrue(w.virtual_test.isEnabled())
+
+                def edit_dialog(dialog,keep=None):
+                    buttons=dialog.findChild(QtWidgets.QDialogButtonBox)
+                    start=buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Ok)
+                    cancel=buttons.button(QtWidgets.QDialogButtonBox.StandardButton.Cancel)
+                    self.assertEqual(dialog.windowTitle(),'Virtual battery charge')
+                    self.assertFalse(start.isEnabled())
+                    self.assertTrue(cancel.isDefault())
+                    check=dialog.findChild(QtWidgets.QCheckBox)
+                    self.assertFalse(check.isChecked())
+                    if keep is None:
+                        cancel.click()
+                        return QtWidgets.QDialog.DialogCode.Rejected
+                    full,peak=dialog.findChildren(QtWidgets.QSpinBox)
+                    full.setValue(4800)
+                    self.assertFalse(start.isEnabled())
+                    peak.setValue(5500)
+                    self.assertTrue(start.isEnabled())
+                    check.setChecked(keep)
+                    start.click()
+                    return QtWidgets.QDialog.DialogCode.Accepted
+
+                for keep in (None,False,True):
+                    with patch.object(QtWidgets.QDialog,'exec',lambda d:edit_dialog(d,keep)):
+                        self.assertEqual(w.confirm_test('VBATTEST',10000),
+                                         None if keep is None else ('VBATTEST 4800 5500',keep))
+                    self.assertEqual(w.path,path)
+                w.fixture_duty.setValue(10)
+                update(3,remote_host='ACTIVE',remote_armed=True,target_mv=14200,out_mv=14200,
+                       fixture_mask=0,fixture_duty=0)
+                self.assertTrue(w.fixture_start.isEnabled())
+                w.setpoint.setValue(14.5)
+                update(4,fixture_mask=3,fixture_duty=10,fixture_manual=True)
+                self.assertTrue(w.set_button.isEnabled())
+                self.assertFalse(w.virtual_test.isEnabled())
+                update(5,test_kind='virtual_battery',test_state='RUNNING',fixture_mask=0,fixture_duty=0)
+                self.assertTrue(w.test_stop.isEnabled())
+                self.assertFalse(w.virtual_test.isEnabled())
+            finally:
+                w.archive_pool.shutdown()
+                w.close()
+
+    def test_virtual_archive_distinguishes_telemetry_from_physical_off(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as tmp:
+            folder=Path(tmp)/'session'
+            folder.mkdir()
+            path=folder/'run.jsonl'
+            args=SimpleNamespace(host='127.0.0.1',port=8765,snapshots=False)
+            s=LiveState(path=path)
+            w=Dashboard(args,s,path,settings=self.settings)
+            try:
+                with path.open('wb',buffering=0) as raw:
+                    now=time.monotonic()
+                    s.link(True,'connected')
+                    w.begin_auto('VBATTEST 4800 5500',now)
+                    s.ingest(row(1,test_state='RUNNING',test_kind='virtual_battery',
+                                 event=['TEST_START']),now,raw)
+                    w.advance_auto(now)
+                    s.ingest(row(2,test_state='DONE',test_kind='virtual_battery',event=['TEST_END'],
+                                 mode='IDLE',target_mv=0,pwm_counts=0,fixture_mask=0,fixture_duty=0,
+                                 virtual_off_observed=True,virtual_charge_reason='ABS_TAIL',
+                                 feedback_charge_mah=27),now+.1,raw)
+                    w.advance_auto(now+.1)
+                self.assertIsNone(w.auto_run)
+                saved=w.archive_job.result(timeout=5)
+                with zipfile.ZipFile(saved) as z:
+                    for suffix in ('-launch.summary.json','-virtual-battery.summary.json'):
+                        item=next(n for n in z.namelist() if n.endswith(suffix))
+                        summary=json.loads(z.read(item))
+                        self.assertFalse(summary['physical_off_verified'])
+                        if suffix.startswith('-virtual'):
+                            self.assertEqual(summary['last_sample']['virtual_charge_reason'],'ABS_TAIL')
+                            self.assertEqual(summary['last_sample']['feedback_charge_mah'],27)
+                        else:
+                            self.assertTrue(summary['virtual_off_observed'])
+            finally:
+                w.archive_pool.shutdown()
+                w.close()
 
     def test_reset_without_recording(self):
         args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)

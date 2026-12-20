@@ -181,17 +181,18 @@ def main():
                     help='explicit H3 GPIO device; absent means disabled')
     ap.add_argument('--fixture-pwm', action='store_true', default=os.environ.get('CHARGE05_FIXTURE_PWM')=='1')
     args = ap.parse_args()
-    if args.fixture_pwm and (not args.fixture_chip or os.path.realpath(args.device)!='/dev/ttyS3'):
-        ap.error('PWM0 requires configured GPIO and migrated UART3 /dev/ttyS3')
+    if args.fixture_pwm and os.path.realpath(args.device)!='/dev/ttyS3':
+        ap.error('PWM0 requires migrated UART3 /dev/ttyS3')
     try:
         profile_config = ProfileConfig.from_json(args.profile_config) if args.profile_config else None
-    except (OSError, ValueError) as exc:
-        ap.error(f"invalid profile config: {exc}")
+    except (OSError, ValueError, TypeError) as exc:
+        ap.error(f"invalid bench config: {exc}")
     fixture = None
-    if args.fixture_chip:
+    if args.fixture_pwm or args.fixture_chip:
         try:
-            fixture = Fixture.open(args.fixture_chip, args.fixture_pwm)
-            print(f'GPIO fixture enabled on {args.fixture_chip}; both channels commanded OFF', file=sys.stderr, flush=True)
+            fixture = Fixture.open_single() if args.fixture_pwm else Fixture.open(args.fixture_chip)
+            print('Fixture commanded OFF: '+('single PA5 PWM0 load' if args.fixture_pwm else args.fixture_chip),
+                  file=sys.stderr, flush=True)
         except (ImportError, OSError, ValueError, RuntimeError) as exc:
             ap.error(f'fixture GPIO unavailable: {exc}')
     def terminate(signum, frame):

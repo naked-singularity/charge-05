@@ -46,7 +46,7 @@ getent group charge05-deploy >/dev/null || groupadd --system charge05-deploy
 usermod -aG charge05-deploy "$SUDO_USER"
 install -d -m 2770 -o root -g charge05-deploy /var/lib/charge05-monitor-code
 # Root never executes code in this group-writable directory. Copy by atomic replacement.
-for name in uart_bridge.py uart_decode.py uart_remote.py charge_profile.py load_fixture.py; do
+for name in uart_bridge.py uart_decode.py uart_remote.py charge_profile.py load_fixture.py battery_surrogate.py pwm_current_feedback.py battery_receipt_feedback.py; do
     tmp=$(mktemp /var/lib/charge05-monitor-code/.install.XXXXXXXX)
     install -m 0640 -o root -g charge05-deploy "$opi/$name" "$tmp"
     mv -Tf "$tmp" "/var/lib/charge05-monitor-code/$name"

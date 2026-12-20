@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 OFF, A, B, BOTH = 0, 1, 2, 3
+LOAD_DUTIES = tuple(range(0, 101, 10))
 PINS = (7, 8, 9)  # H3 PA7/PA8/PA9; physical 29/31/33
 
 
@@ -41,7 +42,10 @@ class HardwarePWM:
 
 
 class Fixture:
-    def __init__(self, write, release=lambda: None, pwm=None):
+    def __init__(self, write, release=lambda: None, pwm=None, *, single=False):
+        if single and pwm is None:
+            raise ValueError('single load requires PWM0')
+        self.single = single
         self.write, self.release = write, release
         self.mask = OFF
         self.duty = 0
@@ -50,6 +54,14 @@ class Fixture:
         self.closed = False
 
     def set(self, mask, duty=100):
+        self._set(mask, duty, fine=False)
+
+    def set_virtual(self, duty):
+        if not self.single or getattr(self.pwm, 'hz', None) != 500:
+            raise ValueError('virtual load requires single-load PWM0 at 500 Hz')
+        self._set(BOTH, duty, fine=True)
+
+    def _set(self, mask, duty, *, fine):
         if self.failed or self.closed:
             raise RuntimeError("fixture unavailable")
         if type(mask) is not int or mask not in (OFF, A, B, BOTH):
@@ -58,6 +70,8 @@ class Fixture:
             raise ValueError('invalid duty')
         if mask == OFF or duty == 0:
             mask, duty = OFF, 0
+        if self.single and (mask not in (OFF, BOTH) or not fine and duty not in LOAD_DUTIES):
+            raise ValueError('single load accepts OFF or combined load at 10% steps')
         if self.pwm is None and duty not in (0,100):
             raise ValueError('fractional PWM requires PWM0')
         if mask == self.mask and duty == self.duty:
@@ -104,6 +118,10 @@ class Fixture:
                 self.failed = True
             finally:
                 self.mask, self.duty = OFF, 0
+
+    @classmethod
+    def open_single(cls):
+        return cls(lambda *_: None, pwm=HardwarePWM.open(), single=True)
 
     @classmethod
     def open(cls, path, hardware_pwm=False):

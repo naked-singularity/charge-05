@@ -4,6 +4,7 @@ __pycache__/
 *.pyc
 .venv/
 backups/
+.history/
 charge05-data/
 *.log
 samples-*.csv
