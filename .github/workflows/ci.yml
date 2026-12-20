@@ -78,6 +78,11 @@ jobs:
           PYTHONPATH=monitor:monitor/opi python -m unittest discover -s monitor/tests -p 'test_gui_smoke.py'
       - name: Markdown local link paths
         run: python test/host/check_doc_links.py
+      - name: Isolated analog ADJ model (no hardware)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ngspice
+          python test/host/check_analog_adj.py --spice-only
       - name: AVR build (calibration-locked primary variant)
         run: |
           sed -i 's/-DADC_CALIBRATED=1/-DADC_CALIBRATED=0/' platformio.ini

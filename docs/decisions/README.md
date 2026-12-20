@@ -120,3 +120,4 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 | ADR-0062 | [NCS199A1 high-side shunt candidate](0062-high-side-shunt-candidate.md) | proposed only; hardware, reference, calibration and panel-meter diagnosis open |
 
 | ADR-0063 | [Separate mean-current acquisition](0063-mean-current-acquisition.md) | accepted/implemented; physical passive 500Hz A/B gate passed, active/absolute calibration/actuator gates open |
+| ADR-0064 | [AZ324 analog CC/CV feasibility gate](0064-az324-analog-cc-cv-feasibility.md) | proposed; isolated ADJ surrogate and model only; no connected implementation or release |

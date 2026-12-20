@@ -1,5 +1,7 @@
 # Дорожная карта Rev.2
 
+Isolated alternative: [AZ324 analog CC/CV](rev.2/analog-cc-cv/README.md). Verify the local low-energy surrogate before considering the connected experiment; no integration or deployment implied.
+
 Актуальная последовательность: [рабочий roadmap](rev.2/roadmap.md). Активная ветка rev-2 (ADR-0030). Исторический план Rev.1.1 — [снимок](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/roadmap.md).
 
 1. Стенд FB: завершить проверки UART/ADC, запуск/reset, нагрузку, динамику, температуру.

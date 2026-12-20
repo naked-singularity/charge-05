@@ -1,0 +1,42 @@
+* Charge-05 AZ324 / S72 local ADJ concept, isolated equivalent ONLY.
+* No LRS dynamics, no AZ324 or S72 vendor model, no qualified inhibit.
+* Modelling assumptions: oscillator-free one-pole saturated amplifier,
+* lumped gate C, simplified local NMOS; vary them before inferring margins.
+.param gmScale=1 vth=1.65 cgate=100p cnode=100p high=3.1 comp=10n
+Vref ref 0 2.495
+Rlower ref adj 14.392523k
+R0 adj 0 15k
+Rlim adj drain 470
+Cnode adj 0 {cnode}
+Mact drain gate 0 0 hypothetical
+.model hypothetical NMOS (LEVEL=1 VTO={vth} KP={gmScale*0.002} LAMBDA=0.02)
+* Equivalent only: ideal external disconnection of the drive after 300 ms.
+Viso connect 0 PWL(0 0 9.99m 0 10m 1 299.99m 1 300m 0)
+Siso amp drive connect 0 ideal_iso
+.model ideal_iso SW(RON=1 ROFF=1e12 VT=0.5 VH=0.01)
+Rg drive gate 1k
+Rgs gate 0 100k
+Cg gate 0 {cgate}
+Rpos adj noninv 10k
+Rcmd command inv 100k
+Ccomp amp inv {comp}
+* Assumed dominant-pole model: GBW about 1 MHz; not a BCD limit.
+Eerror err 0 noninv inv 100000
+Rdom err dom 10k
+Cdom dom 0 1.59155u
+Bamp amp 0 V=max(0,min({high},V(dom)))
+* Commands straddle the passive endpoint, cover working points, then saturate low.
+Vcmd command 0 PWL(0 1.275 39.99m 1.275 40m 1.055 79.99m 1.055 80m 0.671 119.99m 0.671 120m 0.249 159.99m 0.249 160m 0.191 199.99m 0.191 200m 0.045 229.99m 0.045 230m 0.364)
+* This is the DC inferred voltage only, not a time-domain LRS prediction.
+Bdc inferred 0 V=15.49654-5.211039*V(adj)
+.tran 5u 335m 0 5u
+.measure tran passive FIND V(adj) AT=5m
+.measure tran v10 FIND V(adj) AT=75m
+.measure tran v12 FIND V(adj) AT=115m
+.measure tran v142 FIND V(adj) AT=155m
+.measure tran v145 FIND V(adj) AT=195m
+.measure tran floor FIND V(adj) AT=225m
+.measure tran recovery FIND V(adj) AT=295m
+.measure tran disabled FIND V(adj) AT=330m
+.measure tran gate145 FIND V(gate) AT=195m
+.end

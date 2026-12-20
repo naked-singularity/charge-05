@@ -1,5 +1,7 @@
 # Current software — bidirectional UART trial (13.12.2026)
 
+**Isolated AZ324 experiment:** [ADR-0064](decisions/0064-az324-analog-cc-cv-feasibility.md) provides a KiCad ADJ emulator and offline checks on `feature/analog-cc-cv-az324`. The connected analog CC/CV path, firmware and GUI tests are gated on physical inhibit, independent limits and actuator authority. No change to the working Axon/S72 build.
+
 **Active build:** `s72-uart` with PB1 pin8 PWM, PB2 pin7 open-drain TX, PB3 pin6 inverted RX via C945; `s72-autotest` removed from active profiles. [ADR-0047](decisions/0047-s72-host-autotest.md). Prior verified physical baseline is b49e60e on PB3 PWM, not this new hardware map. CI 49133201916 PASS; physical verification pending. Do not wire C945 until PWM moved and updated firmware verified. Voltage limits and regulator unchanged. OPI and monitor must be updated together.
 
 # Статус Rev.2 — 2026-12-13

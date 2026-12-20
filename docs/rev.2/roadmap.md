@@ -1,5 +1,7 @@
 # Rev.2 — рабочая дорожная карта
 
+Parallel only: [AZ324 analog CC/CV design gate](analog-cc-cv/README.md). First verify the isolated ADJ emulator; approve an independent inhibit and define the supported current envelope before connecting the LRS or releasing a test runtime.
+
 Активная ветка rev-2 ([ADR-0030](../decisions/0030-rev2-platformio-lifecycle.md)). [Хронология и прежние критерии](https://github.com/naked-singularity/charge-05/blob/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/rev.2/roadmap.md). Проектирование не равно допуску к автономной эксплуатации.
 
 | Этап | Статус и критерий |
