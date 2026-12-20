@@ -1,4 +1,7 @@
 # Rev.2 — черновой BOM и соединения
+
+**Not the MVP BOM:** the W1 link below reflects the previous direct charge path. [ADR-0064](../decisions/0064-mvp-relay-disconnect.md) accepts the relay principle but not a relay part, driver, fuse or wiring. See [MVP artifact readiness](mvp.md#schematic-and-assembly-readiness).
+
 Дата 2026-12-07, источник [ADR-0021–0026](../decisions/README.md), [FB](lrs100-fb-actuator-calculation.md). Не монтажная карта; не разрешение подключения батареи. FB baseline ADR-0028 accepted, полная квалификация открыта, номиналы предохранителей TBD. Старые производные EasyEDA/SVG/CSV и монтажные файлы с LM258 устарели; до регенерации не использовать для сборки. Нумерация деталей рабочая. Схема использует net labels, все одинаковые имена обозначают один электрический узел. Контакты J_* могут быть площадками, порядок механически уточняется. [JSON](rev2-draft-netlist.json), [SVG](rev2-draft-connectivity.svg).
 
 | Ref | Номинал/тип | Место | Выводы | Статус |

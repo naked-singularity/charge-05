@@ -2,15 +2,17 @@
 
 Активная ветка rev-2 ([ADR-0030](../decisions/0030-rev2-platformio-lifecycle.md)). [Хронология и прежние критерии](https://github.com/naked-singularity/charge-05/blob/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/rev.2/roadmap.md). Проектирование не равно допуску к автономной эксплуатации.
 
+The [MVP register](mvp.md) is the current entry point for power safety, measurement, cooling and schematic readiness. Dated bench records below are historical evidence, not current test instructions.
+
 | Этап | Статус и критерий |
 |---|---|
-| Силовая архитектура | Объём принят ADR-0019: прямой силовой путь ACS712/F1, общая земля, дополнительные независимые защиты отложены. Предохранители, реализация, обратный ток, отключение и квалификация открыты. |
+| Силовая архитектура | ADR-0019 is refined by [ADR-0064](../decisions/0064-mvp-relay-disconnect.md): normally open relay in the positive charge branch; common return retained. Relay implementation, fuses, backfeed and fault qualification are open. |
 | Измерительные цепи | ADR-0022/0023 приняты: ADC VDD+INTREF, два делителя 15k/4.7k/100nF, ACS712 с RC, NTC 10k B3950. Реальные калибровки, backfeed, размещение и проверка открыты. |
 | Питание/интерфейсы | ADR-0024: OR на 1N4007, LM7805, развязка, UPDI/UART/TWI. Проверки уровня, питания и защиты тонких ветвей открыты. OLED исключён; основной GPIO ADR-0021 не переназначен. |
 | FB | Прямой S72 10k/10k/10uF (ADR-0028), Упрощённый Adaptive v5 частично физически квалифицирован; UART/ADC/нагрузка до ~3A, long HOLD 13V и ручной запуск/reset под нагрузкой проверены, v5 температурное возмущение ранее проверено. Higher-current/fast peaks, true loaded power-on и верхний диапазон открыты. По ADR-0027 испытания идут параллельно проектированию. |
 | Схема/BOM | Рабочий netlist/BOM обновлены; регенерировать производные схемы, проверить ERC/импорт, физический pinout/полярность/номиналы, F1/F2/F3. |
 | Монтаж | A–D до ADR-0028, исторические. Регенерировать выбранный вариант по актуальному netlist, проверить связность/DRC/габариты, доступность пайки, внешнюю силовую проводку. |
-| Алгоритм | 100W и CC/CV+Float приняты ADR-0025/0026; точные уставки, температуры, времена/переходы, I_cap, WDT/BOD и реакции fault открыты. Не переносить стендовые уставки. |
+| Алгоритм | CC/CV+Float per ADR-0025/0026; the 100 W clause is superseded by [ADR-0049](../decisions/0049-rev2-105w-10a-envelope.md). Final setpoints, thermal thresholds, timing, WDT/BOD and fault response remain open. Do not use bench setpoints for the charger. |
 | Firmware | Корневой PlatformIO стенд готов к программной проверке, основная firmware отдельно после согласования контракта. Host/AVR tests, ресурсный и timing budget. |
 | Сборка/квалификация | Без АКБ: питание, датчики, FB/reset, динамика, нагрузка/нагрев, безопасное отключение, независимые условия защиты; только затем согласование контролируемого теста АКБ и автономной эксплуатации. |
 

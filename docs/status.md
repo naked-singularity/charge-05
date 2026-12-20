@@ -1,3 +1,7 @@
+# Rev.2 MVP — documentation status
+
+See the [MVP register](rev.2/mvp.md) for accepted decisions, open proposals and electrical artifact readiness. [ADR-0064](decisions/0064-mvp-relay-disconnect.md) accepts the positive-branch relay principle only. The present BOM/netlist do not implement it; the measurement and cooling designs still need agreement. The bench history below does not qualify a charger or authorize a battery/inverter connection.
+
 # Current software — bidirectional UART trial (13.12.2026)
 
 **Active build:** `s72-uart` with PB1 pin8 PWM, PB2 pin7 open-drain TX, PB3 pin6 inverted RX via C945; `s72-autotest` removed from active profiles. [ADR-0047](decisions/0047-s72-host-autotest.md). Prior verified physical baseline is b49e60e on PB3 PWM, not this new hardware map. CI 49133201916 PASS; physical verification pending. Do not wire C945 until PWM moved and updated firmware verified. Voltage limits and regulator unchanged. OPI and monitor must be updated together.

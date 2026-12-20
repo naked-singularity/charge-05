@@ -1,5 +1,7 @@
 # Charge-05 Rev.2 — принципиальная схема, рабочий baseline
 
+**Not an MVP assembly schematic.** The [MVP artifact register](../mvp.md#schematic-and-assembly-readiness) tracks the draft netlist and the not-yet-implemented relay decision. This directory is retained as historical evidence.
+
 **Устарело для FB:** после [ADR-0028](../../decisions/0028-rev2-direct-s72-fb-baseline.md) JSON/SVG/CSV этого каталога и генератор отражают предыдущую топологию LM258. Актуальный логический [netlist](../rev2-draft-netlist.json) и [BOM](../rev2-draft-bom.md) уже обновлены; до исправления генератора и регенерации не использовать эти артефакты для монтажа. Историческая проверка ниже относится к старой версии.
 
 Дата 2026-12-10. Основание: ADR-0014–0016, 0019–0027, [netlist](../rev2-draft-netlist.json), HEAD bc3eb7be98a0435e68f420bbf4834d6d20d36dda. Редактируемая схема EasyEDA **Standard**, не Pro. Все 51 позиции исходного netlist, включая внешние источники, разъёмы, предохранители, DNP и FB, перенесены без изменения соединений. Силовой ток вне perfboard; рисунок не является монтажной картой. FB — рабочий вариант согласно ADR-0027, окончательные номиналы/проверка отдельно.

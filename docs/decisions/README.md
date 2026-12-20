@@ -97,4 +97,8 @@ ADR-0001–0013 описывают прежние ревизии и не явл�
 
 | ADR-0050 | [R0 15k, lower initial target and lean UART](0050-fb-lower-target-lean-telemetry.md) | accepted hardware observation and optimization direction; exact lower target/implementation pending |
 
+| ADR-0064 | [MVP positive-branch relay disconnect](0064-mvp-relay-disconnect.md) | accepted principle; implementation and hardware qualification open |
+
+The [MVP register](../rev.2/mvp.md) separates accepted decisions from [measurement proposals](mvp-measurements-proposal.md), cooling proposals and release planning. Number gaps are not approvals.
+
 При изменении решения создать отдельный ADR с причиной, альтернативами, статусом и ссылкой на заменяемое решение. Не смешивать accepted, implemented и hardware-verified.

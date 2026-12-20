@@ -2,7 +2,9 @@
 
 До миграции: [история проверок](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/validation.md). CI 48928107082 прошёл S72 host/AVR и UART/PTY/TCP tests. После миграции эти результаты не являются проверкой нового HEAD. Результаты актуальных запусков ниже.
 
-Физическая проверка обязательна: VDD/F_CPU, ADC против DMM, UART pull-up/ODME, отсутствие подпитки, безопасный старт/RESET, выбросы и динамика под нагрузкой, температурная устойчивость, 100 W бюджет, runtime stack, проверка схемы/монтажа. Не подключать АКБ на стенде. См. [roadmap](rev.2/roadmap.md) и [измерения](measurements/README.md).
+Физическая проверка обязательна: VDD/F_CPU, ADC против DMM, UART pull-up/ODME, отсутствие подпитки, безопасный старт/RESET, выбросы и динамика под нагрузкой, температурная устойчивость, рабочий диапазон в пределах [ADR-0049](decisions/0049-rev2-105w-10a-envelope.md), runtime stack, проверка схемы/монтажа. Не подключать АКБ на стенде. См. [roadmap](rev.2/roadmap.md) и [измерения](measurements/README.md).
+
+MVP documentation consolidation only: [ADR-0064 and proposal status](rev.2/mvp.md). No new firmware, hardware, schematic ERC or layout DRC result. Relay opening, backfeed, calibrated sensing and enclosure thermal performance remain open.
 
 Миграция `13f4e3b` — CI [48930908897](https://github.com/naked-singularity/charge-05/actions/runs/48930908897) PASS. Host tests теперь test/host, отдельно проверяется C UART encoder.
 
