@@ -12,5 +12,9 @@ Offline tests voltage response, integral, invalid/stale data, taper at fixed14.2
 
 15.12: [ADR-0063](0063-mean-current-acquisition.md) and [physical mean128 retest](../measurements/2026-12-15-pwm-autotest-mean128.md) close the passive current measurement gate for the tested 500Hz configuration. User delegates live integration to separate battery-surrogate session. Remaining actuator and safety gates unchanged; no blanket authorization for high-voltage/BOTH or real battery.
 
+## Offline surrogate evidence (source `c083a78`)
+
+The [offline feedback contract](../rev.2/virtual-battery-feedback-contract.md) preserves the independent bounded integer-duty controller, qualified windows and latched OFF. The [sampled-current contract](../rev.2/virtual-battery-sampled-contract.md) distinguishes measured apertures from estimated charge between samples and records the conservative 1 percentage-point per 250 ms minimum-interval candidate for offline experiments only. No physical actuator or change to the acceptance law was validated by those tests.
+
 ## Staged integration (15.12)
 [Integration and first physical qualification](../rev.2/virtual-battery-integration.md): retain model and phase independence, combine source snapshots on separate integration branch. A single common duty primitive is used. First physical qualification is opt-in single-channel passive fixed-current feedback; no ARM/SET, no active model command before evidence. Offline receipt-based integration of qualified means including transition intervals is an explicitly estimated SOC candidate, not measured charge coverage. Existing exact-window model retained. No safety/firmware/charger-policy change.
