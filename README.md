@@ -1,6 +1,6 @@
 # Charge-05 · Rev.2
 
-Контроллер зарядного устройства на ATtiny404 и Mean Well LRS-100-12. Активная разработка — `rev-2`. Rev.1.1 прекращена без merge; её материалы доступны в [историческом снимке](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde).
+Контроллер зарядного устройства на ATtiny404 и Mean Well LRS-100-12. Основная ветка — `main`, разработка — `rev-2`. [Архив Rev.1](https://github.com/naked-singularity/charge-05/tree/archive/rev-1) · [Лицензии](LICENSE). Rev.1.1 прекращена без merge; её материалы доступны в [историческом снимке](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde).
 
 **В корне пока только испытательная прошивка FB S72, не полноценный зарядный контроллер.** Не использовать с АКБ/инвертором; программные ограничения не заменяют физические защиты.
 
