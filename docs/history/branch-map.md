@@ -2,7 +2,8 @@
 
 | Branch | Role |
 |---|---|
-| `main` | Completed Rev.1; unchanged by the branch reorganization. |
+| `main` | Default branch: Rev.2 in development, not a release. |
+| `archive/rev-1` | Frozen Rev.1 snapshot at `3072a54ce6eb338c549a0317d32cd94135458877`. |
 | `rev-2` | Main development line for Rev.2. The Axon and CV/HOLD experiments are not merged here. |
 | `checkpoint/fb-v5` | Frozen FB reference at `c66f295f98156bbb69812b52686e562642e972e3`; same commit as the original dated branch. See the [baseline and test scope](../rev.2/fb-intermediate-baseline.md). |
 | `axon-supervisor` | Pre-surrogate supervisor: Axon owns the timed profile; ATtiny retains fast feedback, local CC/CP and bounded SET/STOP. See [the original supervisor decision](https://github.com/naked-singularity/charge-05/blob/3a5e9cd782eec4530c75490372d00e18199ab3dc/docs/decisions/0059-axon-supervisor-experiment.md). |
