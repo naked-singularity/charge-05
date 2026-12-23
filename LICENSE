@@ -1,0 +1,23 @@
+Charge-05 — Copyright (c) 2026 Charge-05 contributors
+https://github.com/naked-singularity/charge-05
+
+Unless explicitly marked otherwise, original project materials are licensed
+by type, regardless of directory. These are not alternative licenses.
+
+Software, firmware, scripts, tests, build configurations and code examples:
+MIT (LICENSES/MIT.txt).
+
+Hardware designs, schematics, PCB layouts, bills of materials, fabrication
+files and exports of these designs, including those embedded in documents:
+CERN-OHL-P-2.0 (LICENSES/CERN-OHL-P-2.0.txt).
+
+Documentation, instructions, reports, photographs and other illustrations:
+CC-BY-4.0 (LICENSES/CC-BY-4.0.txt). Credit Charge-05 contributors and link
+to the repository and license; indicate changes.
+
+Third-party materials, including manufacturer documentation, libraries and
+vendor designs, retain their own terms. No rights in them are granted here.
+
+Experimental battery charger. No safety certification is implied. Validate
+electrical protections independently before use. See license texts for
+warranty disclaimers and liability limitations.
