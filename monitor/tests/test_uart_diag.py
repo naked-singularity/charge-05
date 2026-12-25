@@ -89,8 +89,7 @@ class CVFixtureTest(__import__('unittest').TestCase):
         import json, socket, threading, os, runpy, time
         from pathlib import Path
         from unittest.mock import patch
-        def checksum(body):
-            c=0
+        def checksum(body,c=0):
             for b in body:
                 c^=b
                 for _ in range(8):
@@ -125,7 +124,7 @@ class CVFixtureTest(__import__('unittest').TestCase):
                         for step,mv in enumerate((12000,10000,14400,3000,7000,12000),1):
                             raw=mcu.recv(4,socket.MSG_WAITALL)
                             self.assertEqual(raw[:3],bytes([165,mv>>8,mv&255]))
-                            self.assertEqual(raw[3],checksum(raw[1:3]))
+                            self.assertEqual(raw[3],checksum(raw[1:3],165))
                             for _ in range(30):
                                 out=feed(mv)['cv_check']
                                 if out['status']!='running' or out['step']>step:
