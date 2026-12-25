@@ -114,7 +114,37 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             return os.write(fd, packet)==len(packet)
         except OSError:
             return False # no renewal on the MCU if the link is gone
-    remote = Remote(transmit, profile_config, fixture)
+    remote = Remote(transmit, profile_config, None if passive else fixture)
+    from load_fixture import OFF, BOTH
+    ready=bool(passive and fixture and fixture.single and fixture.pwm.hz==500)
+    owner=None
+    deadline=ping=sample=0.0
+    seq=None
+    duty=0
+    valid=False
+    def off():
+        nonlocal owner,duty
+        if fixture is not None: fixture.set(OFF)
+        owner=None
+        duty=0
+    if passive and fixture is not None: off()
+    def guard(now):
+        if owner is not None and (now>=deadline or now-ping>=1 or now-sample>=0.5 or not valid):
+            off()
+    def control(conn,line,now):
+        nonlocal owner,deadline,ping,duty
+        guard(now)
+        if line in (b'STOP',b'FIXTURE OFF'):
+            off()
+        elif line==b'PING' and conn is owner:
+            ping=now
+        elif ready and owner is None and valid and now-sample<0.5:
+            import re
+            match=re.fullmatch(rb'FIXTURE LOAD ([1-9]0|100) ([1-9]|10)',line)
+            if match:
+                value,seconds=map(int,match.groups())
+                fixture.set(BOTH,value)
+                owner,duty,deadline,ping=conn,value,now+seconds,now
     rx_health = RxHealth(time.monotonic(), lambda msg: print(msg, file=sys.stderr, flush=True))
     with selectors.DefaultSelector() as sel:
         sel.register(fd, selectors.EVENT_READ, "uart")
@@ -124,6 +154,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             sel.unregister(conn)
             clients.discard(conn)
             buffers.pop(conn, None)
+            if passive and conn is owner: off()
             remote.disconnect(conn, time.monotonic())
             conn.close()
 
@@ -153,6 +184,14 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                         for payload in (observer_rows(chunk) if passive else parser.feed(chunk)):
                             rx_health.frame(time.monotonic())
                             row = payload if passive else remote.observe(json.loads(encoder.encode(payload)), time.monotonic())
+                            if passive:
+                                stamp=time.monotonic()
+                                guard(stamp)
+                                valid=(seq is not None and (row['seq']-seq)%65536==1
+                                       and stamp-sample<0.5 and 8000<=row['psu_mv']<=12500)
+                                seq,sample=row['seq'],stamp
+                                guard(stamp)
+                                row.update(load_ready=ready and valid,load_pwm=ready,load_pct=duty)
                             line = (json.dumps(row, separators=(",", ":")) + "\n").encode("ascii")
                             for conn in tuple(clients):
                                 try:
@@ -182,12 +221,14 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                         while b"\n" in buf:
                             line, _, rest = buf.partition(b"\n")
                             buf[:] = rest
-                            remote.command(conn, bytes(line), time.monotonic())
+                            (control if passive else remote.command)(conn, bytes(line), time.monotonic())
                 now = time.monotonic()
-                remote.poll(now)
+                if passive: guard(now)
+                else: remote.poll(now)
                 rx_health.poll(now, len(clients))
         finally:
-            remote.fixture_off()
+            if passive: off()
+            else: remote.fixture_off()
             for conn in tuple(clients):
                 drop(conn)
 
@@ -203,7 +244,7 @@ def main():
     ap.add_argument('--fixture-pwm', action='store_true', default=os.environ.get('CHARGE05_FIXTURE_PWM')=='1')
     args = ap.parse_args()
     if os.environ.get('CHARGE05_OBSERVER') == '1':
-        args.fixture_pwm = False
+        # PWM remains explicit; no GPIO fallback.
         args.fixture_chip = args.profile_config = None
     if args.fixture_pwm and os.path.realpath(args.device)!='/dev/ttyS3':
         ap.error('PWM0 requires migrated UART3 /dev/ttyS3')
