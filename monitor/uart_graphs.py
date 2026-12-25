@@ -180,15 +180,17 @@ def reset_plot_view(voltage,traces,seconds=WINDOW):
 
 
 def render_plots(history,voltage,traces,np,follow,smoothing,seconds=WINDOW):
+    if follow and history.last is not None:
+        voltage.setXRange(max(0,history.last-history.origin-seconds),max(seconds,history.last-history.origin),padding=0)
     x,ys=history.arrays()
     xx=np.asarray(x,dtype=float)
     for item,values in zip(traces,ys):
+        if not smoothing and item in traces[7:10]:
+            continue
         item.setData(xx,np.asarray(values,dtype=float))
     for item in traces[7:10]:
         item.setVisible(smoothing)
-    if follow and history.last is not None:
-        right=max(seconds,history.last-history.origin)
-        voltage.setXRange(right-seconds,right,padding=0)
+
 
 
 def main():
@@ -204,7 +206,7 @@ def main():
     history=History()
     tail=Tail(args.log,history)
     app=pg.mkQApp("Charge-05 live graphs")
-    pg.setConfigOptions(background="#15171b",foreground="#bfc5cf",antialias=True)
+    pg.setConfigOptions(background="#15171b",foreground="#bfc5cf",antialias=False)
     window=QtWidgets.QWidget()
     window.setWindowTitle("Charge-05 | "+args.log.parent.name)
     window.resize(1040,680)
