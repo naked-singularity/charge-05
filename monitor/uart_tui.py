@@ -350,7 +350,7 @@ class BurstReport:
         if self.path is not None:
             dest=self.path.with_name(self.path.stem+'-diag.summary.json')
             tmp=dest.with_suffix('.tmp')
-            tmp.write_text(json.dumps(self.summary,indent=2)+'\\n', encoding='utf8')
+            tmp.write_text(json.dumps(self.summary,indent=2)+'\n', encoding='utf8')
             tmp.replace(dest)
 
 
