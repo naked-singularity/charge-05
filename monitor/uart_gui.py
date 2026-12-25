@@ -54,7 +54,10 @@ class LiveState(State):
         if self.last is not None and now-self.last>=2:
             self.history.break_line()
         super().accept(row,now)
-        if not row.get('observer'): self.history.accept(row)
+        if bool(row.get('observer')) != isinstance(self.history,ObserverHistory):
+            self.history=ObserverHistory() if row.get('observer') else History()
+        if row.get('observer'): self.history.record(row,now)
+        else: self.history.accept(row)
 
     def ingest(self,line,now,raw):
         before=self.invalid
@@ -230,54 +233,35 @@ def profile_timer_text(row, live):
     return line
 
 
-class ObserverChannels(QtWidgets.QDialog):
-    def __init__(self,parent):
-        super().__init__(parent)
-        self.setWindowTitle("ADJ • Settings / channels")
-        self.resize(640,540)
-        self.channels={}
-        self.settings=parent.settings
-        self.last=None
-        scroll=QtWidgets.QScrollArea()
-        scroll.setWidgetResizable(True)
-        body=QtWidgets.QWidget()
-        self.stack=QtWidgets.QVBoxLayout(body)
-        scroll.setWidget(body)
-        QtWidgets.QVBoxLayout(self).addWidget(scroll)
+class ObserverHistory(History):
+    def record(self,r,now):
+        if self.origin is None: self.origin=now
+        gap=self.previous is None or (r['seq']-self.previous)%65536!=1 or now-self.last>=2
+        self.previous=r['seq']
+        self.last=now
+        self.points.append((now-self.origin,r,gap))
+        while self.points and self.points[0][0]<now-self.origin-300:
+            self.points.popleft()
 
-    def update_row(self,row):
-        from collections import deque
+    def arrays(self):
         import math
-        import pyqtgraph as pg
-        if row is not None and row is self.last:
-            return
-        self.last=row
-        now=time.monotonic()
-        for key,value in (row or {}).items():
-            if key in self.channels or type(value) not in (int,float):
-                continue
-            if not key.endswith(('_mv','_ma','_pct','_mw','_hz','_duty','_c')):
-                continue
-            box=QtWidgets.QCheckBox(key)
-            graph=pg.PlotWidget()
-            graph.setMinimumHeight(160)
-            graph.setLabel('bottom','Time',units='s')
-            pref='observer/show/'+key
-            box.setChecked(self.settings.value(pref,True,type=bool))
-            graph.setVisible(box.isChecked())
-            box.toggled.connect(graph.setVisible)
-            box.toggled.connect(lambda on,p=pref:self.settings.setValue(p,on))
-            self.stack.addWidget(box)
-            self.stack.addWidget(graph)
-            self.channels[key]=(box,graph.plot(),deque(maxlen=600))
-        for key,(box,curve,buf) in self.channels.items():
-            v=(row or {}).get(key)
-            ok=type(v) in (int,float) and math.isfinite(v)
-            box.setText(key+(' : '+str(v) if ok else ' : —'))
-            if ok or (buf and math.isfinite(buf[-1][1])):
-                buf.append((now,v if ok else float('nan')))
-                if self.isVisible() and box.isChecked():
-                    curve.setData(*zip(*buf),connect='finite')
+        x=[]
+        ys=[[] for _ in range(12)]
+        prev=None
+        for t,r,gap in self.points:
+            if gap:
+                x.append(t)
+                for y in ys: y.append(math.nan)
+                prev=None
+            p,a,g,c,d=[r[k+'_mv']/1000 for k in ('psu','acs','gate','cmd','adj')]
+            raw=(p,a,g)
+            alpha=1 if prev is None else -math.expm1(-(t-prev)/0.4)
+            ema=raw if prev is None else tuple(b+alpha*(v-b) for b,v in zip(ema,raw))
+            prev=t
+            x.append(t)
+            for y,v in zip(ys,[p,math.nan,math.nan,math.nan,a,g,c,*ema,d,r['adj_mv']-r['cmd_mv']]):
+                y.append(v)
+        return x,ys
 
 
 class Dashboard(QtWidgets.QWidget):
@@ -351,6 +335,7 @@ class Dashboard(QtWidgets.QWidget):
         side.setContentsMargins(0,0,4,0)
         side.setSpacing(4)
         self.values={}
+        self.captions={}
         def group(title,fields,columns=1,big=False):
             box=QtWidgets.QGroupBox(title)
             grid=QtWidgets.QGridLayout(box)
@@ -377,6 +362,7 @@ class Dashboard(QtWidgets.QWidget):
                     grid.addWidget(label,rr,cc*2)
                     grid.addWidget(val,rr,cc*2+1)
                 self.values[key]=val
+                self.captions[key]=label
             side.addWidget(box)
         group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT / SHORT"),("current_mean","CURRENT AVG / 10ms"),("power","POWER")],2,True)
         group("REGULATION",[("error","ERROR"),("pwm","PWM"),("mode","MODE"),("fault","FAULT"),("hold","TO HOLD / REHOLD")])
@@ -499,8 +485,6 @@ class Dashboard(QtWidgets.QWidget):
         self.test_stop.setIcon(style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaStop))
         self.feedback_test.setToolTip("Requires updated axon, passive 8.6–9.0 V, 500 Hz, valid mean128 and both channels OFF")
         self.settings_menu.addAction("Preferences…",self.show_preferences)
-        self.observer_channels=ObserverChannels(self)
-        self.settings_menu.addAction("ADJ channels…").triggered.connect(self.observer_channels.show)
         self.tests_menu.setEnabled(True)
         self.zero_current=self.settings_menu.addAction("Zero current display…")
         self.zero_current.setEnabled(False)
@@ -723,6 +707,7 @@ class Dashboard(QtWidgets.QWidget):
         self.smooth.setChecked(True)
         self.window.setCurrentIndex(self.window.findData(30))
         reset_plot_view(self.axis,self.traces)
+        if getattr(self,'observer_layout',False): self.traces[6].getViewBox().enableAutoRange(axis='y')
         self.invalidate_plot()
 
     def open_folder(self):
@@ -906,10 +891,6 @@ class Dashboard(QtWidgets.QWidget):
             QtWidgets.QMessageBox.information(self,'Report ready',str(saved))
 
     def replace_session(self,state,path):
-        for _,curve,buf in self.observer_channels.channels.values():
-            buf.clear()
-            curve.clear()
-        self.observer_channels.last=None
         self.state,self.path=state,path
         self.last_event=0
         self.last_plot=None
@@ -930,6 +911,37 @@ class Dashboard(QtWidgets.QWidget):
     def invalidate_plot(self):
         self.last_plot=None
 
+    def render_observer(self,s,r,health,live,paused):
+        if not getattr(self,'observer_layout',False):
+            self.observer_layout=True
+            self.setWindowTitle('Charge-05 | ADJ Observer')
+            for w in (self.setpoint,self.set_button,self.auto_button,self.load_button,self.zero_current):
+                w.setEnabled(False)
+            names=['V_PSU','V_CMD','V_ADJ','V_GATE','ACS712 OUT','ADJ − CMD','Source','Mode','Calibration','Acquisition','V_GATE','ACS712 OUT','V_ADJ','VDD assumed','V_CMD','Sequence','Gaps / invalid','V_PSU','V_GATE','ACS712 OUT']
+            for label,name in zip(self.captions.values(),names): label.setText(name)
+            titles=['Power supply','ACS712 output','Gate voltage','Command voltage','ADJ voltage','Tracking error']
+            for i,title in enumerate(titles):
+                plot=self.plot_widget.ci.getItem(i//2,i%2)
+                plot.setTitle(title,color=self.theme['plot_text'])
+                plot.setLabel('left',units='mV' if i==5 else 'V')
+                plot.legend.clear()
+                if i>=4: plot.setLabel('bottom','Elapsed receive time',units='s')
+                for index,name in (((0,'PSU'),(7,'EMA')),((4,'ACS'),(8,'EMA')),((5,'GATE'),(9,'EMA')),((6,'CMD'),),((10,'ADJ'),),((11,'ADJ − CMD'),))[i]:
+                    plot.legend.addItem(self.traces[index],name)
+            self.traces[6].getViewBox().enableAutoRange(axis='y')
+            self.last_plot=None
+        set_value(self.status,f'{health} | Observer | {s.rate():.1f} fps'+(' | PAUSED' if paused else ''),'ok' if live else 'warn')
+        self.session.setText((self.path.parent.name if self.path else 'Recording disabled')+f' | Frames {s.total} | gaps {s.gaps} | invalid {s.invalid}')
+        if paused: return
+        p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
+        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','Passive','Nominal','ADC',g,a,d,f"{r['vdd_assumed_mv']/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+        for k in ('psu_mv','gate_mv','acs_mv'):
+            lo,hi=s.bounds(k)
+            values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')
+        for field,value in zip(self.values.values(),values):
+            set_value(field,value,'text' if live else 'dim')
+        self.draw_history(s)
+
     def render(self):
         self.check_archive()
         s=self.state
@@ -941,17 +953,7 @@ class Dashboard(QtWidgets.QWidget):
         paused=self.pause.isChecked()
         r=s.row
         if r and r.get('observer'):
-            for button in self.findChildren(QtWidgets.QPushButton):
-                if button.window() is self and button.text().upper() not in ('STOP','PAUSE'):
-                    button.setEnabled(False)
-            if not getattr(self,'observer_shown',False):
-                self.observer_channels.show()
-                self.observer_shown=True
-            if not paused: self.observer_channels.update_row(r if live else None)
-            title=f"Observer {health} | #{r['seq']} | gaps {s.gaps} | invalid {s.invalid}"
-            self.setWindowTitle(title)
-            self.observer_channels.setWindowTitle(title)
-            self.statusBar().showMessage('   '.join(f'{k}: {r[k]} mV' for k in ('psu_mv','cmd_mv','adj_mv','gate_mv','acs_mv')) if live else health) if hasattr(self,'statusBar') else None
+            self.render_observer(s,r,health,live,paused)
             return
         # Do not clamp the initial value while awaiting a live frame.
         # Only older firmware requires the historical 12 V lower bound.
@@ -966,7 +968,6 @@ class Dashboard(QtWidgets.QWidget):
         idle=bool(r and not r['target_mv'] and not r['pwm_counts'] and not r.get('remote_armed'))
         profile_active=bool(r and (r.get('remote_profile') or r.get('charge_state') in ('BULK','ABSORPTION','FLOAT')))
         can_set=capable and not profile_active and not running and (idle and not active or remote=='ACTIVE')
-        self.observer_channels.update_row(r if live else None)
         self.set_button.setEnabled(False)
         self.setpoint.setEnabled(False)
         self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
@@ -1134,6 +1135,9 @@ class Dashboard(QtWidgets.QWidget):
         for label,key,unit in (("range_out","out_mv","V"),("range_gate","temp_mc" if r and r.get("ntc_present") else "gate_mv","C" if r and r.get("ntc_present") else "V"),("range_current",("current_mean_ma" if r.get("current_acquisition") else "current_ma") if r and r.get("current_calibrated") is not None else "adj_mv","A" if r and r.get("current_calibrated") is not None else "V")):
             lo,hi=s.bounds(key)
             show(label,"--" if lo is None else f"{lo/1000:.3f} .. {hi/1000:.3f} {unit} | PP {hi-lo} m"+unit)
+        self.draw_history(s)
+
+    def draw_history(self,s):
         marker=(s.total,s.history.last,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
         if marker!=self.last_plot:
             render_plots(s.history,self.axis,self.traces,np,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
