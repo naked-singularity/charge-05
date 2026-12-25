@@ -86,10 +86,31 @@ def listen(port):
 
 def serve(fd, server, stop=None, profile_config=None, fixture=None):
     parser, encoder = FrameParser(), RecordEncoder()
+    passive = os.environ.get('CHARGE05_OBSERVER') == '1'
+    pending = bytearray()
+    def observer_rows(chunk):
+        import re
+        pending.extend(chunk)
+        while b'\n' in pending:
+            raw, _, rest = pending.partition(b'\n')
+            pending[:] = rest
+            if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){5}', raw):
+                continue
+            seq, cmd, acs, adj, psu, gate = map(int, raw[1:].split(b','))
+            if seq>65535 or max(cmd,acs,adj,psu,gate)>1023:
+                continue
+            k=5070/1024
+            yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
+                       acs_mv=round(acs*k), adj_mv=round(adj*k),
+                       psu_mv=round(psu*k*133/33), gate_mv=round(gate*k),
+                       vdd_assumed_mv=5070)
+        if len(pending)>48:
+            pending.clear()
     clients = set()
     buffers = {}
     def transmit(packet):
         try:
+            if passive: return False
             return os.write(fd, packet)==len(packet)
         except OSError:
             return False # no renewal on the MCU if the link is gone
@@ -129,9 +150,9 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                         if not chunk:
                             raise OSError("UART disconnected")
                         rx_health.received(len(chunk))
-                        for payload in parser.feed(chunk):
+                        for payload in (observer_rows(chunk) if passive else parser.feed(chunk)):
                             rx_health.frame(time.monotonic())
-                            row = remote.observe(json.loads(encoder.encode(payload)), time.monotonic())
+                            row = payload if passive else remote.observe(json.loads(encoder.encode(payload)), time.monotonic())
                             line = (json.dumps(row, separators=(",", ":")) + "\n").encode("ascii")
                             for conn in tuple(clients):
                                 try:
@@ -181,6 +202,9 @@ def main():
                     help='explicit H3 GPIO device; absent means disabled')
     ap.add_argument('--fixture-pwm', action='store_true', default=os.environ.get('CHARGE05_FIXTURE_PWM')=='1')
     args = ap.parse_args()
+    if os.environ.get('CHARGE05_OBSERVER') == '1':
+        args.fixture_pwm = False
+        args.fixture_chip = args.profile_config = None
     if args.fixture_pwm and os.path.realpath(args.device)!='/dev/ttyS3':
         ap.error('PWM0 requires migrated UART3 /dev/ttyS3')
     try:
