@@ -1,0 +1,12 @@
+[Unit]
+Description=Charge05 passive ADC logger
+[Service]
+DynamicUser=yes
+SupplementaryGroups=dialout
+EnvironmentFile=/etc/charge05-observer
+ExecStart=/usr/bin/python3 /opt/charge05/axon.py ${UART} ${VDD}
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+[Install]
+WantedBy=multi-user.target
