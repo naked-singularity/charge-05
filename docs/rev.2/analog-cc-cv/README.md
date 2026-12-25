@@ -93,3 +93,9 @@ The Tests menu must use existing `Receiver`, capability checks, STOP/lease and Z
 ## Reproduce
 
 Run `python test/host/check_analog_adj.py` from the repo root with KiCad 10 and ngspice. The checker validates every exported net/pin and transient snapshots in four illustrative cases, including an expected headroom failure. The existing `s72-uart` remains the default and is not replaced. The optional `--spice-only` path needs only ngspice. To reproduce the KiCad source from standard symbol geometry, run `python docs/rev.2/analog-cc-cv/draw_fixture.py docs/rev.2/analog-cc-cv/isolated-adj.kicad_sch`. After changes made in KiCad reconcile the generator and rerun net checks. Neither ERC nor simulation qualifies a physical charger.
+
+## Observer stage 2 — pending integration (2026-12-25)
+
+Working branch confirmed: feature/analog-cc-cv-az324. Separate Qt preview and handoff remain on feature/adj-observer-stage2 at 45bd4a49d6ac19d3f1b259da102c8c7998f2635a, based on axon-supervisor. Review selectively; no merge or deployment. ADJ-observer.kicad_sch not published. Single permanent parallel load, axon 500 Hz, 0–100% in 10 pp steps. ATtiny404 observes only. C3 PET 10 µF, C6 GHR 22 µF.
+
+User confirms ACS712 signal filter capacitor required: earlier issue resolved, better behavior reported with capacitor. Supersedes no-cap proposal for observer, not historical test records. Confirm actual capacitance and node (module FILTER vs ADC after series resistance); no new numerical validation. Preserve test gates above.
