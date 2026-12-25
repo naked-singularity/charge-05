@@ -127,3 +127,5 @@ User requests minimum checks, automated in existing Qt monitor wherever possible
 
 ### Passive diagnostic pilot (unverified)
 Build pio run -e adj-diag. Same Observer A2 133/33 only, no rewiring, no load. Launch updated Linux ARM bridge with CHARGE05_OBSERVER=1 CHARGE05_DIAG=1. CRC8 poly07 init0 over ASCII through slow value. 64 consecutive PA7 samples at ADC clock 625 kHz vs subsequent 16 at 156250 Hz. JSONL diag_errors, diag_discontinuities, psu_min_mv/max/pp/delta. Sequential means can differ due to drift. Blind intervals during other channels, reference and TX. Pending build, parser tests, Qt integration, actual speed and board validation. Not continuous capture. Legacy defaults unchanged.
+
+Pilot client: preserve six diagnostic integers in observer rows and display latest burst in Qt title. No aggregate report yet. Runtime tests pending.

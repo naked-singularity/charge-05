@@ -946,6 +946,10 @@ class Dashboard(QtWidgets.QWidget):
                     plot.legend.addItem(self.traces[index],name)
             self.traces[6].getViewBox().enableAutoRange(axis='y')
             self.last_plot=None
+        if 'diag_errors' in r:
+            self.setWindowTitle(f"Charge-05 | PSU {r['psu_min_mv']}…{r['psu_max_mv']} mV | pp {r['psu_pp_mv']} mV | Δ fast−slow {r['psu_delta_mv']:+d} mV | errors {r['diag_errors']} | gaps {r['diag_discontinuities']}")
+        else:
+            self.setWindowTitle('Charge-05 | ADJ Observer')
         active=r.get('load_pct',0)
         enabled=bool(live and not paused and r.get('load_ready') and not active)
         self.fixture_start.setEnabled(enabled and self.fixture_duty.value() in range(10,101,10))
@@ -953,7 +957,7 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_seconds.setEnabled(not active)
         self.fixture_duty.setEnabled(not active)
         self.load_status.setText('Unknown' if not live else 'PWM disabled' if not r.get('load_pwm') else f'PWM {active}%' if active else 'OFF' if enabled else 'Locked')
-        self.fixture_start.setToolTip('500 Hz · ≥8 V · 10–100% · 1–10 s · live only')
+        self.fixture_start.setToolTip('500 Hz · 10–100% · 1–10 s · live only')
         set_value(self.status,f'{health} | Observer | {s.rate():.1f} fps'+(' | PAUSED' if paused else ''),'ok' if live else 'warn')
         self.session.setText((self.path.parent.name if self.path else 'Recording disabled')+f' | Frames {s.total} | gaps {s.gaps} | invalid {s.invalid}')
         if paused: return

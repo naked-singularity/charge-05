@@ -47,7 +47,13 @@ def validate(line):
         row.setdefault('load_pct',0)
         if any(type(row[k]) is not bool for k in ('load_ready','load_pwm')) or type(row['load_pct']) is not int or row['load_pct'] not in range(0,101,10):
             raise ValueError('load')
-        return {k:row[k] for k in ('observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv','vdd_assumed_mv')}
+        diag=('diag_errors','diag_discontinuities','psu_min_mv','psu_max_mv','psu_pp_mv','psu_delta_mv')
+        if any(k in row for k in diag):
+            if not all(type(row.get(k)) is int for k in diag):
+                raise ValueError('Incomplete diagnostic frame')
+        else:
+            diag=()
+        return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv','vdd_assumed_mv')}
     if not isinstance(row, dict):
         raise ValueError("expected object")
     for key in NUMERIC:
