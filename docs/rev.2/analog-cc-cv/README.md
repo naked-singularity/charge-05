@@ -98,4 +98,6 @@ Run `python test/host/check_analog_adj.py` from the repo root with KiCad 10 and 
 
 Working branch confirmed: feature/analog-cc-cv-az324. Separate Qt preview and handoff remain on feature/adj-observer-stage2 at 45bd4a49d6ac19d3f1b259da102c8c7998f2635a, based on axon-supervisor. Review selectively; no merge or deployment. ADJ-observer.kicad_sch not published. Single permanent parallel load, axon 500 Hz, 0–100% in 10 pp steps. ATtiny404 observes only. C3 PET 10 µF, C6 GHR 22 µF.
 
-User confirms ACS712 signal filter capacitor required: earlier issue resolved, better behavior reported with capacitor. Supersedes no-cap proposal for observer, not historical test records. Confirm actual capacitance and node (module FILTER vs ADC after series resistance); no new numerical validation. Preserve test gates above.
+ACS712 OUT → R11 1 kΩ → ADC_I (ATtiny404 PA5); C9 2.2 µF from ADC_I to RET. User confirmed improved readings after correcting wiring. Nominal τ 2.2 ms; fc 72.3 Hz. Not an instantaneous current measurement.
+
+GUI baseline axon-batterry 8af5ec5: uart_gui, uart_graphs and uart_tui identical before edits. Settings → ADJ channels discovers numeric telemetry by suffix. SET and automated tests locked; original single-load guards retained. Untested; verify STOP, session reset, colors, telemetry and single-load capability offline before hardware.
