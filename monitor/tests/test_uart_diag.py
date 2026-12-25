@@ -49,3 +49,23 @@ class Diagnostic(unittest.TestCase):
         finally:
             os.close(slave)
             os.close(master)
+
+class CVFixtureTest(__import__('unittest').TestCase):
+    def test_fixture_scale_and_crc(self):
+        import runpy, os
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.dict(os.environ,dict(CHARGE05_OBSERVER='1',CHARGE05_DIAG='1',CHARGE05_CV_REF_MV='2500')):
+            parse=runpy.run_path(str(Path(__file__).resolve().parents[1]/'opi'/'uart_bridge.py'))['make_observer_parser']()
+            body=b'@7,100,500,101,437,200,435,439,437,505,2914'
+            crc=0
+            for b in body:
+                crc ^= b
+                for _ in range(8):
+                    crc=((crc<<1)^(7 if crc&128 else 0))&255
+            frame=body+b','+str(crc).encode()+b'\n'
+            self.assertEqual(list(parse(frame.replace(b'2914',b'2915')+frame[:10])),[])
+            row,=parse(frame[10:])
+            self.assertEqual(row['vdd_mv'],5069)
+            self.assertEqual(row['psu_mv'],round(437*2500*61/(505*11)))
+            self.assertEqual(row['diag_errors'],1)
