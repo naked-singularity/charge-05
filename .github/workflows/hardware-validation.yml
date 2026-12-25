@@ -16,7 +16,7 @@ jobs:
       - run: |
           mkdir out
           chmod 777 out
-          docker run --rm -v "$PWD:/work:ro" -v "$PWD/out:/work/out" -w /work --entrypoint bash kicad/kicad:9.0.6 -ec '
+          docker run --rm -v "$PWD:/work:ro" -v "$PWD/out:/work/out" -w /work --entrypoint bash kicad/kicad:10.0.2 -ec '
             kicad-cli version
             rc=0
             for f in docs/rev.2/analog-cc-cv/*.kicad_sch; do
@@ -30,6 +30,15 @@ jobs:
               head -c 2000 "$d/erc.json"
             done
             exit "$rc"'
+      - name: Raster preview and circuit checks
+        if: always()
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y poppler-utils ngspice python3-sexpdata
+          for d in out/*; do
+            pdftoppm -scale-to 4000 -png "$d/schematic.pdf" "$d/preview"
+            /usr/bin/python3 docs/rev.2/analog-cc-cv/check.py "$d"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
