@@ -318,6 +318,42 @@ class TestReports:
                 self.raw=self.hold_file=self.timing=None
 
 
+class BurstReport:
+    def __init__(self, path):
+        self.path = path
+        self.n = self.total = self.delta = self.absolute = 0
+        self.low, self.high, self.pp = 100000, 0, 0
+        self.last_write = -1
+
+    def add(self, row, now):
+        if not self.n:
+            self.start = now
+        self.n += 1
+        self.total += row['psu_mv']
+        self.delta += row['psu_delta_mv']
+        self.absolute += abs(row['psu_delta_mv'])
+        self.low = min(self.low, row['psu_min_mv'])
+        self.high = max(self.high, row['psu_max_mv'])
+        self.pp = max(self.pp, row['psu_pp_mv'])
+        elapsed = now-self.start
+        if elapsed-self.last_write < 1:
+            return
+        self.last_write = elapsed
+        fps = (self.n-1)/elapsed if elapsed else 0
+        self.summary = dict(frames=self.n, seconds=elapsed, received_fps=fps,
+            received_psu_burst_samples_s=fps*64, other_channel_samples_s=fps*16,
+            minimum_mv=self.low, maximum_mv=self.high, mean_mv=self.total/self.n,
+            worst_burst_pp_mv=self.pp, mean_fast_minus_slow_mv=self.delta/self.n,
+            mean_absolute_delta_mv=self.absolute/self.n,
+            bridge_invalid=row['diag_errors'], bridge_gap_events=row['diag_discontinuities'],
+            baud_configured=250000, continuous=False)
+        if self.path is not None:
+            dest=self.path.with_name(self.path.stem+'-diag.summary.json')
+            tmp=dest.with_suffix('.tmp')
+            tmp.write_text(json.dumps(self.summary,indent=2)+'\\n', encoding='utf8')
+            tmp.replace(dest)
+
+
 class State:
     def __init__(self, hold_log=None, path=None):
         self.row = None
@@ -335,6 +371,7 @@ class State:
         self.show_samples = False
         self.hold = HoldTiming(self.log, hold_log)
         self.tests = TestReports(path,self.log)
+        self.burst = BurstReport(path)
         self.test_result = None
         self.test_running = False
 
@@ -429,6 +466,11 @@ class State:
         self.row, self.last = row, now
         self.total += 1
         if row.get('observer'):
+            if 'diag_errors' in row:
+                try:
+                    self.burst.add(row,now)
+                except OSError as exc:
+                    self.log('Diagnostic report: '+str(exc))
             if old and old.get('observer') and (row['seq']-old['seq'])%65536 != 1:
                 self.gaps += 1
             self.samples.append((now,row))

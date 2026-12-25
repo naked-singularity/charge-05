@@ -32,7 +32,7 @@ static unsigned sample(unsigned char ch){
 }
 int main(void){
  _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
- ADC0.CTRLC=ADC_PRESC_DIV128_gc | ADC_REFSEL_VDDREF_gc;
+ ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
  ADC0.SAMPCTRL=12;
  ADC0.CTRLA=ADC_ENABLE_bm;
 #ifdef ADJ_DIAG
@@ -47,7 +47,7 @@ int main(void){
   unsigned channels[]={4,5,6,7,1};
 #ifdef ADJ_DIAG
   unsigned v[5],lo=1023,hi=0,sum=0;
-  ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
+  ADC0.CTRLC=ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
   for(unsigned i=0;i<5;i++) v[i]=sample(channels[i]);
   ADC0.MUXPOS=7;
   for(unsigned i=0;i<65;i++){
@@ -58,7 +58,7 @@ int main(void){
    if(i){sum+=x;if(x<lo)lo=x;if(x>hi)hi=x;}
   }
   v[3]=(sum+32u)/64;
-  ADC0.CTRLC=ADC_PRESC_DIV128_gc | ADC_REFSEL_VDDREF_gc;
+  ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
   unsigned slow=sample(7);
   crc=0;tx('@');number(seq++);
   for(unsigned i=0;i<5;i++){tx(',');number(v[i]);}

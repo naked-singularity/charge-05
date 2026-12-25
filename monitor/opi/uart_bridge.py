@@ -51,6 +51,55 @@ class RxHealth:
         self.warned = True
 
 
+def make_observer_parser():
+    pending = bytearray()
+    errors = gaps = 0
+    previous = None
+    def observer_rows(chunk):
+        nonlocal errors, gaps, previous
+        import re
+        pending.extend(chunk)
+        while b'\n' in pending:
+            raw, _, rest = pending.partition(b'\n')
+            pending[:] = rest
+            extra={}
+            if diag_mode():
+                if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){9}',raw):
+                    errors+=1
+                    continue
+                body,check=raw.rsplit(b',',1)
+                crc=0
+                for x in body:
+                    crc^=x
+                    for _ in range(8):
+                        crc=((crc<<1)^(7 if crc&128 else 0))&255
+                raw,a,b,c=body.rsplit(b',',3)
+                lo,hi,slow=map(int,(a,b,c))
+                if crc!=int(check) or not lo<=hi<=1023 or slow>1023:
+                    errors+=1
+                    continue
+            if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){5}', raw):
+                continue
+            seq, cmd, acs, adj, psu, gate = map(int, raw[1:].split(b','))
+            if seq>65535 or max(cmd,acs,adj,psu,gate)>1023:
+                continue
+            k=5070/1024
+            if diag_mode():
+                gaps+=int(previous is not None and seq!=(previous+1)%65536)
+                previous=seq
+                scale=k*133/33
+                extra=dict(diag_errors=errors,diag_discontinuities=gaps,
+                           psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
+                           psu_pp_mv=round((hi-lo)*scale),psu_delta_mv=round((psu-slow)*scale))
+            yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
+                       acs_mv=round(acs*k), adj_mv=round(adj*k),
+                       psu_mv=round(psu*k*133/33), gate_mv=round(gate*k),
+                       vdd_assumed_mv=5070, **extra)
+        if len(pending)>64:
+            pending.clear()
+    return observer_rows
+
+
 def diag_mode():
     return os.getenv('CHARGE05_OBSERVER')=='1' and os.getenv('CHARGE05_DIAG')=='1'
 
@@ -102,50 +151,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     parser, encoder = FrameParser(), RecordEncoder()
     passive = os.environ.get('CHARGE05_OBSERVER') == '1'
     pending = bytearray()
-    errors = gaps = 0
-    previous = None
-    def observer_rows(chunk):
-        nonlocal errors, gaps, previous
-        import re
-        pending.extend(chunk)
-        while b'\n' in pending:
-            raw, _, rest = pending.partition(b'\n')
-            pending[:] = rest
-            extra={}
-            if diag_mode():
-                if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){9}',raw):
-                    errors+=1
-                    continue
-                body,check=raw.rsplit(b',',1)
-                crc=0
-                for x in body:
-                    crc^=x
-                    for _ in range(8):
-                        crc=((crc<<1)^(7 if crc&128 else 0))&255
-                raw,a,b,c=body.rsplit(b',',3)
-                lo,hi,slow=map(int,(a,b,c))
-                if crc!=int(check) or not lo<=hi<=1023 or slow>1023:
-                    errors+=1
-                    continue
-            if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){5}', raw):
-                continue
-            seq, cmd, acs, adj, psu, gate = map(int, raw[1:].split(b','))
-            if seq>65535 or max(cmd,acs,adj,psu,gate)>1023:
-                continue
-            k=5070/1024
-            if diag_mode():
-                gaps+=int(previous is not None and seq!=(previous+1)%65536)
-                previous=seq
-                scale=k*133/33
-                extra=dict(diag_errors=errors,diag_discontinuities=gaps,
-                           psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
-                           psu_pp_mv=round((hi-lo)*scale),psu_delta_mv=round((psu-slow)*scale))
-            yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
-                       acs_mv=round(acs*k), adj_mv=round(adj*k),
-                       psu_mv=round(psu*k*133/33), gate_mv=round(gate*k),
-                       vdd_assumed_mv=5070, **extra)
-        if len(pending)>64:
-            pending.clear()
+    observer_rows = make_observer_parser()
     clients = set()
     buffers = {}
     def transmit(packet):
