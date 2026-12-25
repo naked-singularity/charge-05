@@ -1,0 +1,37 @@
+name: Hardware validation
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/hardware-validation.yml', 'docs/rev.2/analog-cc-cv/**']
+permissions:
+  contents: read
+jobs:
+  schematic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          mkdir out
+          docker run --rm -v "$PWD:/work" -w /work --entrypoint bash kicad/kicad:9.0.6 -ec '
+            kicad-cli version
+            rc=0
+            for f in docs/rev.2/analog-cc-cv/*.kicad_sch; do
+              d="out/$(basename "$f" .kicad_sch)"
+              mkdir -p "$d/svg"
+              cp "$f" "$d/"
+              kicad-cli sch export pdf -o "$d/schematic.pdf" "$f"
+              kicad-cli sch export svg -o "$d/svg/" "$f"
+              kicad-cli sch export netlist --format kicadxml -o "$d/netlist.xml" "$f"
+              kicad-cli sch erc --format json --severity-error --exit-code-violations -o "$d/erc.json" "$f" || rc=1
+              head -c 2000 "$d/erc.json"
+            done
+            exit "$rc"'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hardware-validation
+          path: out/
+          if-no-files-found: error
