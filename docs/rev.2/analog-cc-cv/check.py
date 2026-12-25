@@ -38,7 +38,7 @@ assert any({'U3.5','R10.2','R15.1'}<=set(p) for _,p in nets) or any('U3.5' in p 
 
 assert any({'U2.3','U1.4','U3.1'}<=set(p) for _,p in nets)
 if d.name=='CV-A2':
-    for group in ('U3.8 R21.1','R21.2 R22.1 C10.1 R24.1','U1.3 R23.2 C11.1','R23.1 U3.5','U1.2 R24.2 R25.1','R25.2 C12.1','U1.1 C12.2 R4.1 R12.1','C10.2 C11.2 R22.2 U1.11'):
+    for group in ('J7.5 Q3.1 R27.1','U3.6 Q3.3 R26.2','U3.1 R26.1','Q3.2 R27.2 U1.11','U3.8 R21.1','R21.2 R22.1 C10.1 R24.1','U1.3 R23.2 C11.1','R23.1 U3.5','U1.2 R24.2 R25.1','R25.2 C12.1','U1.1 C12.2 R4.1 R12.1','C10.2 C11.2 R22.2 U1.11'):
         assert any(set(group.split())<=set(p) for _,p in nets),group
     print('CV layout',warn)
     sys.exit(0)
