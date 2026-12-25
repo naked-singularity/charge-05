@@ -844,7 +844,24 @@ class Dashboard(QtWidgets.QWidget):
     def invalidate_plot(self):
         self.last_plot=None
 
+    def observer_render(self):
+        # Deliberately passive preview, no bridge actuator commands.
+        if not hasattr(self, "observer_panel"):
+            self.voltage_box.setEnabled(False)
+            self.load_box.hide()
+            self.graph_box.hide()
+            self.manual_controls.setEnabled(False)
+            for action in (self.auto_button,self.load_button,self.profile_button,
+                           self.fixture_profile,self.pwm_test,self.feedback_test):
+                action.setEnabled(False)
+            self.observer_panel=ObserverPanel(self.settings)
+            self.layout().addWidget(self.observer_panel)
+        self.stop_button.setEnabled(bool(self.state.connected))
+        self.observer_panel.sample(self.state.row if self.state.health(time.monotonic())=="LIVE" else None)
+
     def render(self):
+        if __import__("os").getenv("CHARGE05_OBSERVER_PREVIEW")=="1":
+            return self.observer_render()
         self.check_archive()
         s=self.state
         now=time.monotonic()
@@ -1040,6 +1057,8 @@ def run_gui(args,path,raw,hold_log=None):
     actions={"AUTO":window.auto_button,"LOAD":window.load_button,"PROFILE":window.profile_button,
              "PROFILE GPIO":window.fixture_profile,"PWMTEST":window.pwm_test,"FEEDBACKTEST":window.feedback_test}
     def send(kind):
+        if __import__("os").getenv("CHARGE05_OBSERVER_PREVIEW")=="1" and str(kind).upper()!="STOP":
+            return
         window.render()
         value=round(window.setpoint.value()*1000)
         auto=kind in actions
@@ -1163,3 +1182,50 @@ def run_gui(args,path,raw,hold_log=None):
             window.auto_run['terminal']=time.monotonic()-3
             window.advance_auto(time.monotonic())
         window.archive_pool.shutdown(wait=True)
+
+class ObserverPanel(QtWidgets.QWidget):
+    """Channel registry: row field -> display unit. Preview does not write PWM."""
+    fields={"v_mv":"mV","current_ma":"mA","cmd_mv":"mV",
+            "adj_mv":"mV","gate_mv":"mV","fixture_duty":"%"}
+    def __init__(self,settings):
+        super().__init__()
+        from collections import deque
+        self.channels={}
+        self.last=None
+        layout=QtWidgets.QVBoxLayout(self)
+        layout.addWidget(QtWidgets.QLabel("ADJ observer preview | single PWM load | outputs locked"))
+        menu=QtWidgets.QMenu(self)
+        button=QtWidgets.QPushButton("Settings / visible plots")
+        button.setMenu(menu)
+        layout.addWidget(button)
+        for key,unit in self.fields.items():
+            label=QtWidgets.QLabel(key+" —")
+            graph=pg.PlotWidget()
+            graph.setLabel("bottom","time",units="s")
+            graph.setLabel("left",key,units=unit)
+            layout.addWidget(label)
+            layout.addWidget(graph)
+            action=menu.addAction(key)
+            action.setCheckable(True)
+            pref="observer/plots/"+key
+            action.setChecked(settings.value(pref,True,type=bool))
+            graph.setVisible(action.isChecked())
+            action.toggled.connect(graph.setVisible)
+            action.toggled.connect(lambda flag,p=pref: settings.setValue(p,flag))
+            self.channels[key]=(label,graph.plot(),deque(maxlen=600),unit)
+    def sample(self,row):
+        import math
+        if row is self.last and row is not None:
+            return
+        self.last=row
+        t=time.monotonic()
+        for key,(label,curve,history,unit) in self.channels.items():
+            value=(row or {}).get(key)
+            if type(value) not in (float,int) or not math.isfinite(value):
+                label.setText(key+" —")
+                if history and math.isfinite(history[-1][1]):
+                    history.append((t,float("nan")))
+                continue
+            label.setText(f"{key}: {value:g} {unit}")
+            history.append((t,value))
+            curve.setData(*zip(*history),connect="finite")
