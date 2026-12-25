@@ -136,3 +136,6 @@ Passive test: STOP, no active monitor/load/battery, unchanged A2. Upload pio run
 
 ### 250 kbaud bench follow-up
 User confirmed direct PB2 OD to axon UART3 RX without external pull-up during silence, then reported data visible after recommendation to pull RX up to Orange Pi 3.3 V (2.2 kΩ suggested; actual fitted value unconfirmed). Keep existing service profile. Link quality and ADC comparison pending session ZIP; no need to repeat fault.
+
+### Passive diagnostic result 2026-12-26 00:08:09
+s72-20261226-000809-331942-20261226-000906-300.zip (user archive, statistics only). Load command 0%. 9904 JSONL rows seq 2754–12657 contiguous, no reported errors/discontinuities at 250000. Periodic summary 9842 frames/55.894 s, 176.07 fps, 11268 PA7 burst samples/s delivered equivalent, not continuous. Full log PSU mean 12.053 V (assumed VDD 5.070, legacy divider), extrema 12.033–12.132 V, burst pp mean 48.52 mV max 100 mV (3 bursts), includes ADC noise. Fast vs slow equal 9515, −1 count 244, +1 count 145. No repeat needed. Not absolute calibration or transient validation. Pull-up value unconfirmed.
