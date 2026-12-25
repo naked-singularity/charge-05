@@ -101,3 +101,5 @@ Working branch confirmed: feature/analog-cc-cv-az324. Separate Qt preview and ha
 ACS712 OUT → R11 1 kΩ → ADC_I (ATtiny404 PA5); C9 2.2 µF from ADC_I to RET. User confirmed improved readings after correcting wiring. Nominal τ 2.2 ms; fc 72.3 Hz. Not an instantaneous current measurement.
 
 GUI baseline axon-batterry 8af5ec5: uart_gui, uart_graphs and uart_tui identical before edits. Settings → ADJ channels discovers numeric telemetry by suffix. SET and automated tests locked; original single-load guards retained. Untested; verify STOP, session reset, colors, telemetry and single-load capability offline before hardware.
+
+Observer A2 update: user installed R10 10 kΩ / R15 3.3 kΩ, both 1%. V_PSU → PA7/AIN7 (5), scale 133/33; GATE via R14 → PA1/AIN1 (11). Pin swap requested in schematic, physical routing unverified. Observer firmware must follow this map; drawing delivered separately, ERC pending.
