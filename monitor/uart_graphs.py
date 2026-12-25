@@ -62,14 +62,22 @@ class History:
         while self.points and self.points[0][0] < t-self.origin-300.0:
             self.points.popleft()
 
-    def arrays(self):
+    def arrays(self, since=None):
         """Break curves across gaps; only analog OUT/current/power are filtered.
         Raw samples, extrema and PWM remain separately visible."""
         x=[]
         curves=[[] for _ in range(12)]
         previous=None
         filt=[None]*3
-        for t,vals,gap in self.points:
+        points=self.points
+        if since is not None and points and points[0][0]<since:
+            tail=[]
+            for point in reversed(points):
+                tail.append(point)
+                if point[0]<since:
+                    break
+            points=reversed(tail)
+        for t,vals,gap in points:
             if gap:
                 x.append(t)
                 for curve in curves:
@@ -182,7 +190,10 @@ def reset_plot_view(voltage,traces,seconds=WINDOW):
 def render_plots(history,voltage,traces,np,follow,smoothing,seconds=WINDOW):
     if follow and history.last is not None:
         voltage.setXRange(max(0,history.last-history.origin-seconds),max(seconds,history.last-history.origin),padding=0)
-    x,ys=history.arrays()
+    if follow and not smoothing and type(history) is History and history.last is not None:
+        x,ys=history.arrays(history.last-history.origin-seconds)
+    else:
+        x,ys=history.arrays()
     xx=np.asarray(x,dtype=float)
     for item,values in zip(traces,ys):
         if not smoothing and item in traces[7:10]:
