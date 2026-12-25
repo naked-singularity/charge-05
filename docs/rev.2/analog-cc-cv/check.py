@@ -22,7 +22,7 @@ for sym in children(root,'symbol'):
         size=one(one(e,'font'),'size')
         h,w=size[1:3] if size else (1.27,1.27)
         w*=len(p[2])*.85
-        if angle%180: w,h=h,w
+        if (angle-one(sym,'at')[3])%180: w,h=h,w
         if angle not in (0,90): warn.append(['rotation',p[2],angle])
         if x-w/2<0 or y-h/2<0 or x+w/2>594 or y+h/2>420: warn.append(['A2 bounds',p[2]])
         for X,Y,W,H,t in boxes:
@@ -40,6 +40,7 @@ assert any({'U2.3','U1.4','U3.1'}<=set(p) for _,p in nets)
 if d.name=='CV-A2':
     for group in ('U3.8 R21.2','R21.1 R22.1 C10.1 R24.2','U1.3 R23.1 C11.1','R23.2 U3.5','U1.2 R24.1 R25.2','R25.1 C12.2','U1.1 C12.1 R4.1 R12.1','C10.2 C11.2 R22.2 U1.11'):
         assert any(set(group.split())<=set(p) for _,p in nets),group
+    print('CV layout',warn)
     sys.exit(0)
 for group in ('U3.7 R20.1 J7.1','R20.2 J7.4','U3.2 R12.2','U3.11 R14.2','R1.2 R2.1 R4.1 R12.1'):
     assert any(set(group.split())<=set(p) for _,p in nets),group
