@@ -962,7 +962,10 @@ class Dashboard(QtWidgets.QWidget):
         self.session.setText((self.path.parent.name if self.path else 'Recording disabled')+f' | Frames {s.total} | gaps {s.gaps} | invalid {s.invalid}')
         if paused: return
         p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
-        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','Passive','Nominal','ADC',g,a,d,f"{r['vdd_assumed_mv']/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+        cv=r.get('cv_isolated')
+        if cv:
+            self.setWindowTitle(f"Charge-05 | CV isolated | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
+        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV isolated' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')

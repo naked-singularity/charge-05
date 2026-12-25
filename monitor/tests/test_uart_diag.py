@@ -69,3 +69,7 @@ class CVFixtureTest(__import__('unittest').TestCase):
             self.assertEqual(row['vdd_mv'],5069)
             self.assertEqual(row['psu_mv'],round(437*2500*61/(505*11)))
             self.assertEqual(row['diag_errors'],1)
+            import json, uart_tui
+            validated=uart_tui.validate(json.dumps(row))
+            self.assertEqual(validated['pwm_counts'],2914)
+            self.assertEqual(validated['vdd_mv'],5069)

@@ -157,3 +157,6 @@ Separate candidate, NOT a deployment instruction. Remove fixed R1/R2 and tempora
 
 ### cv-isolated build only
 New opt-in environment for disconnected RC dummy only. PB1 WO1 20MHz/4096, nominal 12V equivalent test point, not a ceiling. Never flash on connected bench. Read internal 2.5V against VDD; calibrate CV_REF_MV and CHARGE05_CV_REF_MV together. Diagnostic CRC payload adds ref_adc,pwm_counts before checksum; bridge selects /5.54545 only on extended packet. No RX, no real PSU authorization. Check fuse, PB1 route, actual reference and transient with isolated equipment before use.
+
+### Receiver integration
+51859717093 passed 162 + 18; 51859674575 CV layout [] and build passed. Those tests previously stopped at bridge for CV. Fixed downstream rejection of null assumed voltage: CV records use estimated vdd_mv instead, preserve ref_adc and pwm_counts through validation to Qt. No physical verification. Fixed-target dummy only.

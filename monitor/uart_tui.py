@@ -39,7 +39,11 @@ def signed(value):
 def validate(line):
     row = json.loads(line)
     if isinstance(row,dict) and row.get('observer') is True:
-        for key in ('seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv','vdd_assumed_mv'):
+        cv=row.get('cv_isolated') is True
+        supply=('cv_isolated','vdd_mv','ref_adc','pwm_counts') if cv else ('vdd_assumed_mv',)
+        if cv and not (type(row.get('ref_adc')) is int and 0<row['ref_adc']<1023 and type(row.get('pwm_counts')) is int and 0<=row['pwm_counts']<=4096):
+            raise ValueError('CV frame')
+        for key in ('seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply[int(cv):]):
             if type(row.get(key)) is not int or not 0 <= row[key] <= 65535:
                 raise ValueError(key)
         row.setdefault('load_ready',False)
@@ -53,7 +57,7 @@ def validate(line):
                 raise ValueError('Incomplete diagnostic frame')
         else:
             diag=()
-        return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv','vdd_assumed_mv')}
+        return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply)}
     if not isinstance(row, dict):
         raise ValueError("expected object")
     for key in NUMERIC:
