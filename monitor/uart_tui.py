@@ -38,6 +38,11 @@ def signed(value):
 
 def validate(line):
     row = json.loads(line)
+    if isinstance(row,dict) and row.get('observer') is True:
+        for key in ('seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv','vdd_assumed_mv'):
+            if type(row.get(key)) is not int or not 0 <= row[key] <= 65535:
+                raise ValueError(key)
+        return {k:row[k] for k in ('observer','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv','vdd_assumed_mv')}
     if not isinstance(row, dict):
         raise ValueError("expected object")
     for key in NUMERIC:
@@ -412,6 +417,13 @@ class State:
             self.log("Telemetry resumed")
         self.row, self.last = row, now
         self.total += 1
+        if row.get('observer'):
+            if old and old.get('observer') and (row['seq']-old['seq'])%65536 != 1:
+                self.gaps += 1
+            self.samples.append((now,row))
+            self.prune(now)
+            return
+        if old and old.get('observer'): old=None
         labels = [clean(x) for x in row["event"]]
         if old is None:
             labels.insert(0, "FIRST SAMPLE")
@@ -562,6 +574,10 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
         f"  |  {state.rate():.1f} frames/s",colors["ok"] if live else colors["warn"])
     rule(2,"CURRENT VALUES (last received)")
     row=state.row
+    if row and row.get('observer'):
+        for i,k in enumerate(('psu_mv','cmd_mv','adj_mv','gate_mv','acs_mv')):
+            put(3+i,1,f"{k}: {row[k]} mV",colors['text'])
+        return
     split=w//2
     value_attr=colors["text"] if live else colors["dim"]
 
