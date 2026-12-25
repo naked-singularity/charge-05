@@ -304,6 +304,7 @@
 (label "RET" (at 367 307.16 180) (effects (font (size 1.27 1.27)) (justify right bottom)) (uuid "b46bf93e-d27f-4355-91a5-8e03023fb17f"))
 (wire (pts (xy 381.92 313.51) (xy 367 313.51)) (stroke (width 0) (type default)) (uuid "4bb18a94-8e05-4036-a7c4-586700f71624"))
 (label "AX_PWM" (at 367 313.51 180) (effects (font (size 1.27 1.27)) (justify right bottom)) (uuid "c203818b-e0a8-4daf-a397-d47319d12149"))
+(label "VDD_5V" (at 100.33 66.04 180) (effects (font (size 1.016 1.016)) (justify right bottom)) (uuid "846be2a2-c4ec-4e0e-9545-fcafd204925c"))
 (sheet_instances (path "/" (page "1")))
 (embedded_fonts no)
 )
