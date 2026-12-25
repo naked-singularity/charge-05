@@ -154,3 +154,6 @@ User has no 22k; avoid series substitutes. Next PI model uses single 20k 0.25W k
 
 ### CV-A2 review only
 Separate candidate, NOT a deployment instruction. Remove fixed R1/R2 and temporary shunt in candidate; replace R15 3k3 with 2k2. U1A no longer grounded/follower. R21/22 C10 PWM, R23 C11 sense, R24/25 C12 PI. 20k model run 51858789765/51858789809: worst 11.252 to 12.747 V at 12 V with ideal plant assumptions. Attached observer preview inspected: rotation of fields relative to symbols matters; centered estimates are warnings. New render needs visual review. Do not energize: low CMD demands high PSU, floating PB1 and unpowered U1 not proven safe, J2 not a cutoff. No battery/inverter. Need isolated startup/reset validation, independent cutoff and CV firmware before connected tests. Observer software uses old scale.
+
+### cv-isolated build only
+New opt-in environment for disconnected RC dummy only. PB1 WO1 20MHz/4096, nominal 12V equivalent test point, not a ceiling. Never flash on connected bench. Read internal 2.5V against VDD; calibrate CV_REF_MV and CHARGE05_CV_REF_MV together. Diagnostic CRC payload adds ref_adc,pwm_counts before checksum; bridge selects /5.54545 only on extended packet. No RX, no real PSU authorization. Check fuse, PB1 route, actual reference and transient with isolated equipment before use.

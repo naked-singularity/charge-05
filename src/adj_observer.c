@@ -42,6 +42,17 @@ int main(void){
 #endif // 9600
  USART0.CTRLB=USART_ODME_bm | USART_TXEN_bm;
  PORTB.DIRSET=PIN2_bm;
+#ifdef CV_ISOLATED
+ // Dummy RC fixture only. Never connect PB1 to the old gate.
+ VREF.CTRLA=VREF_ADC0REFSEL_2V5_gc;
+ VREF.CTRLB|=VREF_ADC0REFEN_bm;
+ _delay_ms(2);
+ PORTA.PIN7CTRL=PORT_ISC_INPUT_DISABLE_gc;
+ PORTB.OUTCLR=PIN1_bm;
+ TCA0.SINGLE.PER=4095;
+ TCA0.SINGLE.CTRLB=TCA_SINGLE_WGMODE_SINGLESLOPE_gc|TCA_SINGLE_CMP1EN_bm;
+ unsigned duty=0,ref=0;
+#endif
  unsigned seq=0;
  while(1){
   unsigned channels[]={4,5,6,7,1};
@@ -60,9 +71,27 @@ int main(void){
   v[3]=(sum+32u)/64;
   ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
   unsigned slow=sample(7);
+#ifdef CV_ISOLATED
+  unsigned now=sample(ADC_MUXPOS_INTREF_gc);
+  static unsigned long avg;
+  if(now && now<1023){
+   avg=avg?avg-(avg+16)/32+now:32UL*now;
+   ref=(avg+16)/32;
+   unsigned long requested=(CV_TARGET_MV*220UL*ref+CV_REF_MV*91UL)/(CV_REF_MV*183UL);
+   duty=requested>4096?4096:requested;
+   if(!TCA0.SINGLE.CTRLA){
+    TCA0.SINGLE.CMP1=duty;
+    PORTB.DIRSET=PIN1_bm;
+    TCA0.SINGLE.CTRLA=TCA_SINGLE_ENABLE_bm;
+   }else TCA0.SINGLE.CMP1BUF=duty;
+  }
+#endif
   crc=0;tx('@');number(seq++);
   for(unsigned i=0;i<5;i++){tx(',');number(v[i]);}
   tx(',');number(lo);tx(',');number(hi);tx(',');number(slow);
+#ifdef CV_ISOLATED
+  tx(',');number(ref);tx(',');number(duty);
+#endif
   unsigned check=crc;tx(',');number(check);tx('\n');
 #else
   tx('@');number(seq++);

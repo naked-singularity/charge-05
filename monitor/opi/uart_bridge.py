@@ -64,7 +64,9 @@ def make_observer_parser():
             pending[:] = rest
             extra={}
             if diag_mode():
-                if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){9}',raw):
+                cv=raw.count(b',')==11
+                pattern=rb'@[0-9]{1,5}(,[0-9]{1,4}){11}' if cv else rb'@[0-9]{1,5}(,[0-9]{1,4}){9}'
+                if not re.fullmatch(pattern,raw):
                     errors+=1
                     continue
                 body,check=raw.rsplit(b',',1)
@@ -73,6 +75,12 @@ def make_observer_parser():
                     crc^=x
                     for _ in range(8):
                         crc=((crc<<1)^(7 if crc&128 else 0))&255
+                if cv:
+                    body,r,d=body.rsplit(b',',2)
+                    ref,duty=int(r),int(d)
+                    if not 0<ref<1023 or duty>4096:
+                        errors+=1
+                        continue
                 raw,a,b,c=body.rsplit(b',',3)
                 lo,hi,slow=map(int,(a,b,c))
                 if crc!=int(check) or not lo<=hi<=1023 or slow>1023:
@@ -83,18 +91,22 @@ def make_observer_parser():
             seq, cmd, acs, adj, psu, gate = map(int, raw[1:].split(b','))
             if seq>65535 or max(cmd,acs,adj,psu,gate)>1023:
                 continue
-            k=5070/1024
+            is_cv=diag_mode() and cv
+            k=float(os.getenv('CHARGE05_CV_REF_MV','2500'))/ref if is_cv else 5070/1024
+            ratio=61/11 if is_cv else 133/33
             if diag_mode():
                 gaps+=int(previous is not None and seq!=(previous+1)%65536)
                 previous=seq
-                scale=k*133/33
+                scale=k*ratio
                 extra=dict(diag_errors=errors,diag_discontinuities=gaps,
                            psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
                            psu_pp_mv=round((hi-lo)*scale),psu_delta_mv=round((psu-slow)*scale))
+            if is_cv:
+                extra.update(cv_isolated=True,ref_adc=ref,pwm_counts=duty,vdd_mv=round(k*1024))
             yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
                        acs_mv=round(acs*k), adj_mv=round(adj*k),
-                       psu_mv=round(psu*k*133/33), gate_mv=round(gate*k),
-                       vdd_assumed_mv=5070, **extra)
+                       psu_mv=round(psu*k*ratio), gate_mv=round(gate*k),
+                       vdd_assumed_mv=None if is_cv else 5070, **extra)
         if len(pending)>64:
             pending.clear()
     return observer_rows

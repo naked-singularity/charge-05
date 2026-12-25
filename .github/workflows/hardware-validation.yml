@@ -6,6 +6,11 @@ on:
 permissions:
   contents: read
 jobs:
+  isolated-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run --spec platformio pio run -e cv-isolated
   schematic:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
