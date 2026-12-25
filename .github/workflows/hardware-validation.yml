@@ -22,6 +22,7 @@ jobs:
             for f in docs/rev.2/analog-cc-cv/*.kicad_sch; do
               d="out/$(basename "$f" .kicad_sch)"
               mkdir -p "$d/svg"
+              chmod 777 "$d"
               cp "$f" "$d/"
               kicad-cli sch export pdf -o "$d/schematic.pdf" "$f"
               kicad-cli sch export svg -o "$d/svg/" "$f"
