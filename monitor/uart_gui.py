@@ -54,7 +54,7 @@ class LiveState(State):
         if self.last is not None and now-self.last>=2:
             self.history.break_line()
         super().accept(row,now)
-        self.history.accept(row)
+        if not row.get('observer'): self.history.accept(row)
 
     def ingest(self,line,now,raw):
         before=self.invalid
@@ -940,6 +940,19 @@ class Dashboard(QtWidgets.QWidget):
         age=s.age(now)
         paused=self.pause.isChecked()
         r=s.row
+        if r and r.get('observer'):
+            for button in self.findChildren(QtWidgets.QPushButton):
+                if button.window() is self and button.text().upper() not in ('STOP','PAUSE'):
+                    button.setEnabled(False)
+            if not getattr(self,'observer_shown',False):
+                self.observer_channels.show()
+                self.observer_shown=True
+            if not paused: self.observer_channels.update_row(r if live else None)
+            title=f"Observer {health} | #{r['seq']} | gaps {s.gaps} | invalid {s.invalid}"
+            self.setWindowTitle(title)
+            self.observer_channels.setWindowTitle(title)
+            self.statusBar().showMessage('   '.join(f'{k}: {r[k]} mV' for k in ('psu_mv','cmd_mv','adj_mv','gate_mv','acs_mv')) if live else health) if hasattr(self,'statusBar') else None
+            return
         # Do not clamp the initial value while awaiting a live frame.
         # Only older firmware requires the historical 12 V lower bound.
         if live and r:
