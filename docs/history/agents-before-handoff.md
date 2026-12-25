@@ -1,0 +1,52 @@
+# Исторический снимок до унификации регламента
+
+Не действующие инструкции. Сохранены все прежние записи, включая отменённые назначения и промежуточные результаты. Текущие решения проверяй по ADR, статусу и целевой ветке.
+
+# Charge-05 — правила работы
+
+- Current branch roles and historical refs: [branch map](../history/branch-map.md). `checkpoint/fb-v5` preserves the original FB checkpoint without moving its commit. Do not bring experiment firmware into `rev-2` or `main` without explicit approval.
+
+- Основная ветка `main` — Rev.2 в разработке. Рабочая ветка `rev-2`, feature-ветки создавать от неё. `archive/rev-1` — неизменяемый архив Rev.1, rev-1.1 — прекращённая незавершённая модернизация; не сливать её в main. Перед работой проверять HEAD, рабочее дерево, remote, docs/status.md, docs/decisions/README.md и профильные документы.
+- Источник истины — целевая ветка. Позднее явное решение пользователя имеет приоритет; конфликты отмечать, не угадывать. ADR — решение, статус, причины, альтернативы и критерии проверки.
+- Не смешивать основную Rev.2 и стенд S72. Стендовая карта PB1 PWM, PB3 RX через C945, PA1 ADC, PA2 LED, PA3 touch, PB2 open-drain TX, PA5 диагностика не является основной картой ADR-0021. PA0 UPDI сохранить. Не менять топологию, пины, уставки, калибровку, алгоритм или защиты без согласования. Не переносить уставки Rev.1.
+- Корень — PlatformIO ATtiny404, bare metal C. Единственный активный профиль s72-uart, не зарядное устройство. OLED исключён. Не запускать upload/reset/fuse или аппаратное испытание без разрешения и безопасного стенда. Без АКБ и инвертора; физическое ограничение и безопасные уровни UART обязательны.
+- Согласованно менять код, контракт, тесты и документацию. Не коммитить логи, бэкапы, секреты, build-артефакты. Сохранять измерения, схемы и технические решения. Различать расчёт, host test, AVR build и физическую верификацию.
+- Смысловые коммиты, чистое дерево, push в rev-2 разрешён, без force push. Feature-ветки от rev-2 допустимы. Merge в main только по явному согласованию завершения и после физической верификации; CI сам по себе недостаточен. GitHub API допустим при отсутствии локального Git. Обновлять status/validation; сообщать SHA, проверки, блокеры.
+
+- Основной рабочий профиль FB — `s72-uart`. По указанию пользователя от 2026-12-12 изменения вносить непосредственно в него, не размножать PlatformIO environments на каждую правку. По указанию от 2026-12-13 остальные профили удалены; TUI — единственный штатный клиент мониторинга. Сохранять исторические измерения и решения, не восстанавливать снятые режимы без согласования.
+
+- Исторически 13.12 пользователь запросил отдельный s72-autotest; с ADR-0047 он удалён из активного дерева, общий регулятор с s72-uart; не вводить другие варианты без согласования. Автотест только наблюдаемый стенд, по умолчанию 13.5V по последнему указанию пользователя от 13.12; при смене нагрузки снизить S72_TEST_MAX_MV до допустимого напряжения, верхний диапазон лишь с подтверждённой нагрузкой/без неё.
+
+- 13.12: в инструкциях по подключению ATtiny404 всегда указывать имя порта и физический номер ножки SOIC-14, при необходимости ADC/mux. Стенд ACS712-20A перенесён на PB0 (ножка 9/AIN11), PA7 (5) больше не используется для тока; PB1 (8) без назначенной функции в firmware. Это не изменение production pinout ADR-0021/0022. I²C на текущем стенде не требуется.
+
+- 13.12: по запросу пользователя штатный клиент `uart_tui.py` теперь открывает одно Qt-окно с текущими значениями, журналом и графиками. `--terminal` — запасной режим того же клиента без отдельного окна; отдельный `uart_graphs.py <log>` только просмотр сохранённого лога. Не запускать два активных TCP-клиента. Общие parser/State/отчёты, wire protocol и firmware неизменны.
+
+- Монитор перенесён в корневой `monitor/`, запуск `./monitor/run`, скрипты в `monitor/scripts/`, OPI в `monitor/opi/`, локальные `.venv/` и `charge05-data/` игнорируются Git. New session меняет только клиентскую сессию; не посылает команду MCU. Не переносить старые пользовательские файлы автоматически.
+
+- 13.12: user approved v5 and NTC telemetry on PA5 (SOIC14 pin3/AIN5), replacing VGS diagnostic on PA4 (pin2) with flag bit4, ACS unchanged. TTC05 10k assumed TTC05103 nominal B4050 (verify actual marking); host temperature EST, no protection/production changes. See docs/rev.2/adaptive-fb-v5.md.
+
+- 13.12: user prioritizes current-first CC/CV+Float, simplicity without significant loss of function, preventing heating with planned managed fan. Treat S72 heating as abnormal disturbance; no automatic temperature compensation, new thresholds, fan circuit or upper-range resistor changes without agreement. Resume via docs/rev.2/bench-handoff.md. Preserve physically tested v5 baseline and evidence; keep ACS as new diagnostic current source with calibration limits.
+
+- 13.12: ADR-0046 supersedes the 13.5V default for current supervised no-load upper-range trial: target14.5V, trip14.8V, Rlim470 selected, existing Rpar1030k retained. NTC disconnected with pullup retained. No loaded upper-range operation or future Rpar220k installation assumed; no bypass of PSU OVP.
+
+- 13.12: ADR-0047 approved by user: single s72-uart, PB1 (8) PWM WO1, PB3 (6) C945 inverted RX, PB2 (7) OD TX unchanged. Auto sequence on axon; bounded leased targets, local button/ADC fault priority. Keep existing thresholds/RC/ADC. Old separate profile historical. Do not attach RX until PWM wire moved and new build verified.
+
+- ADR-0047 software passed CI49132740505; use one s72-uart environment. Prior autotest instructions and pin maps are historical, not applicable to new active build. All physical RX and PWM tests pending.
+
+**Final reconciled build**: a01eaa44, [CI49133201916](https://github.com/naked-singularity/charge-05/actions/runs/49133201916) PASS; 3886/4096 B Flash (210 B free), 74/256 B static SRAM, calibration lock2440B/74B. +10B vs old manual3876, −160B vs old auto4046. C/32 Python including PTY/4 Qt/links/shell and exact v5 trace+models passed. Both histories retained, no force. Firmware and OPI/GUI must be upgraded together; prior parallel protocol incompatible. Actual UART RX, stack/cadence and hardware lease still pending. Do not run load/battery tests before the physical gate.
+
+- Routine upload clarification (13.12): on the current known pin map with stable power at both ends, UART need not be physically disconnected for SerialUPDI updates; STOP and end remote control first. Disconnect for unknown firmware, pin-map change, power-off or OPI reboot. See docs/rev.2/uart-remote-control.md.
+
+- 13.12 latest user direction ADR-0048: Rpar220k selected, installation not confirmed; stage1 user confirmation, stage2 post-change clean supervised14.5V auto. Guided host load autotest only previously used self-reducing-current heating strips, one then two parallel, no LED/extra load; max experimental test ceiling14.2V, AVR14.5/14.8 unchanged. No new production safety decision.
+
+- Latest ADR-0048 status: user confirmed Rpar220k installed, clean post-change auto14.5V passed, stages1/2 closed. Next stage3 fail-safe before guided loads; no change to firmware, OVP or battery permission.
+
+- Latest ADR-0048 status: stage3 accepted by user; recorded STOP/local takeover/LOW effective PWM0/restart; exact isolated lease timeout unmeasured. Proceed to supervised guided one-strip then two-strip loads within limits; no battery permission.
+
+- Latest user decision ADR-0049: project output budget105W, independent current ceiling10A, PSU target ceiling14.5V; battery target14.2V and guided loaded ceiling14.2V unchanged. Supersedes100W/6A host test limits. Do not infer validated continuous105W or modify MCU trip/OVP; no battery permission. Host diagnostic limits not standalone protection.
+
+- Latest FB gate: stage4 accepted after one-strip14.2V and two-strip13.5V tests; expected host106.353W abort at14.2V, not full loaded pass. Stage5 thermal still pending (recommend13V two strips with supervision and independent limits), then stage6. Active CC/CP future. No battery permission.
+
+- Current milestone: FB intermediate baseline accepted by user, stages1–6 closed within tested scope. Read docs/rev.2/fb-intermediate-baseline.md before next tuning session; preserve reference `checkpoint/fb-v5`. Thermal manual13V dwell21min11s, fixed PWM, no faults; no measured temperature/hot-load-release proof, no battery permission. Further FB algorithm tuning only in separate session at user direction.
+
+- 15.12: все новые интерактивные стендовые испытания добавлять в меню **Tests** единого Qt-монитора, с осмысленным названием, окном описания/условий/предостережений, Start test / Cancel (по умолчанию Cancel) и галочкой Keep current session (по умолчанию снята). Переиспользовать единое подключение Receiver, capability-gating, STOP, отчёты и автоматический ZIP; не добавлять кнопки тестов на ручную панель или второй управляющий клиент. Перед реализацией прочитать [обязательный порядок добавления тестов](../../monitor/README.md#добавление-стендовых-тестов-в-gui-обязательный-порядок). Если целевая ветка ещё не содержит меню, свериться с актуальными `axon-supervisor` и `axon-batterry` и согласовать перенос; не делать автоматический merge/cherry-pick. Офлайн/unit/CI тесты не требуют GUI.
