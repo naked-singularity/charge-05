@@ -84,3 +84,56 @@ class CVFixtureTest(__import__('unittest').TestCase):
             row['cv_check']={'step':1,'status':'running'}
             out=uart_tui.validate(json.dumps(row))
             self.assertEqual((out['echo_mv'],out['vset_mv'],out['neg_mv'],out['cv_check']['step']),(12000,2163,2153,1))
+
+    def test_cvtest_socket_loop(self):
+        import json, socket, threading, os, runpy, time
+        from pathlib import Path
+        from unittest.mock import patch
+        def checksum(body):
+            c=0
+            for b in body:
+                c^=b
+                for _ in range(8):
+                    c=((c<<1)^(7 if c&128 else 0))&255
+            return c
+        with patch.dict(os.environ,dict(CHARGE05_OBSERVER='1',CHARGE05_DIAG='1')):
+            serve=runpy.run_path(str(Path(__file__).resolve().parents[1]/'opi'/'uart_bridge.py'))['serve']
+            bridge,mcu=socket.socketpair()
+            with bridge,mcu,socket.socket() as srv:
+                srv.bind(('127.0.0.1',0))
+                srv.listen()
+                srv.setblocking(False)
+                bridge.setblocking(False)
+                mcu.settimeout(2)
+                stop=threading.Event()
+                thread=threading.Thread(target=serve,args=(bridge.fileno(),srv,stop),daemon=True)
+                thread.start()
+                try:
+                    with socket.create_connection(srv.getsockname(),timeout=3) as client,client.makefile('rb') as stream:
+                        time.sleep(.15)
+                        seq=0
+                        def feed(mv):
+                            nonlocal seq
+                            seq+=1
+                            code=round(mv*11/61/5)
+                            cmd=680 if mv==3000 else 5
+                            body=f'@{seq},{cmd},500,101,185,200,180,189,185,500,2914,{code},{code},{mv}'.encode()
+                            mcu.sendall(body+b','+str(checksum(body)).encode()+b'\n')
+                            return json.loads(stream.readline())
+                        feed(12000)
+                        client.sendall(b'CVTEST\n')
+                        for step,mv in enumerate((12000,10000,14400,3000,7000,12000),1):
+                            raw=mcu.recv(4,socket.MSG_WAITALL)
+                            self.assertEqual(raw[:3],bytes([165,mv>>8,mv&255]))
+                            self.assertEqual(raw[3],checksum(raw[1:3]))
+                            for _ in range(30):
+                                out=feed(mv)['cv_check']
+                                if out['status']!='running' or out['step']>step:
+                                    break
+                                time.sleep(.1)
+
+                        self.assertEqual(out['status'],'direction confirmed')
+                        self.assertEqual(len(out['results']),6)
+                finally:
+                    stop.set()
+                    thread.join(2)
