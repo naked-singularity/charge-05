@@ -5,6 +5,7 @@ usage() {
     cat <<'EOF'
 Charge-05 monitor
   ./monitor/run [--opi HOST] [--port PORT] [--no-tunnel] [monitor options]
+  ./monitor/run diag [HOST] | diag-off [HOST] (persistent systemd profile, no flashing)
   ./monitor/run init
   ./monitor/run install-opi [HOST] [--install-overlay]
   ./monitor/run tunnel [HOST]
@@ -23,6 +24,20 @@ ensure_venv() {
 case "${1:-}" in
     -h|--help|help) usage; exit 0 ;;
     init) shift; [[ $# == 0 ]] || { usage >&2; exit 2; }; exec bash "$root/scripts/init.sh" ;;
+    diag|diag-off)
+        mode=$1; shift
+        [[ $# -le 1 ]] || exit 2
+        host=${1:-axon}
+        [[ $host != -* ]] || exit 2
+        if [[ $mode == diag ]]; then
+            bash "$root/scripts/monitor-install.sh" "$host"
+            action='mkdir -p "$d"; printf "%s\\n" "[Service]" "Environment=CHARGE05_OBSERVER=1 CHARGE05_DIAG=1" > "$d/99-charge05-adj-diag.conf"'
+        else
+            action='rm -f "$d/99-charge05-adj-diag.conf"'
+        fi
+        ssh -t "$host" "sudo sh -ec 'd=/etc/systemd/system/charge05-fb-monitor.service.d; $action; systemctl daemon-reload; systemctl restart charge05-fb-monitor.service; systemctl is-active charge05-fb-monitor.service'"
+        [[ $mode == diag ]] || exit 0
+        exec bash "$root/run" --opi "$host" ;;
     install-opi)
         shift
         if [[ $# == 0 || ${1:-} == --install-overlay ]]; then
