@@ -95,7 +95,7 @@ class Receiver:
         return True
 
     def heartbeat(self,now):
-        if (now-self.last_ping>=0.30 and ((self.state.row or {}).get('remote_capable') or (self.state.row or {}).get('adc_diagnostic'))
+        if (now-self.last_ping>=0.30 and ((self.state.row or {}).get('load_pwm') or (self.state.row or {}).get('remote_capable') or (self.state.row or {}).get('adc_diagnostic'))
                 and self.state.health(now)=='LIVE'):
             if self.command('PING'):
                 self.last_ping=now
@@ -926,6 +926,10 @@ class Dashboard(QtWidgets.QWidget):
     def render_observer(self,s,r,health,live,paused):
         if not getattr(self,'observer_layout',False):
             self.observer_layout=True
+            self.fixture_seconds.setRange(1,10)
+            self.fixture_seconds.setValue(1)
+            self.fixture_seconds.setToolTip('Observer: 1–10 s')
+            self.fixture_duty.setValue(0)
             self.setWindowTitle('Charge-05 | ADJ Observer')
             for w in (self.setpoint,self.set_button,self.auto_button,self.load_button,self.zero_current):
                 w.setEnabled(False)
@@ -942,6 +946,14 @@ class Dashboard(QtWidgets.QWidget):
                     plot.legend.addItem(self.traces[index],name)
             self.traces[6].getViewBox().enableAutoRange(axis='y')
             self.last_plot=None
+        active=r.get('load_pct',0)
+        enabled=bool(live and not paused and r.get('load_ready') and not active)
+        self.fixture_start.setEnabled(enabled and self.fixture_duty.value() in range(10,101,10))
+        self.fixture_off.setEnabled(bool(s.connected))
+        self.fixture_seconds.setEnabled(not active)
+        self.fixture_duty.setEnabled(not active)
+        self.load_status.setText('Unknown' if not live else 'PWM disabled' if not r.get('load_pwm') else f'PWM {active}%' if active else 'OFF' if enabled else 'Locked')
+        self.fixture_start.setToolTip('500 Hz · 8–12.5 V · 10–100% · 1–10 s · live only')
         set_value(self.status,f'{health} | Observer | {s.rate():.1f} fps'+(' | PAUSED' if paused else ''),'ok' if live else 'warn')
         self.session.setText((self.path.parent.name if self.path else 'Recording disabled')+f' | Frames {s.total} | gaps {s.gaps} | invalid {s.invalid}')
         if paused: return
