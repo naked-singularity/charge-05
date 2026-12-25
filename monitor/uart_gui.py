@@ -190,8 +190,11 @@ class Receiver:
 
 
 def set_value(label,text,color="text"):
-    label.setText(str(text))
-    label.setStyleSheet("color:"+COLORS[color])
+    if label.text()!=str(text):
+        label.setText(str(text))
+    style="color:"+COLORS[color]
+    if label.styleSheet()!=style:
+        label.setStyleSheet(style)
 
 
 def profile_timer_text(row, live):
@@ -1139,6 +1142,7 @@ class Dashboard(QtWidgets.QWidget):
 
     def draw_history(self,s):
         marker=(s.total,s.history.last,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
+        if self.isMinimized(): return
         if marker!=self.last_plot:
             render_plots(s.history,self.axis,self.traces,np,self.follow.isChecked(),self.smooth.isChecked(),self.window.currentData())
             self.last_plot=marker
@@ -1154,7 +1158,7 @@ class Dashboard(QtWidgets.QWidget):
 
 def run_gui(args,path,raw,hold_log=None):
     app=pg.mkQApp("Charge-05")
-    pg.setConfigOptions(background="#15171b",foreground="#bfc5cf",antialias=True)
+    pg.setConfigOptions(background="#15171b",foreground="#bfc5cf",antialias=False)
     state=LiveState(hold_log,path)
     state.show_samples=args.snapshots
     state.log("Connecting via existing SSH tunnel")
@@ -1282,7 +1286,7 @@ def run_gui(args,path,raw,hold_log=None):
             window.close()
     timer.timeout.connect(tick)
     display=QtCore.QTimer()
-    display.setInterval(150)
+    display.setInterval(250)
     display.timeout.connect(window.render)
     window.show()
     timer.start()
