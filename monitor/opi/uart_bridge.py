@@ -64,8 +64,9 @@ def make_observer_parser():
             pending[:] = rest
             extra={}
             if diag_mode():
-                cv=raw.count(b',')==11
-                pattern=rb'@[0-9]{1,5}(,[0-9]{1,4}){11}' if cv else rb'@[0-9]{1,5}(,[0-9]{1,4}){9}'
+                extended=raw.count(b',')==14
+                cv=extended or raw.count(b',')==11
+                pattern=rb'@[0-9]{1,5}(,[0-9]{1,4}){12},[0-9]{1,5},[0-9]{1,3}' if extended else rb'@[0-9]{1,5}(,[0-9]{1,4}){11}' if cv else rb'@[0-9]{1,5}(,[0-9]{1,4}){9}'
                 if not re.fullmatch(pattern,raw):
                     errors+=1
                     continue
@@ -75,6 +76,11 @@ def make_observer_parser():
                     crc^=x
                     for _ in range(8):
                         crc=((crc<<1)^(7 if crc&128 else 0))&255
+                if extended:
+                    body,vs,vn,echo=body.rsplit(b',',3)
+                    if max(int(vs),int(vn))>1023 or int(echo)>65535:
+                        errors+=1
+                        continue
                 if cv:
                     body,r,d=body.rsplit(b',',2)
                     ref,duty=int(r),int(d)
@@ -102,12 +108,14 @@ def make_observer_parser():
                            psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
                            psu_pp_mv=round((hi-lo)*scale),psu_delta_mv=round((psu-slow)*scale))
             if is_cv:
+                if extended:
+                    extra.update(vset_mv=round(int(vs)*k),neg_mv=round(int(vn)*k),echo_mv=int(echo))
                 extra.update(cv_isolated=True,ref_adc=ref,pwm_counts=duty,vdd_mv=round(k*1024))
             yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
                        acs_mv=round(acs*k), adj_mv=round(adj*k),
                        psu_mv=round(psu*k*ratio), gate_mv=round(gate*k),
                        vdd_assumed_mv=None if is_cv else 5070, **extra)
-        if len(pending)>64:
+        if len(pending)>96:
             pending.clear()
     return observer_rows
 

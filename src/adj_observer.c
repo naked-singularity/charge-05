@@ -71,6 +71,7 @@ int main(void){
  VREF.CTRLA=VREF_ADC0REFSEL_2V5_gc;
  VREF.CTRLB|=VREF_ADC0REFEN_bm;
  _delay_ms(2);
+ PORTA.PIN2CTRL=PORTA.PIN3CTRL=PORT_ISC_INPUT_DISABLE_gc;
  PORTA.PIN7CTRL=PORT_ISC_INPUT_DISABLE_gc;
  PORTB.OUTCLR=PIN1_bm;
  TCA0.SINGLE.PER=4095;
@@ -96,12 +97,13 @@ int main(void){
   ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
   unsigned slow=sample(7);
 #ifdef CV_ISOLATED
+  unsigned vs=sample(2),vn=sample(3),echo=target_mv;
   unsigned now=sample(ADC_MUXPOS_INTREF_gc);
   static unsigned long avg;
   if(now && now<1023){
    avg=avg?avg-(avg+16)/32+now:32UL*now;
    ref=(avg+16)/32;
-   unsigned long requested=(((unsigned long)target_mv*ref+5)/11*220UL/183UL*11UL+CV_REF_MV/2)/CV_REF_MV;
+   unsigned long requested=(((unsigned long)echo*ref+5)/11*220UL/183UL*11UL+CV_REF_MV/2)/CV_REF_MV;
    duty=requested>4096?4096:requested;
    if(!TCA0.SINGLE.CTRLA){
     TCA0.SINGLE.CMP1=duty;
@@ -114,7 +116,7 @@ int main(void){
   for(unsigned i=0;i<5;i++){tx(',');number(v[i]);}
   tx(',');number(lo);tx(',');number(hi);tx(',');number(slow);
 #ifdef CV_ISOLATED
-  tx(',');number(ref);tx(',');number(duty);
+  tx(',');number(ref);tx(',');number(duty);tx(',');number(vs);tx(',');number(vn);tx(',');number(echo);
 #endif
   unsigned check=crc;tx(',');number(check);tx('\n');
 #else

@@ -41,6 +41,8 @@ def validate(line):
     if isinstance(row,dict) and row.get('observer') is True:
         cv=row.get('cv_isolated') is True
         supply=('cv_isolated','vdd_mv','ref_adc','pwm_counts') if cv else ('vdd_assumed_mv',)
+        if cv and 'vset_mv' in row:
+            supply+=('vset_mv','neg_mv','echo_mv')
         if cv and not (type(row.get('ref_adc')) is int and 0<row['ref_adc']<1023 and type(row.get('pwm_counts')) is int and 0<=row['pwm_counts']<=4096):
             raise ValueError('CV frame')
         for key in ('seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply[int(cv):]):
