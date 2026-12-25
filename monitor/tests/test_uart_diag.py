@@ -32,3 +32,20 @@ class Diagnostic(unittest.TestCase):
             self.assertEqual(data['frames'],3)
             self.assertEqual(data['received_psu_burst_samples_s'],64)
             self.assertGreater(data['worst_burst_pp_mv'],0)
+
+    @unittest.skipUnless(os.getenv('CI') or os.getenv('CHARGE05_BUILD_TEST'), 'AVR build in CI')
+    def test_avr_profiles(self):
+        import subprocess
+        subprocess.run([sys.executable,'-m','platformio','run','-e','adj-diag','-e','adj-observer'],cwd=base.parent,check=True)
+
+    @patch.dict(os.environ, CHARGE05_OBSERVER='1', CHARGE05_DIAG='1')
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux termios2')
+    def test_pty_rate(self):
+        import pty
+        master,slave=pty.openpty()
+        try:
+            fd=uart_bridge.open_uart(os.ttyname(slave))
+            os.close(fd)
+        finally:
+            os.close(slave)
+            os.close(master)
