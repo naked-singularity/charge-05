@@ -35,3 +35,40 @@ for name,pins in nets:
     if any(p.startswith(('U1.','U3.','R20.','U2.')) for p in pins): print(name,pins)
 if d.name=='isolated-adj': sys.exit(0)
 assert any({'U3.5','R10.2','R15.1'}<=set(p) for _,p in nets) or any('U3.5' in p and {'R10','R15'}<={x.split('.')[0] for x in p} for _,p in nets)
+
+assert any({'U2.3','U1.4','U3.1'}<=set(p) for _,p in nets)
+for tau in ('0.1','1','10','50'):
+    deck=f"""CV sensitivity only, assumed single pole plant; ideal op amp, no clipping
+Vref ref 0 PWL(0 0 1m 0 2m 2.164)
+Rsrc ref set 6k
+Cset set 0 22u
+Rin set neg 22k
+Rz cmd z 2.2k
+Cz z neg 2.2u
+Ea cmd 0 pos neg 100000
+Rtop out sense 10k
+Rbot sense 0 2.2k
+Rf sense pos 10k
+Cf pos 0 100n
+Vload load 0 PULSE(0 0.87 2 100u 100u 1 5)
+Bplant raw 0 V=15.35-5.04*v(cmd)-v(load)
+Rp raw out 1
+Cp out 0 {tau}m
+.control
+tran 100u 4
+meas tran lowest min v(out) from=2 to=3
+meas tran highest max v(out) from=3 to=4
+wrdata response-{tau}.dat v(out) v(cmd) v(set)
+ac dec 40 0.1 100k
+wrdata ac-{tau}.dat v(out)
+quit
+.endc
+.end
+"""
+    deck=deck.replace('Vref ref 0 PWL','Vref ref 0 AC 1 PWL')
+    (d/'model.cir').write_text(deck)
+    r=subprocess.run(['ngspice','-b','model.cir'],cwd=d,capture_output=True,text=True,check=True)
+    (d/f'model-{tau}.log').write_text(r.stdout+r.stderr)
+    print(tau,[s for s in r.stdout.splitlines() if s.startswith(('lowest','highest'))])
+    assert all((d/f'{k}-{tau}.dat').stat().st_size>100 for k in ('response','ac'))
+    (d/'model.cir').rename(d/f'model-{tau}.cir')
