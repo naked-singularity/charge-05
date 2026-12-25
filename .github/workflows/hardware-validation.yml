@@ -15,7 +15,8 @@ jobs:
           persist-credentials: false
       - run: |
           mkdir out
-          docker run --rm -v "$PWD:/work" -w /work --entrypoint bash kicad/kicad:9.0.6 -ec '
+          chmod 777 out
+          docker run --rm -v "$PWD:/work:ro" -v "$PWD/out:/work/out" -w /work --entrypoint bash kicad/kicad:9.0.6 -ec '
             kicad-cli version
             rc=0
             for f in docs/rev.2/analog-cc-cv/*.kicad_sch; do
