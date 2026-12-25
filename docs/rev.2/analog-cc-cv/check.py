@@ -45,7 +45,7 @@ for tau in ('0.1','1','10','50'):
 Vref ref 0 PWL(0 0 1m 0 2m 2.164)
 Rsrc ref set 6k
 Cset set 0 22u
-Rin set neg 22k
+Rin set neg 20k
 Rz cmd z 2.2k
 Cz z neg 2.2u
 Ea cmd 0 pos neg 100000

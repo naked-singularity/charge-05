@@ -149,3 +149,5 @@ Trial: disable plot antialiasing and skip hidden smoothing uploads. No sampling 
 
 ### Hardware validation
 KiCad 10.0.2 (source format 20260306). Observer ERC revealed U2.3/C5/C6 isolated from U1.4/U3.1: restored VDD_5V label at C6 positive. R20 is fitted 2.2k to axon 3V3, not old drawing 10k. No physical rewiring implied. CI exports PDF/SVG/XML/PNG, gates ERC errors and selected pin groups; layout.json advisory centered field estimates, not graphical clearance. ngspice decks are independent ideal candidate models, not extracted observer, not hardware validation. No startup saturation, gate dynamics or measured phase model. Preserve original fixed CMD topology until CV design review.
+
+User has no 22k; avoid series substitutes. Next PI model uses single 20k 0.25W kit part (components main lists 20), 2.2k and CBB22 225J 2.2uF. Kp=.11, Ki=22.73/s for stiff SET. Candidate only, not fitted or reserved. Previous 22k simulations historical.
