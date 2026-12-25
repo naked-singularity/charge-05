@@ -230,6 +230,56 @@ def profile_timer_text(row, live):
     return line
 
 
+class ObserverChannels(QtWidgets.QDialog):
+    def __init__(self,parent):
+        super().__init__(parent)
+        self.setWindowTitle("ADJ • Settings / channels")
+        self.resize(640,540)
+        self.channels={}
+        self.settings=parent.settings
+        self.last=None
+        scroll=QtWidgets.QScrollArea()
+        scroll.setWidgetResizable(True)
+        body=QtWidgets.QWidget()
+        self.stack=QtWidgets.QVBoxLayout(body)
+        scroll.setWidget(body)
+        QtWidgets.QVBoxLayout(self).addWidget(scroll)
+
+    def update_row(self,row):
+        from collections import deque
+        import math
+        import pyqtgraph as pg
+        if row is not None and row is self.last:
+            return
+        self.last=row
+        now=time.monotonic()
+        for key,value in (row or {}).items():
+            if key in self.channels or type(value) not in (int,float):
+                continue
+            if not key.endswith(('_mv','_ma','_pct','_mw','_hz','_duty','_c')):
+                continue
+            box=QtWidgets.QCheckBox(key)
+            graph=pg.PlotWidget()
+            graph.setMinimumHeight(160)
+            graph.setLabel('bottom','Time',units='s')
+            pref='observer/show/'+key
+            box.setChecked(self.settings.value(pref,True,type=bool))
+            graph.setVisible(box.isChecked())
+            box.toggled.connect(graph.setVisible)
+            box.toggled.connect(lambda on,p=pref:self.settings.setValue(p,on))
+            self.stack.addWidget(box)
+            self.stack.addWidget(graph)
+            self.channels[key]=(box,graph.plot(),deque(maxlen=600))
+        for key,(box,curve,buf) in self.channels.items():
+            v=(row or {}).get(key)
+            ok=type(v) in (int,float) and math.isfinite(v)
+            box.setText(key+(' : '+str(v) if ok else ' : —'))
+            if ok or (buf and math.isfinite(buf[-1][1])):
+                buf.append((now,v if ok else float('nan')))
+                if self.isVisible() and box.isChecked():
+                    curve.setData(*zip(*buf),connect='finite')
+
+
 class Dashboard(QtWidgets.QWidget):
     def __init__(self,args,state,path,settings=None):
         super().__init__()
@@ -449,6 +499,9 @@ class Dashboard(QtWidgets.QWidget):
         self.test_stop.setIcon(style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaStop))
         self.feedback_test.setToolTip("Requires updated axon, passive 8.6–9.0 V, 500 Hz, valid mean128 and both channels OFF")
         self.settings_menu.addAction("Preferences…",self.show_preferences)
+        self.observer_channels=ObserverChannels(self)
+        self.settings_menu.addAction("ADJ channels…").triggered.connect(self.observer_channels.show)
+        self.tests_menu.setEnabled(False)
         self.zero_current=self.settings_menu.addAction("Zero current display…")
         self.zero_current.setEnabled(False)
         self.load_prompt=QtWidgets.QLabel()
@@ -685,7 +738,7 @@ class Dashboard(QtWidgets.QWidget):
             "LOAD":"Three attach/detach cycles per voltage; two-strip test includes a final 20-minute thermal dwell. Use only the qualified heating strips, no LED strip. Above 13.8 V experimental.",
             "PROFILE":"Both strips stay wired, initially electrically OFF. Use independent switching as prompted. At 10 V switch one strip on, then the second; never add a second at 14.2 V. Shed one in BULK; remove last after minimum absorption to test tail.",
             "PROFILE GPIO":"Automatic scripted charge-profile regression, not an independent battery emulator. Both loads initially electrically OFF; A then A+B at 10 V, switch B OFF and qualify A before ramp, then A OFF for tail.",
-            "PWMTEST":"Passive 500 Hz A/B acquisition sweep; one fused strip at a time, both 10k G–S, external 225 capacitor removed. OFF between steps; low duty and repeated 50/100% references. About 4.6 minutes.",
+            "PWMTEST":"Passive 500 Hz A/B acquisition sweep; one fused strip at a time, both 10k G–S, check sensor wiring. OFF between steps; low duty and repeated 50/100% references. About 4.6 minutes.",
             "FEEDBACKTEST":"Check closed-loop current regulation on channel A: automatic OFF baseline, 500 → 1000 → 500 mA, then OFF. About 20–60 s (up to 100 s). Both cables remain wired; B stays OFF. Passive 8.6–9.0 V, 500 Hz, valid mean128. No ARM/SET. Duty ≤50%, diagnostic current ceiling 4 A, corresponding power 36 W; software guards are not independent current limiting. Watch the fixture, verify current with an independent meter if available, and use the physical cutoff on abnormal behavior. Report ZIP is automatic.",
             "VBATTEST":"Charge-only virtual battery on the single PA5 load at 500 Hz. Start with no current through the sensor. This test runs Bulk and Absorption at up to 14.2 V, then verifies 13.6 V Float and passive OFF. Allow up to 6 min 15 s. Supply a measured full-on mean at 14.2 V and an independently qualified peak-current bound through 14.5 V, including cold load and transients. Do not infer peak from duty or from the monitor's sampled peak. ZIP is automatic."
         }
@@ -853,6 +906,10 @@ class Dashboard(QtWidgets.QWidget):
             QtWidgets.QMessageBox.information(self,'Report ready',str(saved))
 
     def replace_session(self,state,path):
+        for _,curve,buf in self.observer_channels.channels.values():
+            buf.clear()
+            curve.clear()
+        self.observer_channels.last=None
         self.state,self.path=state,path
         self.last_event=0
         self.last_plot=None
@@ -896,7 +953,9 @@ class Dashboard(QtWidgets.QWidget):
         idle=bool(r and not r['target_mv'] and not r['pwm_counts'] and not r.get('remote_armed'))
         profile_active=bool(r and (r.get('remote_profile') or r.get('charge_state') in ('BULK','ABSORPTION','FLOAT')))
         can_set=capable and not profile_active and not running and (idle and not active or remote=='ACTIVE')
-        self.set_button.setEnabled(can_set)
+        self.observer_channels.update_row(r if live else None)
+        self.set_button.setEnabled(False)
+        self.setpoint.setEnabled(False)
         self.auto_button.setEnabled(capable and idle and not active and not running and self.path is not None)
         load_ready=bool(capable and r.get('load_test_capable') and r.get('current_calibrated') and r.get('current_ma') is not None and idle and not active and not running and self.path is not None)
         self.load_button.setEnabled(load_ready)
@@ -1088,6 +1147,8 @@ def run_gui(args,path,raw,hold_log=None):
              "PROFILE GPIO":window.fixture_profile,"PWMTEST":window.pwm_test,"FEEDBACKTEST":window.feedback_test,
              "VBATTEST":window.virtual_test}
     def send(kind):
+        if kind not in ('STOP','FIXTURE OFF','START','ZERO CURRENT'):
+            return
         window.render()
         value=round(window.setpoint.value()*1000)
         auto=kind in actions
