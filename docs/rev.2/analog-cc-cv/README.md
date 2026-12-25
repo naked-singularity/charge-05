@@ -115,3 +115,5 @@ Proceed with analog output CV first, not digital CMD regulation or the proposed 
 
 ### CV design agreement 2026-12-25 (not fitted)
 User approved shared R10 10k / R15 2.2k (61/11), PA7 + A+, PB1 PWM 10k series / 15k to RET / 22uF, A PI driving D directly after disconnecting fixed CMD and temporary shunt, B/diodes later, existing Qt. PI values and startup inhibit pending validation. 10-bit baseline; user asks to evaluate 12-bit. At 20MHz/6, VDD 5.07, unloaded tau 132ms, span 16.87V, ripple span*tanh(1/(4*f*tau)): 10/12 bits 9.8/39.3mVpp equivalent, steps 16.47/4.12mV. Not measured output. Check timer clock, loading and compensation before implementation. Stock reservations pending. No new software limits.
+
+Approved 20 MHz / 12-bit CV PWM (TCA single slope PER=4095 DIV1, PB1 pin 8, 4882.8125 Hz, 4.12 mV step, 6.54 mVpp equivalent). adj-observer now passive at 20 MHz, no PWM yet. Assumes OSC20M 20 MHz, no fuse writes. ADC /128 156.25 kHz (previous 208.33), slightly longer frames; OD TX 9600 unchanged. Build and board verification pending.

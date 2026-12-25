@@ -1,6 +1,6 @@
-// ATtiny404 factory 20 MHz oscillator / 6. Passive observer only.
-#if F_CPU != 3333333UL
-#error Expected 20 MHz divided by six
+// ATtiny404 20 MHz oscillator, no prescaler. Passive observer only.
+#if F_CPU != 20000000UL
+#error Expected 20 MHz
 #endif
 #include <avr/io.h>
 #include <util/delay.h>
@@ -24,11 +24,11 @@ static unsigned sample(unsigned char ch){
  return (sum+8)/16;
 }
 int main(void){
- _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, CLKCTRL_PDIV_6X_gc | CLKCTRL_PEN_bm);
- ADC0.CTRLC=ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
+ _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
+ ADC0.CTRLC=ADC_PRESC_DIV128_gc | ADC_REFSEL_VDDREF_gc;
  ADC0.SAMPCTRL=12;
  ADC0.CTRLA=ADC_ENABLE_bm;
- USART0.BAUD=1389; // 9600
+ USART0.BAUD=8333; // 9600
  USART0.CTRLB=USART_ODME_bm | USART_TXEN_bm;
  PORTB.DIRSET=PIN2_bm;
  unsigned seq=0;
