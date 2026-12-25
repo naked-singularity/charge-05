@@ -492,6 +492,9 @@ class Dashboard(QtWidgets.QWidget):
             action.setEnabled(False)
             setattr(self,attr,action)
         self.tests_menu.addSeparator()
+        self.cv_action=self.tests_menu.addAction('CV isolated / ADC + polarity')
+        self.cv_action.setEnabled(False)
+        self.cv_pending=False
         self.test_stop=self.tests_menu.addAction("Stop running test")
         self.test_stop.setEnabled(False)
         self.test_stop.setIcon(style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaStop))
@@ -964,7 +967,9 @@ class Dashboard(QtWidgets.QWidget):
         p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
         cv=r.get('cv_isolated')
         self.cv_mode=bool(cv)
-        self.set_button.setEnabled(bool(cv and live))
+        self.cv_action.setEnabled(bool(cv and live and 'echo_mv' in r and self.path and not self.cv_pending and not self.archive_job and not r.get('load_pct')))
+        self.test_stop.setEnabled(self.cv_pending)
+        self.set_button.setEnabled(bool(cv and live and not self.cv_pending))
         self.setpoint.setEnabled(bool(cv and live))
         if cv and self.setpoint.decimals()!=3:
             self.setpoint.setDecimals(3)
@@ -972,7 +977,9 @@ class Dashboard(QtWidgets.QWidget):
             self.setpoint.setSingleStep(.01)
             self.setpoint.setToolTip('Isolated RC equivalent; PWM saturates at VDD × 183/55')
             list(self.captions.values())[13].setText('VDD estimated')
-        if cv:
+        if cv and 'echo_mv' in r:
+            self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_check',{}).get('status','')}")
+        elif cv:
             self.setWindowTitle(f"Charge-05 | CV isolated | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
         values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV isolated' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
@@ -1290,6 +1297,25 @@ def run_gui(args,path,raw,hold_log=None):
     window.fixture_start.clicked.connect(lambda:send('START'))
     window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
     window.zero_current.triggered.connect(lambda:send('ZERO CURRENT'))
+    def cv_start():
+        dialog=QtWidgets.QMessageBox(window)
+        dialog.setWindowTitle('CV isolated')
+        dialog.setText('12 → 10 → 14.4 → 3 → 7 → 12 V equivalent. Measure RC, ADC and A polarity. J2 OPEN. LRS, battery, load disconnected. R10 input lifted and tied to logic 5 V. STOP ends sequence, PWM holds last value.')
+        keep=QtWidgets.QCheckBox('Keep current session')
+        dialog.setCheckBox(keep)
+        start=dialog.addButton('Start test',QtWidgets.QMessageBox.ButtonRole.AcceptRole)
+        cancel=dialog.addButton(QtWidgets.QMessageBox.StandardButton.Cancel)
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        if dialog.clickedButton()!=start or not window.cv_action.isEnabled(): return
+        if not keep.isChecked():
+            state,path=receiver.new_session()
+            window.replace_session(state,path)
+        window.cv_pending=receiver.command('CVTEST')
+        window.cv_deadline=time.monotonic()+35
+        window.cv_action.setEnabled(False)
+        window.test_stop.setEnabled(window.cv_pending)
+    window.cv_action.triggered.connect(cv_start)
     window.test_stop.triggered.connect(lambda:send('STOP'))
     for kind,action in actions.items():
         action.triggered.connect(lambda checked=False,k=kind:send(k))
@@ -1316,6 +1342,17 @@ def run_gui(args,path,raw,hold_log=None):
     def tick():
         try:
             receiver.tick()
+            if window.cv_pending:
+                import json
+                check=(receiver.state.row or {}).get('cv_check',{})
+                if time.monotonic()>window.cv_deadline:
+                    receiver.command('STOP')
+                    check={'status':'timeout or link lost'}
+                if check and check.get('status')!='running':
+                    window.cv_pending=False
+                    (window.path.parent/('cv-'+str(time.time_ns())+'.summary.json')).write_text(json.dumps(check,indent=2))
+                    window.queue_archive()
+                    window.status.setText('CV: '+str(check['status']))
             window.advance_auto(time.monotonic(),lambda:receiver.command('STOP'))
         except OSError as exc:
             receiver.command('STOP')

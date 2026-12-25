@@ -59,6 +59,7 @@ def validate(line):
                 raise ValueError('Incomplete diagnostic frame')
         else:
             diag=()
+        if cv and isinstance(row.get('cv_check'),dict): diag+=('cv_check',)
         return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply)}
     if not isinstance(row, dict):
         raise ValueError("expected object")

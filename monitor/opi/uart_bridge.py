@@ -187,6 +187,44 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     deadline=ping=sample=0.0
     seq=None
     duty=0
+    cvtest={}
+    cv_plan=(12000,10000,14400,3000,7000,12000)
+    def finish_cv(reason):
+        cvtest.update(status=reason,client=None)
+    def cv_tick(row,stamp):
+        if cvtest.get('client') is not None:
+            idx=cvtest['index']
+            if 'echo_mv' not in row or row['diag_errors']!=cvtest['errors'] or row['diag_discontinuities']!=cvtest['gaps']:
+                finish_cv('UART interrupted')
+            elif stamp-cvtest['start']>5:
+                finish_cv('echo timeout')
+            elif row['echo_mv']==cv_plan[idx]:
+                t=cvtest.setdefault('ack',stamp)
+                if stamp-t>=1.4:
+                    cvtest['samples'].append(row.copy())
+                if stamp-t>=1.8:
+                    import statistics
+                    batch=cvtest['samples']
+                    m={k:statistics.median(p[k] for p in batch) for k in ('echo_mv','pwm_counts','vdd_mv','psu_mv','vset_mv','neg_mv','cmd_mv','ref_adc','gate_mv','adj_mv')}
+                    m['n']=len(batch)
+                    m['set_pp']=max(p['vset_mv'] for p in batch)-min(p['vset_mv'] for p in batch)
+                    m['tracking_error_mv']=round(m['vset_mv']-m['echo_mv']*11/61,1)
+                    m['divider_error_mv']=m['psu_mv']-m['vdd_mv']
+                    m['pwm_error_counts']=round(m['pwm_counts']-m['echo_mv']*4096*55/(183*max(1,m['vdd_mv'])),1)
+                    cvtest['results'].append(m)
+                    if idx+1==len(cv_plan):
+                        a,b=cvtest['results'][3:5]
+                        direction=a['cmd_mv']>b['cmd_mv'] and a['neg_mv']<a['psu_mv']*11/61 and b['neg_mv']>b['psu_mv']*11/61
+                        finish_cv('direction confirmed' if direction else 'check polarity or fixture')
+                    else:
+                        cvtest.update(index=idx+1,start=stamp,samples=[])
+                        cvtest.pop('ack',None)
+                        control(cvtest['client'],b'CV %d'%cv_plan[idx+1],stamp)
+        if cvtest:
+            row['cv_check']=dict(status=cvtest['status'],step=cvtest['index']+1)
+            if cvtest['client'] is None:
+                row['cv_check']['results']=cvtest['results']
+                if stamp-cvtest.setdefault('done',stamp)>1: cvtest.clear()
     cv_link=False
     valid=False
     def off():
@@ -201,7 +239,12 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     def control(conn,line,now):
         nonlocal owner,deadline,ping,duty
         guard(now)
-        if line in (b'STOP',b'FIXTURE OFF'):
+        if line==b'CVTEST' and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
+            cvtest.clear()
+            cvtest.update(client=conn,start=now,index=0,samples=[],results=[],status='running',errors=row['diag_errors'],gaps=row['diag_discontinuities'])
+            control(conn,b'CV 12000',now)
+        elif line in (b'STOP',b'FIXTURE OFF'):
+            if cvtest.get('client') is not None: finish_cv('stopped')
             off()
         elif cv_link and line.startswith(b'CV ') and line[3:].isdigit() and len(line)<=8:
             mv=int(line[3:])
@@ -231,6 +274,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             sel.unregister(conn)
             clients.discard(conn)
             buffers.pop(conn, None)
+            if passive and conn is cvtest.get('client'): finish_cv('disconnected')
             if passive and conn is owner: off()
             remote.disconnect(conn, time.monotonic())
             conn.close()
@@ -265,6 +309,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                 stamp=time.monotonic()
                                 guard(stamp)
                                 cv_link=row.get("cv_isolated",False)
+                                cv_tick(row,stamp)
                                 valid=(seq is not None and (row['seq']-seq)%65536==1
                                        and stamp-sample<0.5 and 8000<=row['psu_mv'])
                                 seq,sample=row['seq'],stamp
@@ -301,7 +346,9 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                             buf[:] = rest
                             (control if passive else remote.command)(conn, bytes(line), time.monotonic())
                 now = time.monotonic()
-                if passive: guard(now)
+                if passive:
+                    guard(now)
+                    if cvtest.get('client') is not None and now-sample>1: finish_cv('telemetry lost')
                 else: remote.poll(now)
                 rx_health.poll(now, len(clients))
         finally:
