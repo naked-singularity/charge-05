@@ -103,3 +103,6 @@ ACS712 OUT → R11 1 kΩ → ADC_I (ATtiny404 PA5); C9 2.2 µF from ADC_I to RET
 GUI baseline axon-batterry 8af5ec5: uart_gui, uart_graphs and uart_tui identical before edits. Settings → ADJ channels discovers numeric telemetry by suffix. SET and automated tests locked; original single-load guards retained. Untested; verify STOP, session reset, colors, telemetry and single-load capability offline before hardware.
 
 Observer A2 update: user installed R10 10 kΩ / R15 3.3 kΩ, both 1%. V_PSU → PA7/AIN7 (5), scale 133/33; GATE via R14 → PA1/AIN1 (11). Pin swap requested in schematic, physical routing unverified. Observer firmware must follow this map; drawing delivered separately, ERC pending.
+
+## 2026-12-25 — Observer A2 direction approved
+Proceed with analog output CV first, not digital CMD regulation or the proposed second PWM S72. Preserve D inner ADJ servo and one actuator. A raises CMD when measured output exceeds reference; PWM+RC supplies reference only. B current loop later. Existing R10/R15 scale 3.3/13.3 gives 3.57 V at 14.4 V, unsuitable directly for A at 5 V. Keep ADC calibration; use separate CV scaling. No repeat resistor sweep. Prior 72eca15 actuator proposal superseded. Next: isolated A-stage compensation, startup and authority verification per ADR-0064 before connected tests. No new software interlocks.
