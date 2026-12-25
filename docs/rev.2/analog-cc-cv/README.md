@@ -146,3 +146,6 @@ Proposed only: keep PA7 directly on shared divider; branch through 10k to A+ wit
 
 ### Monitor / reference evaluation
 Trial: disable plot antialiasing and skip hidden smoothing uploads. No sampling changes. CPU effect unmeasured. Keep ADC VDD reference for all channels; evaluate internal reference as periodic ADC input for calibrated VDD estimate, not a direct PWM reference. With VDD-referenced ADC and same-rail PWM, PA7 codes alone cannot distinguish supply drift. No automatic correction until validated.
+
+### Hardware validation
+KiCad 10.0.2 (source format 20260306). Observer ERC revealed U2.3/C5/C6 isolated from U1.4/U3.1: restored VDD_5V label at C6 positive. R20 is fitted 2.2k to axon 3V3, not old drawing 10k. No physical rewiring implied. CI exports PDF/SVG/XML/PNG, gates ERC errors and selected pin groups; layout.json advisory centered field estimates, not graphical clearance. ngspice decks are independent ideal candidate models, not extracted observer, not hardware validation. No startup saturation, gate dynamics or measured phase model. Preserve original fixed CMD topology until CV design review.

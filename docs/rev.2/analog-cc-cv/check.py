@@ -37,6 +37,9 @@ if d.name=='isolated-adj': sys.exit(0)
 assert any({'U3.5','R10.2','R15.1'}<=set(p) for _,p in nets) or any('U3.5' in p and {'R10','R15'}<={x.split('.')[0] for x in p} for _,p in nets)
 
 assert any({'U2.3','U1.4','U3.1'}<=set(p) for _,p in nets)
+for group in ('U3.7 R20.1 J7.1','R20.2 J7.4','U3.2 R12.2','U3.11 R14.2','R1.2 R2.1 R4.1 R12.1'):
+    assert any(set(group.split())<=set(p) for _,p in nets),group
+print('field review',warn[:12])
 for tau in ('0.1','1','10','50'):
     deck=f"""CV sensitivity only, assumed single pole plant; ideal op amp, no clipping
 Vref ref 0 PWL(0 0 1m 0 2m 2.164)
