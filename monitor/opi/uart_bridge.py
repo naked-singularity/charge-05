@@ -188,7 +188,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                 stamp=time.monotonic()
                                 guard(stamp)
                                 valid=(seq is not None and (row['seq']-seq)%65536==1
-                                       and stamp-sample<0.5 and 8000<=row['psu_mv']<=12500)
+                                       and stamp-sample<0.5 and 8000<=row['psu_mv'])
                                 seq,sample=row['seq'],stamp
                                 guard(stamp)
                                 row.update(load_ready=ready and valid,load_pwm=ready,load_pct=duty)
