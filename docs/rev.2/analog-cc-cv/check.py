@@ -94,6 +94,10 @@ Rbleed set 0 15k""")
         test=test.replace('PULSE(0 0.87 2 100u 100u 1 5)','0')
         test=test[:test.index('.control')]+""".control
 tran 100u 4 uic
+let above = v(out) gt 12
+let excess = (v(out)-12)*above
+meas tran timeabove integ above from=0 to=1.99
+meas tran voltseconds integ excess from=0 to=1.99
 meas tran startpeak max v(out) from=0 to=1.99
 meas tran settled find v(out) at=1.99
 meas tran resetpeak max v(out) from=2 to=4
@@ -106,6 +110,6 @@ quit
         (d/(name+'.cir')).write_text(test)
         run=subprocess.run(['ngspice','-b',name+'.cir'],cwd=d,capture_output=True,text=True)
         (d/(name+'.log')).write_text(run.stdout+run.stderr)
-        vals=[line for line in run.stdout.splitlines() if line.startswith(('startpeak ','settled ','resetpeak ','recovered '))]
+        vals=[line for line in run.stdout.splitlines() if line.startswith(('timeabove ','voltseconds ','startpeak ','settled ','resetpeak ','recovered '))]
         print(name,vals,run.stderr[-250:])
-        assert len(vals)==4 and not run.returncode
+        assert len(vals)==6 and not run.returncode

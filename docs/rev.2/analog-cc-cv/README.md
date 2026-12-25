@@ -160,3 +160,9 @@ New opt-in environment for disconnected RC dummy only. PB1 WO1 20MHz/4096, nomin
 
 ### Receiver integration
 51859717093 passed 162 + 18; 51859674575 CV layout [] and build passed. Those tests previously stopped at bridge for CV. Fixed downstream rejection of null assumed voltage: CV records use estimated vdd_mv instead, preserve ref_adc and pwm_counts through validation to Qt. No physical verification. Fixed-target dummy only.
+
+### Session handoff — 2026-12-26: approved CV MVP acceptance criteria
+
+User decision supersedes earlier tuning proposals. Keep R24 20k, R25 2.2k, C12 2.2 µF film. No extra suppression parts, tuning for minimum settling time or ideal waveform. Reopen compensation only with evidence of sustained overvoltage, oscillation, failure to regain control, unsafe current or PSU stress. Evaluate amplitude AND duration at startup, load changes and reset against actual equipment limits. A brief demonstrably safe deviation alone is not a defect; do not assume battery benefit. No new software limits or arbitrary pass thresholds.
+Run 51860181100: 8 assumed powered-A models, 12 V, fastest plant peak 13.129 V at 0.334 ms (not duration), recovery ~11.996–11.997 V. Not hardware evidence or extrapolatable to 14.4 V. Run 51860129709: 162 + 18 passed. CI now reports integrated time above nominal and excess V·s, not a protection or acceptance threshold.
+Next: finish interactive setpoint path (PB3 RX level interface still unresolved), verify monitor CPU and isolated PWM/RC feedback. Do not repeat completed sweeps. No connected test authorization; preserve ADR-0064 prerequisites. No battery or inverter.
