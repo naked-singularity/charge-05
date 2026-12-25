@@ -501,7 +501,7 @@ class Dashboard(QtWidgets.QWidget):
         self.settings_menu.addAction("Preferences…",self.show_preferences)
         self.observer_channels=ObserverChannels(self)
         self.settings_menu.addAction("ADJ channels…").triggered.connect(self.observer_channels.show)
-        self.tests_menu.setEnabled(False)
+        self.tests_menu.setEnabled(True)
         self.zero_current=self.settings_menu.addAction("Zero current display…")
         self.zero_current.setEnabled(False)
         self.load_prompt=QtWidgets.QLabel()
@@ -1001,7 +1001,7 @@ class Dashboard(QtWidgets.QWidget):
         test_active=bool(running or self.auto_run is not None)
         busy=self.auto_run is not None or self.archive_job is not None
         duration_ok=not diag or 1<=self.fixture_seconds.value()<=10
-        self.fixture_start.setEnabled(bool(fixture_manual and duty_ok and voltage_ok and duration_ok
+        self.fixture_start.setEnabled(bool(single and pwm_ready and duty%10==0 and fixture_manual and duty_ok and voltage_ok and duration_ok
                                            and not load_active and not busy and not voltage_pending))
         self.fixture_start.setToolTip("Start fused load" if duty_ok and voltage_ok else
                                       "Requires single-load axon backend, 10–100% duty and allowed voltage")
