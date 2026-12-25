@@ -7,7 +7,29 @@
 #ifdef ADJ_DIAG
 static unsigned char crc;
 #endif
+#ifdef CV_ISOLATED
+static unsigned target_mv=CV_TARGET_MV;
+static void poll_set(void){
+ static unsigned char state,hi,lo,check;
+ while(USART0.STATUS & USART_RXCIF_bm){
+  unsigned char flags=USART0.RXDATAH,x=USART0.RXDATAL;
+  if(flags&(USART_FERR_bm|USART_BUFOVF_bm|USART_PERR_bm)){state=0;continue;}
+  if(!state){if(x==0xa5){state=1;check=x;}continue;}
+  if(state==3){
+   if(check==x) target_mv=((unsigned)hi<<8)|lo;
+   state=0;continue;
+  }
+  if(state++==1)hi=x;else lo=x;
+  check^=x;
+  for(unsigned char i=0;i<8;i++) check=(check&128)?(check<<1)^7:check<<1;
+ }
+}
+#define POLL() poll_set()
+#else
+#define POLL() ((void)0)
+#endif
 static void tx(char c){
+ POLL();
  while(!(USART0.STATUS & USART_DREIF_bm)){}
  USART0.TXDATAL=c;
 #ifdef ADJ_DIAG
@@ -25,7 +47,7 @@ static unsigned sample(unsigned char ch){
  for(unsigned i=0;i<17;i++){
   ADC0.INTFLAGS=ADC_RESRDY_bm;
   ADC0.COMMAND=ADC_STCONV_bm;
-  while(!(ADC0.INTFLAGS & ADC_RESRDY_bm)){}
+  while(!(ADC0.INTFLAGS & ADC_RESRDY_bm)){POLL();}
   if(i) sum+=ADC0.RES;
  }
  return (sum+8)/16;
@@ -43,6 +65,8 @@ int main(void){
  USART0.CTRLB=USART_ODME_bm | USART_TXEN_bm;
  PORTB.DIRSET=PIN2_bm;
 #ifdef CV_ISOLATED
+ PORTB.PIN3CTRL=PORT_INVEN_bm;
+ USART0.CTRLB|=USART_RXEN_bm;
  // Dummy RC fixture only. Never connect PB1 to the old gate.
  VREF.CTRLA=VREF_ADC0REFSEL_2V5_gc;
  VREF.CTRLB|=VREF_ADC0REFEN_bm;
@@ -64,7 +88,7 @@ int main(void){
   for(unsigned i=0;i<65;i++){
    ADC0.INTFLAGS=ADC_RESRDY_bm;
    ADC0.COMMAND=ADC_STCONV_bm;
-   while(!(ADC0.INTFLAGS & ADC_RESRDY_bm)){}
+   while(!(ADC0.INTFLAGS & ADC_RESRDY_bm)){POLL();}
    unsigned x=ADC0.RES;
    if(i){sum+=x;if(x<lo)lo=x;if(x>hi)hi=x;}
   }
@@ -77,7 +101,7 @@ int main(void){
   if(now && now<1023){
    avg=avg?avg-(avg+16)/32+now:32UL*now;
    ref=(avg+16)/32;
-   unsigned long requested=(CV_TARGET_MV*220UL*ref+CV_REF_MV*91UL)/(CV_REF_MV*183UL);
+   unsigned long requested=(((unsigned long)target_mv*ref+5)/11*220UL/183UL*11UL+CV_REF_MV/2)/CV_REF_MV;
    duty=requested>4096?4096:requested;
    if(!TCA0.SINGLE.CTRLA){
     TCA0.SINGLE.CMP1=duty;

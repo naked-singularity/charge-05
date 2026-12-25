@@ -179,6 +179,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     deadline=ping=sample=0.0
     seq=None
     duty=0
+    cv_link=False
     valid=False
     def off():
         nonlocal owner,duty
@@ -194,6 +195,16 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
         guard(now)
         if line in (b'STOP',b'FIXTURE OFF'):
             off()
+        elif cv_link and line.startswith(b'CV ') and line[3:].isdigit() and len(line)<=8:
+            mv=int(line[3:])
+            if mv<=65535:
+                frame=bytes((165,mv>>8,mv&255))
+                crc=165
+                for byte in frame[1:]:
+                    crc^=byte
+                    for _ in range(8):
+                        crc=((crc<<1)^(7 if crc&128 else 0))&255
+                os.write(fd,frame+bytes([crc]))
         elif line==b'PING' and conn is owner:
             ping=now
         elif ready and owner is None and valid and now-sample<0.5:
@@ -245,6 +256,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                             if passive:
                                 stamp=time.monotonic()
                                 guard(stamp)
+                                cv_link=row.get("cv_isolated",False)
                                 valid=(seq is not None and (row['seq']-seq)%65536==1
                                        and stamp-sample<0.5 and 8000<=row['psu_mv'])
                                 seq,sample=row['seq'],stamp

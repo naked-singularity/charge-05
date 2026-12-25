@@ -963,6 +963,15 @@ class Dashboard(QtWidgets.QWidget):
         if paused: return
         p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
         cv=r.get('cv_isolated')
+        self.cv_mode=bool(cv)
+        self.set_button.setEnabled(bool(cv and live))
+        self.setpoint.setEnabled(bool(cv and live))
+        if cv and self.setpoint.decimals()!=3:
+            self.setpoint.setDecimals(3)
+            self.setpoint.setRange(0,65.535)
+            self.setpoint.setSingleStep(.01)
+            self.setpoint.setToolTip('Isolated RC equivalent; PWM saturates at VDD × 183/55')
+            list(self.captions.values())[13].setText('VDD estimated')
         if cv:
             self.setWindowTitle(f"Charge-05 | CV isolated | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
         values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV isolated' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
@@ -1196,7 +1205,8 @@ def run_gui(args,path,raw,hold_log=None):
              "PROFILE GPIO":window.fixture_profile,"PWMTEST":window.pwm_test,"FEEDBACKTEST":window.feedback_test,
              "VBATTEST":window.virtual_test}
     def send(kind):
-        if kind not in ('STOP','FIXTURE OFF','START','ZERO CURRENT'):
+        cv_set=kind=='SET' and getattr(window,'cv_mode',False)
+        if not cv_set and kind not in ('STOP','FIXTURE OFF','START','ZERO CURRENT'):
             return
         window.render()
         value=round(window.setpoint.value()*1000)
@@ -1216,7 +1226,7 @@ def run_gui(args,path,raw,hold_log=None):
         elif kind=='SET':
             if not window.set_button.isEnabled():
                 return
-            text=f'SET {value}'
+            text=f'CV {value}' if cv_set else f'SET {value}'
         elif kind=='ZERO CURRENT':
             if not window.zero_current.isEnabled():
                 return
