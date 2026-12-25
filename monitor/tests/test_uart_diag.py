@@ -73,3 +73,14 @@ class CVFixtureTest(__import__('unittest').TestCase):
             validated=uart_tui.validate(json.dumps(row))
             self.assertEqual(validated['pwm_counts'],2914)
             self.assertEqual(validated['vdd_mv'],5069)
+            body=b'@8,100,500,101,185,200,180,189,185,505,2914,437,435,12000'
+            crc=0
+            for b in body:
+                crc ^= b
+                for _ in range(8):
+                    crc=((crc<<1)^(7 if crc&128 else 0))&255
+            frame=body+b','+str(crc).encode()+b'\n'
+            row,=parse(frame)
+            row['cv_check']={'step':1,'status':'running'}
+            out=uart_tui.validate(json.dumps(row))
+            self.assertEqual((out['echo_mv'],out['vset_mv'],out['neg_mv'],out['cv_check']['step']),(12000,2163,2153,1))

@@ -321,6 +321,7 @@
 (wire (pts (xy 45.72 223.52) (xy 52.07 223.52)) (stroke (width 0) (type default)) (uuid "305af782-6fa3-4ac0-a163-000000000005"))
 (text "ISOLATED TEST ONLY: lift R10 top from PSU and tie loose end to logic +5 V. J2 OPEN." (at 186 216 0) (effects (font (size 1.27 1.27))) (uuid "305af782-6fa3-4ac0-a163-000000000006"))
 (text "PA2 pin 12 = V_SET    /    PA3 pin 13 = CV_NEG    /    no LRS, load or battery" (at 186 226 0) (effects (font (size 1.27 1.27))) (uuid "305af782-6fa3-4ac0-a163-000000000007"))
+(wire (pts (xy 52.07 223.52) (xy 52.07 212.09)) (stroke (width 0) (type default)) (uuid "305af782-6fa3-4ac0-a163-000000000006"))
 (sheet_instances (path "/" (page "1")))
 (embedded_fonts no)
 )
