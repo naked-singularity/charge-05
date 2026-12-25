@@ -51,6 +51,9 @@ class RxHealth:
         self.warned = True
 
 
+def diag_mode():
+    return os.getenv('CHARGE05_OBSERVER')=='1' and os.getenv('CHARGE05_DIAG')=='1'
+
 def open_uart(device):
     fd = os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
     try:
@@ -65,6 +68,17 @@ def open_uart(device):
         attrs[6][termios.VMIN] = 1
         attrs[6][termios.VTIME] = 0
         termios.tcsetattr(fd, termios.TCSANOW, attrs)
+        if diag_mode():
+            import struct
+            b=bytearray(44)
+            fcntl.ioctl(fd,0x802c542a,b)
+            flags=struct.unpack_from('=I',b,8)[0]
+            struct.pack_into('=I',b,8,(flags & ~0x100f)|0x1000)
+            struct.pack_into('=II',b,36,250000,250000)
+            fcntl.ioctl(fd,0x402c542b,b)
+            fcntl.ioctl(fd,0x802c542a,b)
+            if struct.unpack_from('=II',b,36)!=(250000,250000):
+                raise OSError('UART rate readback failed')
         return fd
     except BaseException:
         os.close(fd)
@@ -88,23 +102,49 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     parser, encoder = FrameParser(), RecordEncoder()
     passive = os.environ.get('CHARGE05_OBSERVER') == '1'
     pending = bytearray()
+    errors = gaps = 0
+    previous = None
     def observer_rows(chunk):
+        nonlocal errors, gaps, previous
         import re
         pending.extend(chunk)
         while b'\n' in pending:
             raw, _, rest = pending.partition(b'\n')
             pending[:] = rest
+            extra={}
+            if diag_mode():
+                if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){9}',raw):
+                    errors+=1
+                    continue
+                body,check=raw.rsplit(b',',1)
+                crc=0
+                for x in body:
+                    crc^=x
+                    for _ in range(8):
+                        crc=((crc<<1)^(7 if crc&128 else 0))&255
+                raw,a,b,c=body.rsplit(b',',3)
+                lo,hi,slow=map(int,(a,b,c))
+                if crc!=int(check) or not lo<=hi<=1023 or slow>1023:
+                    errors+=1
+                    continue
             if not re.fullmatch(rb'@[0-9]{1,5}(,[0-9]{1,4}){5}', raw):
                 continue
             seq, cmd, acs, adj, psu, gate = map(int, raw[1:].split(b','))
             if seq>65535 or max(cmd,acs,adj,psu,gate)>1023:
                 continue
             k=5070/1024
+            if diag_mode():
+                gaps+=int(previous is not None and seq!=(previous+1)%65536)
+                previous=seq
+                scale=k*133/33
+                extra=dict(diag_errors=errors,diag_discontinuities=gaps,
+                           psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
+                           psu_pp_mv=round((hi-lo)*scale),psu_delta_mv=round((psu-slow)*scale))
             yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
                        acs_mv=round(acs*k), adj_mv=round(adj*k),
                        psu_mv=round(psu*k*133/33), gate_mv=round(gate*k),
-                       vdd_assumed_mv=5070)
-        if len(pending)>48:
+                       vdd_assumed_mv=5070, **extra)
+        if len(pending)>64:
             pending.clear()
     clients = set()
     buffers = {}
@@ -267,7 +307,7 @@ def main():
     try:
         fd = open_uart(args.device)
         with listen(args.port) as server:
-            print(f"{args.device}: 9600 8N1 -> {HOST}:{args.port} JSONL",
+            print(f"{args.device}: {250000 if diag_mode() else 9600} 8N1 -> {HOST}:{args.port} JSONL",
                   file=sys.stderr, flush=True)
             serve(fd, server, profile_config=profile_config, fixture=fixture)
     except KeyboardInterrupt:
