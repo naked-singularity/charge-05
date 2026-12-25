@@ -80,3 +80,32 @@ quit
     print(tau,[s for s in r.stdout.splitlines() if s.startswith(('lowest','highest'))])
     assert all((d/f'{k}-{tau}.dat').stat().st_size>100 for k in ('response','ac'))
     (d/'model.cir').rename(d/f'model-{tau}.cir')
+
+    # Averaged PWM. High-Z disconnect at reset leaves the physical 15k bleed.
+    for delay in ('0.001','0.2'):
+        test=deck.replace(deck.splitlines()[0],'CV rail sensitivity; assumed powered A, no D or LRS dynamics beyond one pole')
+        test=test.replace('Ea cmd 0 pos neg 100000','Ba cmd 0 V=max(0.02,min(3.5,10000*(v(pos)-v(neg))))')
+        test=test.replace('Vref ref 0 AC 1 PWL(0 0 1m 0 2m 2.164)','Vref ref 0 3.60656')
+        test=test.replace('Rsrc ref set 6k',f"""Venable en 0 PWL(0 0 {delay} 0 {float(delay)+0.00001} 1 2 1 2.00001 0 2.5 0 2.50001 1)
+Sdrive ref pin en 0 drive
+.model drive SW(Ron=0.1 Roff=1e12 Vt=0.5 Vh=0.01)
+Rsrc pin set 10k
+Rbleed set 0 15k""")
+        test=test.replace('PULSE(0 0.87 2 100u 100u 1 5)','0')
+        test=test[:test.index('.control')]+""".control
+tran 100u 4 uic
+meas tran startpeak max v(out) from=0 to=1.99
+meas tran settled find v(out) at=1.99
+meas tran resetpeak max v(out) from=2 to=4
+meas tran recovered find v(out) at=3.99
+quit
+.endc
+.end
+"""
+        name=f'rails-{tau}-{delay}'
+        (d/(name+'.cir')).write_text(test)
+        run=subprocess.run(['ngspice','-b',name+'.cir'],cwd=d,capture_output=True,text=True)
+        (d/(name+'.log')).write_text(run.stdout+run.stderr)
+        vals=[line for line in run.stdout.splitlines() if line.startswith(('startpeak ','settled ','resetpeak ','recovered '))]
+        print(name,vals,run.stderr[-250:])
+        assert len(vals)==4 and not run.returncode
