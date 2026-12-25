@@ -850,7 +850,7 @@ class Dashboard(QtWidgets.QWidget):
             self.voltage_box.setEnabled(False)
             self.load_box.hide()
             self.graph_box.hide()
-            self.manual_controls.setEnabled(False)
+            self.set_button.setEnabled(False)
             for action in (self.auto_button,self.load_button,self.profile_button,
                            self.fixture_profile,self.pwm_test,self.feedback_test):
                 action.setEnabled(False)
@@ -1057,7 +1057,7 @@ def run_gui(args,path,raw,hold_log=None):
     actions={"AUTO":window.auto_button,"LOAD":window.load_button,"PROFILE":window.profile_button,
              "PROFILE GPIO":window.fixture_profile,"PWMTEST":window.pwm_test,"FEEDBACKTEST":window.feedback_test}
     def send(kind):
-        if __import__("os").getenv("CHARGE05_OBSERVER_PREVIEW")=="1" and str(kind).upper()!="STOP":
+        if __import__("os").getenv("CHARGE05_OBSERVER_PREVIEW")=="1" and str(kind).upper() not in ("STOP","FIXTURE OFF"):
             return
         window.render()
         value=round(window.setpoint.value()*1000)
@@ -1185,7 +1185,7 @@ def run_gui(args,path,raw,hold_log=None):
 
 class ObserverPanel(QtWidgets.QWidget):
     """Channel registry: row field -> display unit. Preview does not write PWM."""
-    fields={"v_mv":"mV","current_ma":"mA","cmd_mv":"mV",
+    fields={"out_mv":"mV","current_ma":"mA","cmd_mv":"mV",
             "adj_mv":"mV","gate_mv":"mV","fixture_duty":"%"}
     def __init__(self,settings):
         super().__init__()
