@@ -237,34 +237,43 @@ def profile_timer_text(row, live):
 
 
 class ObserverHistory(History):
+    """Compute each point once; mirrored ring keeps wrapped slices contiguous."""
+    def __init__(self):
+        super().__init__()
+        self.capacity=self.points.maxlen*2
+        self.data=np.empty((13,2*self.capacity))
+        self.end=self.count=0
+
+    def append_column(self,column):
+        i=self.end
+        self.data[:,i]=self.data[:,i+self.capacity]=column
+        self.end=(i+1)%self.capacity
+        self.count=min(self.count+1,self.capacity)
+
     def record(self,r,now):
+        import math
         if self.origin is None: self.origin=now
+        t=now-self.origin
         gap=self.previous is None or (r['seq']-self.previous)%65536!=1 or now-self.last>=2
+        p,a,g,c,d=[r[k+'_mv']/1000 for k in ('psu','acs','gate','cmd','adj')]
+        raw=(p,a,g)
+        if gap:
+            self.append_column((t,)+(math.nan,)*12)
+            self.ema=raw
+        else:
+            alpha=-math.expm1(-(now-self.last)/0.4)
+            self.ema=tuple(b+alpha*(v-b) for b,v in zip(self.ema,raw))
+        self.append_column((t,p,math.nan,math.nan,math.nan,a,g,c,*self.ema,d,r['adj_mv']-r['cmd_mv']))
         self.previous=r['seq']
         self.last=now
-        self.points.append((now-self.origin,r,gap))
-        while self.points and self.points[0][0]<now-self.origin-300:
-            self.points.popleft()
+        while self.count and self.data[0,self.capacity+self.end-self.count]<t-300:
+            self.count-=1
 
     def arrays(self):
-        import math
-        x=[]
-        ys=[[] for _ in range(12)]
-        prev=None
-        for t,r,gap in self.points:
-            if gap:
-                x.append(t)
-                for y in ys: y.append(math.nan)
-                prev=None
-            p,a,g,c,d=[r[k+'_mv']/1000 for k in ('psu','acs','gate','cmd','adj')]
-            raw=(p,a,g)
-            alpha=1 if prev is None else -math.expm1(-(t-prev)/0.4)
-            ema=raw if prev is None else tuple(b+alpha*(v-b) for b,v in zip(ema,raw))
-            prev=t
-            x.append(t)
-            for y,v in zip(ys,[p,math.nan,math.nan,math.nan,a,g,c,*ema,d,r['adj_mv']-r['cmd_mv']]):
-                y.append(v)
-        return x,ys
+        end=self.capacity+self.end
+        # Qt may retain arrays while paused; detach the snapshot from the ring.
+        snapshot=self.data[:,end-self.count:end].copy()
+        return snapshot[0],snapshot[1:]
 
 
 class Dashboard(QtWidgets.QWidget):
