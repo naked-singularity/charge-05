@@ -195,10 +195,15 @@ def render_plots(history,voltage,traces,np,follow,smoothing,seconds=WINDOW):
     else:
         x,ys=history.arrays()
     xx=np.asarray(x,dtype=float)
+    # Observer mirrored ring: zero-copy visible view, retaining previous gap boundary.
+    first=0
+    if follow and len(xx)>1 and history.last is not None:
+        first=max(0,int(xx.searchsorted(history.last-history.origin-seconds))-1)
+        xx=xx[first:]
     for item,values in zip(traces,ys):
         if not smoothing and item in traces[7:10]:
             continue
-        item.setData(xx,np.asarray(values,dtype=float))
+        item.setData(xx,np.asarray(values,dtype=float)[first:])
     for item in traces[7:10]:
         item.setVisible(smoothing)
 
