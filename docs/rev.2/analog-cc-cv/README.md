@@ -183,3 +183,6 @@ User reports 10.4–10.5 V with J2 open, op amp control disconnected. Skip 5 V s
 
 ### Current procedure — CVJ2TEST replaces all previous 5 V procedures
 J2 physically OPEN throughout, normal R10 and logic supply, no battery/inverter/load. Confirm unloaded LRS baseline 10.4–10.5 V independently before Start. Same cv-isolated binary (name refers to isolated control path, no firmware change). Update both endpoints via ./monitor/run diag. Tests → CV J2 open / ADC + polarity. New command prevents legacy bridge from executing old plan. First median PA7 scaled baseline B; 12/10/14.4/B−1.5/B+1.5/12 V equivalents. No automatic load. Report sense and drift relative to B, not divider accuracy. Direction requires both actual PSU readings straddled by command, A− sign reversal and decreasing CMD. Does not prove J2 open, absolute calibration or closed-loop stability. STOP holds PWM. No automatic permission to close J2.
+
+### CV-A2 assembly: adapter numbering
+J8 replaces bare Q3 drawing, using the same 2.54 mm header convention as J3. User reports adapter pins 1/2/3 → S72 package pins 1/3/2: gate AXON_TX, drain RX_INV, source GND. Verify continuity after soldering. CV-A2 local GND = former RET (DC common), not PE or ADJ−. Older diagrams retain RET.
