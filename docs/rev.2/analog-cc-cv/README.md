@@ -2,8 +2,6 @@
 
 ## CV-A2 session handoff
 
-UART decision (2026-12-26): retain J8 S72 for axon TX and PB2 open-drain with R20 2.2k to axon 3.3 V for axon RX. User reports satisfactory operation and no spare adapters. No second UART S72, divider or firmware change.
-
 2026-12-26 · feature/analog-cc-cv-az324 · Read first. This supersedes older assembly/test plans below, not ADR-0064 connected-loop prerequisites.
 
 - User assembling [CV-A2](CV-A2.kicad_sch), not Observer or isolated-adj. No assembly, deployment or physical CV result confirmed yet. No change required to wiring for the test. Load detail intentionally omitted. J3 and J8 use 2.54 mm adapters, header 1/2/3 = G/D/S, package 1/3/2. Verify continuity. GND = former RET, never bridge to ADJ− or PE. J8 drain goes to PB3 pulled up to logic 5 V, not axon. PB2 OD pull-up 2.2k to axon 3.3 V only.
