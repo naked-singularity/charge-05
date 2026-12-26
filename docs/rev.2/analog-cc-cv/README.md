@@ -1,5 +1,17 @@
 # AZ324 analog CC/CV — design gate and isolated ADJ emulator
 
+## CV-A2 session handoff
+
+2026-12-26 · feature/analog-cc-cv-az324 · Read first. This supersedes older assembly/test plans below, not ADR-0064 connected-loop prerequisites.
+
+- User assembling [CV-A2](CV-A2.kicad_sch), not Observer or isolated-adj. No assembly, deployment or physical CV result confirmed yet. No change required to wiring for the test. Load detail intentionally omitted. J3 and J8 use 2.54 mm adapters, header 1/2/3 = G/D/S, package 1/3/2. Verify continuity. GND = former RET, never bridge to ADJ− or PE. J8 drain goes to PB3 pulled up to logic 5 V, not axon. PB2 OD pull-up 2.2k to axon 3.3 V only.
+- Normal supply, J2 physically OPEN throughout, no battery/inverter/load. User reports 10.4–10.5 V and no op-amp influence in this state; independently confirm before Start. R10 10k stays on fused PSU rail, R15 2.2k, PA7 ~1.875–1.893 V. No 5 V imitation, no separate RC test. R24 20k fitted. PA2 pin12 V_SET, PA3 pin13 A−. Do not reapply old divider conversion to new data or reinterpret prior logs.
+- If ZIP already provided, inspect it first; do not repeat completed runs. Otherwise git pull --ff-only on this branch; pio run -e cv-isolated -t upload only if current extended ADC/echo firmware not installed (20 MHz oscillator assumed); ./monitor/run diag updates axon bridge and opens Qt. Tests → CV J2 open / ADC + polarity → Start test. STOP holds PWM, not hardware shutdown. See Current procedure below.
+- Inspect cv-*.summary.json AND raw telemetry: six echoes, CRC/gaps, duty vs reference, VDD, SET error/ripple, PA7 baseline drift, A− vs inferred A+, CMD polarity, gate/ADJ, repeated 12 V. Report direction separately from overall assessment. Absolute VREF calibration, short peaks, closed-loop stability, full-load 14.4 V authority and actual GUI CPU usage unverified. Record findings here. No repeat of historical S72 sweeps. No new software limits without explicit consent; no startup optimization solely for brief simulated overshoot. Investigate sustained overvoltage or potentially damaging spikes. Do not close J2 based on this test alone; review independent protection and ADR before connected CV, CC later.
+- Verified hardware/software revision 72cd60a: [hardware CI](https://github.com/naked-singularity/charge-05/actions/runs/51872719390) firmware build, ERC 0, net groups incl J8 and automated CV layout clean; [monitor CI](https://github.com/naked-singularity/charge-05/actions/runs/51872719397) 163 + 18 tests passed. Not visual or bench validation.
+
+## Historical design and experiments
+
 **Status: experimental feasibility only, not a charger wiring release.** The editable [KiCad project](isolated-adj.kicad_pro) and [schematic](isolated-adj.kicad_sch) are for the stand-alone low-energy surrogate only. Do not connect this board to a Mean Well, installed controller, battery, inverter or load fixture. No activation, upload, threshold change or legacy regulator change.
 
 ## Baseline and evidence
