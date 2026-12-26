@@ -319,7 +319,7 @@
 (label "VDD_5V" (at 111 358 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "ca765406-6cdb-443f-872a-000000000028"))
 (text "14   UART RX / inverted PB3" (at 57 362 0) (effects (font (size 1.27 1.27))) (uuid "ca765406-6cdb-443f-872a-000000000029"))
 (wire (pts (xy 45.72 223.52) (xy 52.07 223.52)) (stroke (width 0) (type default)) (uuid "305af782-6fa3-4ac0-a163-000000000005"))
-(text "J2 OPEN: keep R10 on PSU_PLUS_FUSED. Do not run 5 V CVTEST." (at 186 216 0) (effects (font (size 1.27 1.27))) (uuid "305af782-6fa3-4ac0-a163-000000000006"))
+(text "J2 OPEN: keep R10 on PSU_PLUS_FUSED. CV J2 open test only." (at 186 216 0) (effects (font (size 1.27 1.27))) (uuid "305af782-6fa3-4ac0-a163-000000000006"))
 (text "PA2 pin 12 = V_SET    /    PA3 pin 13 = CV_NEG    /    no load or battery" (at 186 226 0) (effects (font (size 1.27 1.27))) (uuid "305af782-6fa3-4ac0-a163-000000000007"))
 (wire (pts (xy 52.07 223.52) (xy 52.07 212.09)) (stroke (width 0) (type default)) (uuid "305af782-6fa3-4ac0-a163-000000000006"))
 (sheet_instances (path "/" (page "1")))

@@ -115,13 +115,13 @@ class CVFixtureTest(__import__('unittest').TestCase):
                             nonlocal seq
                             seq+=1
                             code=round(mv*11/61/5)
-                            cmd=680 if mv==3000 else 5
-                            body=f'@{seq},{cmd},500,101,185,200,180,189,185,500,2914,{code},{code},{mv}'.encode()
+                            cmd=680 if mv<10453 else 5
+                            body=f'@{seq},{cmd},500,101,377,200,375,379,377,500,2914,{code},{code},{mv}'.encode()
                             mcu.sendall(body+b','+str(checksum(body)).encode()+b'\n')
                             return json.loads(stream.readline())
                         feed(12000)
-                        client.sendall(b'CVTEST\n')
-                        for step,mv in enumerate((12000,10000,14400,3000,7000,12000),1):
+                        client.sendall(b'CVJ2TEST\n')
+                        for step,mv in enumerate((12000,10000,14400,8953,11953,12000),1):
                             raw=mcu.recv(4,socket.MSG_WAITALL)
                             self.assertEqual(raw[:3],bytes([165,mv>>8,mv&255]))
                             self.assertEqual(raw[3],checksum(raw[1:3],165))

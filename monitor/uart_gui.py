@@ -492,7 +492,7 @@ class Dashboard(QtWidgets.QWidget):
             action.setEnabled(False)
             setattr(self,attr,action)
         self.tests_menu.addSeparator()
-        self.cv_action=self.tests_menu.addAction('CV isolated / ADC + polarity')
+        self.cv_action=self.tests_menu.addAction('CV J2 open / ADC + polarity')
         self.cv_action.setEnabled(False)
         self.cv_pending=False
         self.test_stop=self.tests_menu.addAction("Stop running test")
@@ -980,8 +980,8 @@ class Dashboard(QtWidgets.QWidget):
         if cv and 'echo_mv' in r:
             self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_check',{}).get('status','')}")
         elif cv:
-            self.setWindowTitle(f"Charge-05 | CV isolated | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
-        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV isolated' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+            self.setWindowTitle(f"Charge-05 | CV J2 open | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
+        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')
@@ -1299,8 +1299,8 @@ def run_gui(args,path,raw,hold_log=None):
     window.zero_current.triggered.connect(lambda:send('ZERO CURRENT'))
     def cv_start():
         dialog=QtWidgets.QMessageBox(window)
-        dialog.setWindowTitle('CV isolated')
-        dialog.setText('12 → 10 → 14.4 → 3 → 7 → 12 V equivalent. Measure RC, ADC and A polarity. J2 OPEN. LRS, battery, load disconnected. R10 input lifted and tied to logic 5 V. STOP ends sequence, PWM holds last value.')
+        dialog.setWindowTitle('CV J2 open')
+        dialog.setText('Confirm J2 physically OPEN, R10 on fused PSU output, unloaded LRS at 10.4–10.5 V, battery and inverter disconnected. Setpoints only: 12 → 10 → 14.4 → measured baseline ±1.5 → 12 V. STOP cancels sequence, PWM holds. Do not close J2.')
         keep=QtWidgets.QCheckBox('Keep current session')
         dialog.setCheckBox(keep)
         start=dialog.addButton('Start test',QtWidgets.QMessageBox.ButtonRole.AcceptRole)
@@ -1311,7 +1311,7 @@ def run_gui(args,path,raw,hold_log=None):
         if not keep.isChecked():
             state,path=receiver.new_session()
             window.replace_session(state,path)
-        window.cv_pending=receiver.command('CVTEST')
+        window.cv_pending=receiver.command('CVJ2TEST')
         window.cv_deadline=time.monotonic()+35
         window.cv_action.setEnabled(False)
         window.test_stop.setEnabled(window.cv_pending)

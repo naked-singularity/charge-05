@@ -188,7 +188,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     seq=None
     duty=0
     cvtest={}
-    cv_plan=(12000,10000,14400,3000,7000,12000)
+    cv_plan=[12000,10000,14400,None,None,12000]
     def finish_cv(reason):
         cvtest.update(status=reason,client=None)
     def cv_tick(row,stamp):
@@ -209,12 +209,20 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                     m['n']=len(batch)
                     m['set_pp']=max(p['vset_mv'] for p in batch)-min(p['vset_mv'] for p in batch)
                     m['tracking_error_mv']=round(m['vset_mv']-m['echo_mv']*11/61,1)
-                    m['divider_error_mv']=m['psu_mv']-m['vdd_mv']
+                    if idx==0:
+                        base=int(m['psu_mv'])
+                        cvtest['baseline_mv']=base
+                        cv_plan[3:5]=[base-1500,base+1500]
+                    m['baseline_mv']=cvtest['baseline_mv']
+                    m['psu_delta_baseline_mv']=m['psu_mv']-m['baseline_mv']
+                    m['sense_mv']=round(m['psu_mv']*11/61,1)
                     m['pwm_error_counts']=round(m['pwm_counts']-m['echo_mv']*4096*55/(183*max(1,m['vdd_mv'])),1)
                     cvtest['results'].append(m)
-                    if idx+1==len(cv_plan):
+                    if idx==0 and not 0<=cv_plan[3]<cv_plan[4]<=65535:
+                        finish_cv('baseline cannot be bracketed')
+                    elif idx+1==len(cv_plan):
                         a,b=cvtest['results'][3:5]
-                        direction=a['cmd_mv']>b['cmd_mv'] and a['neg_mv']<a['psu_mv']*11/61 and b['neg_mv']>b['psu_mv']*11/61
+                        direction=a['echo_mv']<a['psu_mv'] and b['echo_mv']>b['psu_mv'] and a['cmd_mv']>b['cmd_mv'] and a['neg_mv']<a['psu_mv']*11/61 and b['neg_mv']>b['psu_mv']*11/61
                         finish_cv('direction confirmed' if direction else 'check polarity or fixture')
                     else:
                         cvtest.update(index=idx+1,start=stamp,samples=[])
@@ -239,7 +247,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     def control(conn,line,now):
         nonlocal owner,deadline,ping,duty
         guard(now)
-        if line==b'CVTEST' and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
+        if line==b'CVJ2TEST' and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
             cvtest.clear()
             cvtest.update(client=conn,start=now,index=0,samples=[],results=[],status='running',errors=row['diag_errors'],gaps=row['diag_discontinuities'])
             control(conn,b'CV 12000',now)
