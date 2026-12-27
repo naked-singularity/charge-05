@@ -1,0 +1,186 @@
+"""Bounded, opt-in CV-A2 connected-loop measurement sequencer.
+
+This is NOT a hardware interlock. Physical protection remains mandatory.
+Timing refers to bridge receipt; ADC windows are not oscilloscope samples.
+"""
+from statistics import median
+
+NO_LOAD = "cv_closed_no_load"
+LOAD = "cv_closed_load"
+NO_LOAD_STEPS = [(12000, 8.0), (11000, 8.0), (13000, 8.0), (12000, 8.0)]
+# One qualified single PWM0 load; 20% then 50%, with OFF recovery.
+LOAD_STEPS = [(0, 6.0), (20, 7.0), (0, 7.0), (50, 7.0), (0, 7.0)]
+MAX_GAP_S = 0.5
+
+
+def describe_step(values, target, start):
+    """Descriptive statistics, no arbitrary pass/fail settling threshold."""
+    if not values:
+        return dict(frames=0, settled_after_s=None, conclusion="no valid frames")
+    y = [x["psu_mv"] for x in values]
+    low = [x["psu_min_mv"] for x in values]
+    high = [x["psu_max_mv"] for x in values]
+    t = [x["bridge_monotonic_s"] for x in values]
+    tail = [x for x in values if x["bridge_monotonic_s"] >= t[-1]-2.0]
+    tail_y = [x["psu_mv"] for x in tail]
+    baseline = median(tail_y)
+    # Post-hoc observed final-window envelope, not a specification or trip.
+    a, b = min(tail_y), max(tail_y)
+    settling = next((round(t[k]-start, 4) for k in range(len(y))
+                     if all(a <= z <= b for z in y[k:])), None)
+    # Sampled successive excursions only; does not infer unsampled waveform.
+    deviations = [abs(z-baseline) for z in y]
+    first_half = deviations[:max(1, len(y)//2)]
+    second_half = deviations[len(y)//2:]
+    trend = ("decreasing" if second_half and median(second_half)<median(first_half)
+             else "increasing" if second_half and median(second_half)>median(first_half)
+             else "unchanged")
+    return dict(frames=len(values), target_mv=target, measured_median_mv=median(y),
+                static_error_mv=median(y)-target if target else None,
+                received_mean_min_mv=min(y), received_mean_max_mv=max(y),
+                adc_window_min_mv=min(low), adc_window_max_mv=max(high),
+                minimum_deviation_mv=min(y)-target if target else None,
+                maximum_deviation_mv=max(y)-target if target else None,
+                final_window_median_mv=baseline,
+                final_window_range_mv=[a,b],
+                settling_to_observed_final_envelope_s=settling,
+                sampled_excursion_trend=trend,
+                observed_duration_s=round(t[-1]-t[0], 4),
+                earliest_frame_delay_s=round(t[0]-start, 4),
+                max_interframe_gap_s=round(max([0]+[v-u for u,v in zip(t,t[1:])]), 4),
+                raw_adc_window_min=min(x["psu_min_adc"] for x in values),
+                raw_adc_window_max=max(x["psu_max_adc"] for x in values),
+                raw_adc_mean_counts=round(sum(x["psu_adc"] for x in values)/len(values),3),
+                evidence_limitation="ADC 64-conversion min/max per frame, blind between windows; timestamps are bridge receive times")
+
+
+class ConnectedCVTrial:
+    def __init__(self, kind, client, first, now, set_voltage, fixture=None):
+        if kind not in (NO_LOAD, LOAD):
+            raise ValueError("unknown CV trial")
+        self.kind, self.client, self.set_voltage, self.fixture = kind,client,set_voltage,fixture
+        self.started = self.since = self.ping = self.last = now
+        self.errors, self.gaps = first["diag_errors"], first["diag_discontinuities"]
+        self.previous_seq = first["seq"]
+        self.steps = NO_LOAD_STEPS if kind==NO_LOAD else LOAD_STEPS
+        self.index, self.samples = 0, []
+        self.history, self.commands = [], []
+        self.status, self.finished = "running", None
+        self.announced_start = self.announced_end = False
+        self.terminal_report = None
+        self.ack_time = None
+        self.expected = 12000
+        self.command_voltage(12000, now, "start")
+
+    def event(self, now, name, **kw):
+        self.commands.append(dict(t_bridge_s=round(now,6), elapsed_s=round(now-self.started,6),
+                                  event=name, **kw))
+
+    def command_voltage(self, mv, now, why):
+        self.event(now, "command_sent", command="CV", target_mv=mv, reason=why)
+        try:
+            ok = self.set_voltage(mv)
+        except OSError:
+            ok = False
+        if not ok:
+            self.finish("command write failed", now)
+        return bool(ok)
+
+    def finish(self, reason, now):
+        if self.finished is not None:
+            return
+        self.status = reason
+        self.finished = now
+        self.event(now, "test_end", reason=reason)
+        self.client = None
+        if self.fixture is not None:
+            try:
+                self.fixture.set(0)
+                self.event(now,"load_off_command",physical_off_confirmed=False)
+            except (OSError,RuntimeError,ValueError) as exc:
+                self.status = "fixture OFF failed: "+str(exc)
+                self.event(now,"fixture_off_failure",error=str(exc))
+
+    def ready_next(self, now):
+        step = self.steps[self.index]
+        if self.kind==NO_LOAD:
+            return self.command_voltage(step[0],now,"step")
+        value = step[0]
+        try:
+            self.fixture.set(3 if value else 0, value)
+        except (OSError,RuntimeError,ValueError) as exc:
+            self.finish("load command failed: "+str(exc),now)
+            return False
+        self.event(now,"load_command",duty_pct=value,physical_state_confirmed=False)
+        return True
+
+    def observe(self, row, now):
+        if self.finished is not None:
+            return
+        if (not row.get("cv_isolated") or not row.get("cv_adc_capable")
+                or row.get("diag_errors")!=self.errors or row.get("diag_discontinuities")!=self.gaps
+                or (row["seq"]-self.previous_seq)%65536 != 1
+                or now-self.last>MAX_GAP_S):
+            self.finish("telemetry/CRC/sequence discontinuity",now)
+            return
+        self.previous_seq, self.last = row["seq"], now
+        if self.kind==LOAD and (self.fixture is None or self.fixture.failed or self.fixture.closed):
+            self.finish("load fixture unavailable",now)
+            return
+        if row["echo_mv"] != self.expected:
+            if now-self.since>2.0:
+                self.finish("setpoint echo timeout or unexpected command",now)
+            return
+        if self.ack_time is None:
+            self.ack_time=now
+            self.event(now,"echo_confirmed",target_mv=self.expected,
+                       firmware_echo_only=True,physical_response_confirmed=False)
+        # The already accepted diagnostic voltage excursion guard; independent
+        # hardware protection is mandatory, software cannot catch narrow peaks.
+        if row["psu_max_mv"]>=14700:
+            self.finish("existing 14.7 V diagnostic excursion guard",now)
+            return
+        self.samples.append(dict(row))
+        duration=self.steps[self.index][1]
+        if now-self.ack_time<duration:
+            return
+        result=describe_step(self.samples,self.expected,self.ack_time)
+        result.update(index=self.index+1,load_duty_pct=0 if self.kind==NO_LOAD else self.steps[self.index][0],
+                      start_bridge_s=self.ack_time,end_bridge_s=now)
+        self.history.append(result)
+        self.event(now,"step_end",index=self.index+1)
+        self.index+=1
+        if self.index>=len(self.steps):
+            self.finish("complete",now)
+            return
+        self.since=now
+        self.ack_time=None
+        self.samples=[]
+        if self.kind==NO_LOAD:
+            self.expected=self.steps[self.index][0]
+        if not self.ready_next(now):
+            return
+        if self.kind==LOAD:
+            # Echo remains 12 V; marker is GPIO write, not physical response.
+            self.ack_time=now
+            self.event(now,"echo_confirmed",target_mv=12000,firmware_echo_only=True)
+
+    def poll(self, now):
+        if self.finished is None and (now-self.last>MAX_GAP_S or now-self.ping>1.5):
+            self.finish("telemetry/heartbeat timeout",now)
+
+    def report(self, now):
+        if self.terminal_report is not None:
+            return self.terminal_report
+        result=dict(kind=self.kind,run_id=self.started,status=self.status,
+                    step=self.index+1,step_count=len(self.steps),
+                    seconds=round(now-self.started,3),commands=self.commands,
+                    steps=self.history,crc_errors_initial=self.errors,
+                    crc_errors_final=self.errors,seq_gaps_initial=self.gaps,
+                    seq_gaps_final=self.gaps,
+                    physical_off_verified=False,psu_power_disconnected=False,
+                    adc_continuous=False,oscilloscope_equivalent=False,
+                    safety_assessment="NOT a substitute for independent physical cutoff/current limit")
+        if self.finished is not None:
+            self.terminal_report=result
+        return result
