@@ -7,9 +7,14 @@ from statistics import median
 
 NO_LOAD = "cv_closed_no_load"
 LOAD = "cv_closed_load"
+TRANSIENT = "cv_closed_transient"
+LOADED_SETPOINT = "cv_closed_loaded_setpoint"
 NO_LOAD_STEPS = [(12000, 8.0), (11000, 8.0), (13000, 8.0), (12000, 8.0)]
 # Single PWM0 load, including the intermediate 75% duty and final recovery.
 LOAD_STEPS = [(0, 6.0), (20, 7.0), (50, 7.0), (75, 7.0), (100, 7.0), (0, 7.0)]
+TRANSIENT_STEPS = [(0, 4.0), (50, 3.0), (0, 4.0), (50, 3.0), (0, 4.0), (100, 3.0), (0, 5.0)]
+# (target mV, PWM duty %, duration s). Voltage changes occur while load remains on.
+LOADED_SETPOINT_STEPS = [(12000, 0, 4.0), (12000, 50, 5.0), (11000, 50, 5.0), (12000, 50, 5.0), (12000, 0, 5.0)]
 MAX_GAP_S = 0.5
 
 
@@ -91,14 +96,15 @@ def describe_step(values, target, start):
 
 class ConnectedCVTrial:
     def __init__(self, kind, client, first, now, set_voltage, fixture=None):
-        if kind not in (NO_LOAD, LOAD):
+        if kind not in (NO_LOAD, LOAD, TRANSIENT, LOADED_SETPOINT):
             raise ValueError("unknown CV trial")
         self.kind, self.client, self.set_voltage, self.fixture = kind,client,set_voltage,fixture
         self.started = self.since = self.ping = self.last = now
         self.errors, self.gaps = first["diag_errors"], first["diag_discontinuities"]
         self.errors_final, self.gaps_final = self.errors, self.gaps
         self.previous_seq = first["seq"]
-        self.steps = NO_LOAD_STEPS if kind==NO_LOAD else LOAD_STEPS
+        self.steps = {NO_LOAD: NO_LOAD_STEPS, LOAD: LOAD_STEPS,
+                      TRANSIENT: TRANSIENT_STEPS, LOADED_SETPOINT: LOADED_SETPOINT_STEPS}[kind]
         self.index, self.samples = 0, []
         self.history, self.commands = [], []
         self.status, self.finished = "running", None
@@ -146,7 +152,14 @@ class ConnectedCVTrial:
         step = self.steps[self.index]
         if self.kind==NO_LOAD:
             return self.command_voltage(step[0],now,"step")
-        value = step[0]
+        if self.kind==LOADED_SETPOINT:
+            target, value, _ = step
+            if target != self.expected:
+                self.expected = target
+                if not self.command_voltage(target, now, "loaded step"):
+                    return False
+        else:
+            value = step[0]
         try:
             self.fixture.set_virtual(value)
         except (OSError,RuntimeError,ValueError) as exc:
@@ -167,7 +180,7 @@ class ConnectedCVTrial:
             self.finish("telemetry/CRC/sequence discontinuity",now)
             return
         self.previous_seq, self.last = row["seq"], now
-        if self.kind==LOAD and (self.fixture is None or self.fixture.failed or self.fixture.closed):
+        if self.kind!=NO_LOAD and (self.fixture is None or self.fixture.failed or self.fixture.closed):
             self.finish("load fixture unavailable",now)
             return
         if row["echo_mv"] != self.expected:
@@ -193,11 +206,11 @@ class ConnectedCVTrial:
         else:
             self.overvoltage_since = None
         self.samples.append(dict(row))
-        duration=self.steps[self.index][1]
+        duration=self.steps[self.index][-1]
         if now-self.ack_time<duration:
             return
         result=describe_step(self.samples,self.expected,self.ack_time)
-        result.update(index=self.index+1,load_duty_pct=0 if self.kind==NO_LOAD else self.steps[self.index][0],
+        result.update(index=self.index+1,load_duty_pct=0 if self.kind==NO_LOAD else (self.steps[self.index][1] if self.kind==LOADED_SETPOINT else self.steps[self.index][0]),
                       start_bridge_s=self.ack_time,end_bridge_s=now)
         self.history.append(result)
         self.event(now,"step_end",index=self.index+1)
@@ -212,10 +225,10 @@ class ConnectedCVTrial:
             self.expected=self.steps[self.index][0]
         if not self.ready_next(now):
             return
-        if self.kind==LOAD:
-            # Echo remains 12 V; marker is GPIO write, not physical response.
+        if self.kind in (LOAD, TRANSIENT) or (self.kind==LOADED_SETPOINT and self.expected==self.steps[self.index-1][0]):
+            # No voltage change: GPIO write timestamp starts the step.
             self.ack_time=now
-            self.event(now,"echo_confirmed",target_mv=12000,firmware_echo_only=True)
+            self.event(now,"echo_confirmed",target_mv=self.expected,firmware_echo_only=True)
 
     def poll(self, now):
         if self.finished is None and (now-self.last>MAX_GAP_S or now-self.ping>1.5):
