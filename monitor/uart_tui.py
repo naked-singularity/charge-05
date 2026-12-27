@@ -64,7 +64,7 @@ def validate(line):
         if cv and isinstance(row.get('cv_check'),dict): diag+=('cv_check',)
         if cv and row.get('cv_adc_capable') is True:
             a=row['cv_adc']
-            if (not isinstance(a,dict) or type(a.get('mode')) is not int or not 0<=a['mode']<70
+            if (not isinstance(a,dict) or type(a.get('mode')) is not int or not 0<=a['mode']<86
                     or not all(isinstance(a.get(k),list) and len(a[k])==8
                                and all(type(x) is int and 0<=x<=limit for x in a[k])
                                for k,limit in (('codes',1023),('trigger_ticks',4095)))
