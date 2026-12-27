@@ -67,7 +67,11 @@ def describe_step(values, target, start):
     for key in ("vset_mv","neg_mv","cmd_mv","adj_mv","gate_mv","vdd_mv","acs_mv"):
         observed=[x[key] for x in values if isinstance(x.get(key),int)]
         if observed:
-            other[key]=dict(min=min(observed),max=max(observed),median=median(observed))
+            tail_observed=[x[key] for x in tail if isinstance(x.get(key),int)]
+            other[key]=dict(min=min(observed),max=max(observed),median=median(observed),
+                            final_2s_median=median(tail_observed) if tail_observed else None,
+                            final_2s_range=[min(tail_observed),max(tail_observed)]
+                            if tail_observed else None)
     return dict(frames=len(values), target_mv=target, measured_median_mv=median(y),
                 static_error_mv=median(y)-target if target else None,
                 received_mean_min_mv=min(y), received_mean_max_mv=max(y),
