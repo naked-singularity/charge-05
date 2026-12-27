@@ -230,3 +230,52 @@ class RxHealthTest(unittest.TestCase):
         self.assertEqual(len(messages),3)
         h.poll(9.3,0)
         self.assertIn("TCP clients=0",messages[-1])
+
+
+class CVPA3PhaseTest(unittest.TestCase):
+    """Extended diagnostic modes preserve the wire format and identify PA3."""
+    def test_pa3_phase_modes_decode_and_crc(self):
+        from uart_bridge import make_observer_parser
+        from unittest.mock import patch
+        with patch.dict(os.environ, {'CHARGE05_OBSERVER':'1','CHARGE05_DIAG':'1'}):
+            parse=make_observer_parser()
+            for mode, channel, sample, phase in ((70,3,0,0),(77,3,0,7),
+                                                  (78,3,12,0),(85,3,12,7),
+                                                  (54,2,0,0),(69,2,12,7)):
+                tick=phase*512+10
+                fields=[100,110,500,110,470,470,460,465,471,472,
+                        502,2048,470,456,13000,mode,456,456,3648]
+                for _ in range(8):
+                    fields.extend((456,tick))
+                body='@'+','.join(map(str,fields))
+                crc=0
+                for char in body.encode('ascii'):
+                    crc^=char
+                    for _ in range(8):
+                        crc=((crc<<1)^(7 if crc&128 else 0))&255
+                rows=list(parse((body+','+str(crc)+'\\n').encode('ascii')))
+                self.assertEqual(len(rows),1)
+                adc=rows[0]['cv_adc']
+                self.assertEqual((adc['mode'],adc['channel'],adc['sample_cycles'],adc['phase_bin']),
+                                 (mode,channel,sample,phase))
+
+    def test_pa3_phase_profile_is_separate_from_pa2(self):
+        from uart_bridge import CVADCTrial
+        row=dict(diag_errors=0,diag_discontinuities=0)
+        trial=CVADCTrial(None,row,0)
+        trial.status='complete'
+        trial.finished=32
+        for mode in range(86):
+            channel=3 if mode>=70 else 2 if mode>=54 else 2+mode//27
+            phase=(mode-70)%8 if mode>=70 else (mode-54)%8 if mode>=54 else None
+            sample=0 if mode in range(54,62) or mode in range(70,78) else 12
+            value=456 if channel==3 else 470
+            trial.modes[mode]=[dict(mode=mode,channel=channel,previous=channel,
+                sample_cycles=sample,discard=0,phase_bin=phase,codes=[value]*8,
+                trigger_ticks=[(phase or 0)*512+10]*8,min_adc=value,max_adc=value,
+                mean_adc=value,mean_mv=value*5.0) for _ in range(3)]
+        result=trial.report(32)
+        self.assertEqual(len(result['phase_profiles']),4)
+        self.assertEqual([p['channel'] for p in result['phase_profiles']],[2,2,3,3])
+        self.assertTrue(all(p['complete'] for p in result['phase_profiles']))
+
