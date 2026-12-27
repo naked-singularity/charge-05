@@ -23,6 +23,30 @@ def row(seq=1, **changes):
 
 
 class TUITest(unittest.TestCase):
+
+    def test_cv_adc_extended_pa3_modes_accepted(self):
+        import json
+        base=dict(observer=True,cv_isolated=True,seq=1,cmd_mv=533,
+            acs_mv=2545,adj_mv=537,gate_mv=1849,psu_mv=12568,
+            vdd_mv=5089,ref_adc=503,pwm_counts=3144,
+            vset_mv=2341,neg_mv=2341,echo_mv=13000,
+            load_ready=False,load_pwm=False,load_pct=0,
+            cv_closed_capable=False,cv_closed_load_capable=False,
+            diag_errors=0,diag_discontinuities=0,
+            psu_min_mv=12568,psu_max_mv=12568,psu_pp_mv=0,psu_delta_mv=0,
+            cv_adc_capable=True,vset_adc=470,neg_adc=470,
+            psu_adc=456,psu_min_adc=456,psu_max_adc=456,psu_slow_adc=456,
+            wire='@...',bridge_monotonic_s=10.0)
+        for mode in (0,53,54,69,70,77,78,85):
+            data=dict(base)
+            data['cv_adc']=dict(mode=mode,codes=[470]*8,
+                trigger_ticks=[(mode-70)%8*512+10 if mode>=70 else 10]*8,
+                min_adc=470,max_adc=470,sum_adc=3760)
+            self.assertEqual(validate((json.dumps(data)+'\\n').encode())['cv_adc']['mode'],mode)
+        data['cv_adc']['mode']=86
+        with self.assertRaises(ValueError):
+            validate((json.dumps(data)+'\\n').encode())
+
     def test_all_decoder_modes_and_faults_accepted(self):
         from uart_decode import MODES, FAULTS
         for mode in MODES:
