@@ -80,7 +80,8 @@ def validate(line):
         if isinstance(row.get('cv_closed_check'),dict):
             check=row['cv_closed_check']
             if (check.get('kind') not in ('cv_closed_no_load','cv_closed_load',
-                                       'cv_closed_transient','cv_closed_loaded_setpoint')
+                                       'cv_closed_transient','cv_closed_loaded_setpoint',
+                                       'cv_passive_load','cv_passive_transient')
                     or check.get('status') not in ('running','complete') and not isinstance(check.get('status'),str)
                     or not isinstance(check.get('steps'),list)
                     or not isinstance(check.get('commands'),list)):

@@ -9,6 +9,9 @@ NO_LOAD = "cv_closed_no_load"
 LOAD = "cv_closed_load"
 TRANSIENT = "cv_closed_transient"
 LOADED_SETPOINT = "cv_closed_loaded_setpoint"
+PASSIVE_LOAD = "cv_passive_load"
+PASSIVE_TRANSIENT = "cv_passive_transient"
+PASSIVE_KINDS = (PASSIVE_LOAD, PASSIVE_TRANSIENT)
 NO_LOAD_STEPS = [(12000, 8.0), (11000, 8.0), (13000, 8.0), (12000, 8.0)]
 # Single PWM0 load, including the intermediate 75% duty and final recovery.
 LOAD_STEPS = [(0, 6.0), (20, 7.0), (50, 7.0), (75, 7.0), (100, 7.0), (0, 7.0)]
@@ -96,7 +99,7 @@ def describe_step(values, target, start):
 
 class ConnectedCVTrial:
     def __init__(self, kind, client, first, now, set_voltage, fixture=None):
-        if kind not in (NO_LOAD, LOAD, TRANSIENT, LOADED_SETPOINT):
+        if kind not in (NO_LOAD, LOAD, TRANSIENT, LOADED_SETPOINT, *PASSIVE_KINDS):
             raise ValueError("unknown CV trial")
         self.kind, self.client, self.set_voltage, self.fixture = kind,client,set_voltage,fixture
         self.started = self.since = self.ping = self.last = now
@@ -104,10 +107,12 @@ class ConnectedCVTrial:
         self.errors_final, self.gaps_final = self.errors, self.gaps
         self.previous_seq = first["seq"]
         self.steps = {NO_LOAD: NO_LOAD_STEPS, LOAD: LOAD_STEPS,
-                      TRANSIENT: TRANSIENT_STEPS, LOADED_SETPOINT: LOADED_SETPOINT_STEPS}[kind]
+                      TRANSIENT: TRANSIENT_STEPS, LOADED_SETPOINT: LOADED_SETPOINT_STEPS,
+                      PASSIVE_LOAD: LOAD_STEPS, PASSIVE_TRANSIENT: TRANSIENT_STEPS}[kind]
         self.index, self.samples = 0, []
         self.history, self.commands = [], []
         self.status, self.finished = "running", None
+        self.j2_position = "OPEN (operator declaration; not electrically sensed)" if kind in PASSIVE_KINDS else "CLOSED (operator declaration; not electrically sensed)"
         self.announced_start = self.announced_end = False
         self.terminal_report = None
         self.ack_time = None
@@ -252,7 +257,7 @@ class ConnectedCVTrial:
             self.expected=self.steps[self.index][0]
         if not self.ready_next(now):
             return
-        if self.kind in (LOAD, TRANSIENT) or (self.kind==LOADED_SETPOINT and self.expected==self.steps[self.index-1][0]):
+        if self.kind in (LOAD, TRANSIENT, *PASSIVE_KINDS) or (self.kind==LOADED_SETPOINT and self.expected==self.steps[self.index-1][0]):
             # No voltage change: GPIO write timestamp starts the step.
             self.ack_time=now
             self.event(now,"echo_confirmed",target_mv=self.expected,firmware_echo_only=True)
@@ -265,6 +270,8 @@ class ConnectedCVTrial:
         if self.terminal_report is not None:
             return self.terminal_report
         result=dict(kind=self.kind,run_id=self.started,status=self.status,
+                    j2_position=self.j2_position,
+                    j2_electrically_verified=False,
                     step=min(self.index+1,len(self.steps)),step_count=len(self.steps),
                     seconds=round(now-self.started,3),commands=self.commands,
                     steps=self.history,crc_errors_initial=self.errors,
@@ -273,6 +280,34 @@ class ConnectedCVTrial:
                     physical_off_verified=False,psu_power_disconnected=False,
                     adc_continuous=False,oscilloscope_equivalent=False,
                     safety_assessment="NOT a substitute for independent physical cutoff/current limit")
+        if self.kind==NO_LOAD and self.history:
+            result["headroom_analysis"]=analyze_cv_headroom(self.history)
         if self.finished is not None:
             self.terminal_report=result
         return result
+
+
+
+def analyze_cv_headroom(steps):
+    """Explain tracking at commanded plateaus; never infer an actuator rail."""
+    plateaus = []
+    for step in steps:
+        target = step.get("target_mv")
+        measured = step.get("measured_median_mv")
+        if not isinstance(target, (int, float)) or not isinstance(measured, (int, float)):
+            continue
+        channels = step.get("observed_channels_mv") or {}
+        plateaus.append(dict(target_mv=target, measured_median_mv=measured,
+                             tracking_error_mv=round(measured-target, 3),
+                             observed_channels_mv=channels,
+                             sample_count=step.get("frames"),
+                             actuator_saturation_proven=False))
+    upper = [p for p in plateaus if p["target_mv"] >= 13000]
+    return dict(plateaus=plateaus,
+                upper_setpoint_tracking_shortfall_mv=(
+                    round(max(0, max(p["target_mv"]-p["measured_median_mv"]
+                                     for p in upper)), 3) if upper else None),
+                conclusion=("Setpoint shortfall is measured; actuator headroom "
+                            "or saturation cannot be established from these channels alone."),
+                physical_actuator_limit_verified=False,
+                evidence="post-hoc sampled medians; no extra energized trial")

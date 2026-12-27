@@ -27,7 +27,9 @@ TEST_NAMES = {"AUTO":"Voltage regulation sweep", "LOAD":"Guided load cycles",
               "CVCLOSEDNOLOAD":"CV closed loop / No load",
               "CVCLOSEDLOAD":"CV closed loop / Load sweep",
               "CVCLOSEDTRANSIENT":"CV closed loop / Repeated load switching",
-              "CVCLOSEDSETPOINT":"CV closed loop / Setpoint under load"}
+              "CVCLOSEDSETPOINT":"CV closed loop / Setpoint under load",
+              "CVPASSIVELOAD":"CV J2 open / Passive load sweep",
+              "CVPASSIVETRANSIENT":"CV J2 open / Passive repeated switching"}
 
 
 def stored_number(settings,key,default,cast):
@@ -504,8 +506,11 @@ class Dashboard(QtWidgets.QWidget):
         self.cv_closed_load_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDLOAD'])
         self.cv_closed_transient_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDTRANSIENT'])
         self.cv_closed_setpoint_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDSETPOINT'])
+        self.cv_passive_load_action=self.tests_menu.addAction(TEST_NAMES['CVPASSIVELOAD'])
+        self.cv_passive_transient_action=self.tests_menu.addAction(TEST_NAMES['CVPASSIVETRANSIENT'])
         for item in (self.cv_closed_no_load_action,self.cv_closed_load_action,
-                     self.cv_closed_transient_action,self.cv_closed_setpoint_action):
+                     self.cv_closed_transient_action,self.cv_closed_setpoint_action,
+                     self.cv_passive_load_action,self.cv_passive_transient_action):
             item.setEnabled(False)
             item.setToolTip('Requires CV-A2 firmware, matching Axon bridge and fresh telemetry')
         self.cv_pending=False
@@ -989,6 +994,8 @@ class Dashboard(QtWidgets.QWidget):
         self.cv_closed_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.cv_closed_transient_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.cv_closed_setpoint_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
+        self.cv_passive_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
+        self.cv_passive_transient_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.cv_closed_no_load_action.setToolTip(
             'Requires matching CV firmware, Axon bridge and fresh telemetry'
             if not r.get('cv_closed_capable') else 'Record closed-loop setpoint response, J2 CLOSED')
@@ -998,7 +1005,8 @@ class Dashboard(QtWidgets.QWidget):
         self.test_stop.setEnabled(self.cv_pending)
         # Once connected tests are armed on Axon, ad-hoc manual changes are disabled.
         closed_authorized=bool(r.get('test_state')=='RUNNING' and
-                               r.get('test_kind') in ('cv_closed_no_load','cv_closed_load','cv_closed_transient','cv_closed_loaded_setpoint'))
+                               r.get('test_kind') in ('cv_closed_no_load','cv_closed_load','cv_closed_transient','cv_closed_loaded_setpoint',
+                                                      'cv_passive_load','cv_passive_transient'))
         self.set_button.setEnabled(bool(cv and live and not busy and not paused and not closed_authorized))
         self.setpoint.setEnabled(bool(cv and live and not busy and not closed_authorized))
         if paused: return
@@ -1013,7 +1021,7 @@ class Dashboard(QtWidgets.QWidget):
             self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_closed_check',r.get('cv_adc_check',r.get('cv_check',{}))).get('status','')}")
         elif cv:
             self.setWindowTitle(f"Charge-05 | CV J2 open | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
-        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open / passive' if r.get('test_kind') in ('cv_passive_load','cv_passive_transient') else 'CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')
@@ -1334,7 +1342,9 @@ def run_gui(args,path,raw,hold_log=None):
                 'CVCLOSEDNOLOAD':window.cv_closed_no_load_action,
                 'CVCLOSEDLOAD':window.cv_closed_load_action,
                 'CVCLOSEDTRANSIENT':window.cv_closed_transient_action,
-                'CVCLOSEDSETPOINT':window.cv_closed_setpoint_action}[kind]
+                'CVCLOSEDSETPOINT':window.cv_closed_setpoint_action,
+                'CVPASSIVELOAD':window.cv_passive_load_action,
+                'CVPASSIVETRANSIENT':window.cv_passive_transient_action}[kind]
         window.render()
         if not action.isEnabled(): return
         dialog=QtWidgets.QMessageBox(window)
@@ -1348,6 +1358,14 @@ def run_gui(args,path,raw,hold_log=None):
                            'Do NOT initiate MCU reset/startup cycling: disconnected command retention is unqualified. '
                            'Continuously supervise physical output and use the physical cutoff for abnormal behavior. '
                            'Telemetry ADC has blind intervals; measured peaks are NOT an oscilloscope waveform.')
+        elif kind in ('CVPASSIVELOAD','CVPASSIVETRANSIENT'):
+            dialog.setText('J2 must be PHYSICALLY OPEN before power is applied. The bridge cannot sense J2. '
+                           'The operator must verify J2 OPEN and the PSU output independently, with a qualified '
+                           '500 Hz load fixture, physical current limit, fuse, original OVP and real power cutoff. '
+                           'Keep CV echo at 12 V; CV commands do not regulate output with J2 open. '
+                           'The test applies '+('0/20/50/75/100/0%' if kind=='CVPASSIVELOAD' else '0/50/0/50/0/100/0%')+
+                           ' PWM load and records the same sampled ADC windows as the connected comparison. '
+                           'STOP only requests load OFF; it does NOT disconnect PSU. No battery/inverter.')
         elif kind=='CVCLOSEDTRANSIENT':
             dialog.setText('J2 CLOSED, CV 12 V: repeated PWM load OFF/50%/OFF/50%/OFF/100%/OFF. '
                            'Use the qualified PA5 500 Hz fixture and physical cutoff. '
@@ -1381,7 +1399,7 @@ def run_gui(args,path,raw,hold_log=None):
         window.render()
         if dialog.clickedButton()!=start or not action.isEnabled(): return
         r=receiver.state.row or {}
-        key='cv_closed_check' if kind.startswith('CVCLOSED') else 'cv_adc_check'
+        key='cv_closed_check' if kind.startswith(('CVCLOSED','CVPASSIVE')) else 'cv_adc_check'
         window.cv_previous_id=r.get(key,{}).get('run_id')
         if not keep.isChecked():
             try:
@@ -1394,7 +1412,7 @@ def run_gui(args,path,raw,hold_log=None):
         window.cv_start_time=time.monotonic()
         window.cv_seen=False
         window.cv_pending=receiver.command(kind)
-        window.cv_deadline=window.cv_start_time+(55 if kind.startswith('CVCLOSED') else 40 if kind=='CVADCTEST' else 35)
+        window.cv_deadline=window.cv_start_time+(55 if kind.startswith(('CVCLOSED','CVPASSIVE')) else 40 if kind=='CVADCTEST' else 35)
         if not window.cv_pending:
             window.cv_pending=True
             finish_cv_report({'status':'command not sent'})
@@ -1404,6 +1422,8 @@ def run_gui(args,path,raw,hold_log=None):
         window.cv_closed_load_action.setEnabled(False)
         window.cv_closed_transient_action.setEnabled(False)
         window.cv_closed_setpoint_action.setEnabled(False)
+        window.cv_passive_load_action.setEnabled(False)
+        window.cv_passive_transient_action.setEnabled(False)
         window.test_stop.setEnabled(window.cv_pending)
     def finish_cv_report(check):
         window.cv_pending=False
@@ -1418,6 +1438,8 @@ def run_gui(args,path,raw,hold_log=None):
     window.cv_closed_load_action.triggered.connect(lambda:cv_start('CVCLOSEDLOAD'))
     window.cv_closed_transient_action.triggered.connect(lambda:cv_start('CVCLOSEDTRANSIENT'))
     window.cv_closed_setpoint_action.triggered.connect(lambda:cv_start('CVCLOSEDSETPOINT'))
+    window.cv_passive_load_action.triggered.connect(lambda:cv_start('CVPASSIVELOAD'))
+    window.cv_passive_transient_action.triggered.connect(lambda:cv_start('CVPASSIVETRANSIENT'))
     window.test_stop.triggered.connect(lambda:send('STOP'))
     for kind,action in actions.items():
         action.triggered.connect(lambda checked=False,k=kind:send(k))
@@ -1449,7 +1471,7 @@ def run_gui(args,path,raw,hold_log=None):
             receiver.tick()
             if window.cv_pending:
                 now=time.monotonic()
-                key=('cv_closed_check' if window.cv_kind.startswith('CVCLOSED')
+                key=('cv_closed_check' if window.cv_kind.startswith(('CVCLOSED','CVPASSIVE'))
                      else 'cv_adc_check' if window.cv_kind=='CVADCTEST' else 'cv_check')
                 check=(receiver.state.row or {}).get(key,{})
                 if key!='cv_check' and check.get('run_id')==window.cv_previous_id:

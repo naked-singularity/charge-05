@@ -58,3 +58,11 @@ The bridge retains STOP, heartbeat/CRC/sequence and fixture OFF command handling
 ## Acceptance and open tasks
 
 Software regressions are not hardware acceptance. Criteria for user review are **physical safety, absence of sustained dangerous overvoltage/unstable oscillation, restoration of regulation**, and verified independence of supply cutoff/current protection. No arbitrary settling-time or overshoot threshold was added. Still required: design/approval of physical inhibit and PSU disconnect + independently proven current limit; startup/reset/communication-loss characterization with cutoff engaged; measured cold peak current/load envelope; qualified absolute PSU ADC calibration if precision is required; human evaluation of first no-load ZIP. Only then reconsider enabling load.
+
+## Passive J2-open comparison and headroom (software, 2026-12-27)
+
+Qt Tests adds **CV J2 open / Passive load sweep** and **CV J2 open / Passive repeated switching**. Both reuse the same 500 Hz fixture, duty sequence, telemetry guards, STOP and ZIP as the corresponding J2-closed tests. The bridge **cannot detect J2**: before starting, disconnect PSU power, physically OPEN J2, verify open circuit and safe independent output, then energize. Keep firmware echo at 12 V; this does not control the PSU when J2 is open. Do not compare absolute output voltages as proof of equivalent load conditions. Compare time-aligned sampled extrema, CRC/sequence errors and responses at matching duty; PWM sysfs/bridge delays and real load conduction remain unverified.
+
+The no-load CV report now includes `headroom_analysis`: per-stage target, measured median, error and channel summaries, plus 13 V shortfall. This is descriptive only; without independent measurement of analog rail/actuator it cannot prove saturation. It reuses existing no-load data; no extra energized headroom sweep is necessary.
+
+The existing 64-conversion ADC windows are **not** continuous raw PA7 samples. A new firmware raw streaming mode is not claimed here; a genuinely continuous, pre/post-trigger capture would require a separately versioned firmware/UART protocol and host parser, and an independent oscilloscope remains necessary for waveform proof.

@@ -16,7 +16,7 @@ from uart_decode import FrameParser, RecordEncoder
 from uart_remote import Remote
 from charge_profile import ProfileConfig
 from load_fixture import Fixture
-from cv_closed_loop import ConnectedCVTrial, NO_LOAD as CV_NO_LOAD, LOAD as CV_LOAD, TRANSIENT as CV_TRANSIENT, LOADED_SETPOINT as CV_LOADED_SETPOINT
+from cv_closed_loop import ConnectedCVTrial, NO_LOAD as CV_NO_LOAD, LOAD as CV_LOAD, TRANSIENT as CV_TRANSIENT, LOADED_SETPOINT as CV_LOADED_SETPOINT, PASSIVE_LOAD as CV_PASSIVE_LOAD, PASSIVE_TRANSIENT as CV_PASSIVE_TRANSIENT
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -417,11 +417,13 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
         loaded_ready=(fixture is not None
                       and fixture.single and not fixture.failed and not fixture.closed
                       and getattr(fixture.pwm,'hz',None)==500)
-        if line in (b'CVCLOSEDNOLOAD',b'CVCLOSEDLOAD',b'CVCLOSEDTRANSIENT',b'CVCLOSEDSETPOINT'):
+        if line in (b'CVCLOSEDNOLOAD',b'CVCLOSEDLOAD',b'CVCLOSEDTRANSIENT',b'CVCLOSEDSETPOINT',b'CVPASSIVELOAD',b'CVPASSIVETRANSIENT'):
             if connected_ready and (line==b'CVCLOSEDNOLOAD' or loaded_ready):
                 kind={b'CVCLOSEDNOLOAD':CV_NO_LOAD,b'CVCLOSEDLOAD':CV_LOAD,
                       b'CVCLOSEDTRANSIENT':CV_TRANSIENT,
-                      b'CVCLOSEDSETPOINT':CV_LOADED_SETPOINT}[line]
+                      b'CVCLOSEDSETPOINT':CV_LOADED_SETPOINT,
+                      b'CVPASSIVELOAD':CV_PASSIVE_LOAD,
+                      b'CVPASSIVETRANSIENT':CV_PASSIVE_TRANSIENT}[line]
                 cv_trial=ConnectedCVTrial(kind,conn,row,now,cv_send,
                                            fixture if kind!=CV_NO_LOAD else None)
             return

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 base=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(base),str(base/'opi')]
-from cv_closed_loop import ConnectedCVTrial, NO_LOAD, LOAD, TRANSIENT, LOADED_SETPOINT, describe_step
+from cv_closed_loop import ConnectedCVTrial, NO_LOAD, LOAD, TRANSIENT, LOADED_SETPOINT, PASSIVE_LOAD, PASSIVE_TRANSIENT, analyze_cv_headroom, describe_step
 from test_uart_diag import extended_frame
 import uart_bridge
 import uart_tui
@@ -321,3 +321,37 @@ class CVAnalysis(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+
+
+class CVPassiveAndHeadroom(unittest.TestCase):
+    def test_passive_sweeps_keep_same_steps_and_stop(self):
+        for kind,expected in ((PASSIVE_LOAD,[0,20,50,75,100,0]),
+                              (PASSIVE_TRANSIENT,[0,50,0,50,0,100,0])):
+            with self.subTest(kind=kind):
+                fixture=Fixture()
+                trial=ConnectedCVTrial(kind,object(),telemetry(1,0),0,
+                                       lambda _:True,fixture)
+                now=0
+                for seq in range(2,650):
+                    now=round(now+.1,6)
+                    trial.ping=now
+                    trial.observe(telemetry(seq,now),now)
+                    if trial.finished is not None:
+                        break
+                self.assertEqual(trial.status,'complete')
+                self.assertEqual([s['load_duty_pct'] for s in trial.history],expected)
+                report=trial.report(now)
+                self.assertIn('OPEN',report['j2_position'])
+                self.assertFalse(report['j2_electrically_verified'])
+                self.assertFalse(report['physical_off_verified'])
+                self.assertEqual(fixture.mask,0)
+
+    def test_headroom_is_descriptive_not_a_saturation_verdict(self):
+        steps=[dict(target_mv=12000,measured_median_mv=12030,frames=10),
+               dict(target_mv=13000,measured_median_mv=12578,frames=12,
+                    observed_channels_mv={'gate_mv':{'median':2300}})]
+        analysis=analyze_cv_headroom(steps)
+        self.assertEqual(analysis['upper_setpoint_tracking_shortfall_mv'],422)
+        self.assertFalse(analysis['physical_actuator_limit_verified'])
+        self.assertFalse(analysis['plateaus'][1]['actuator_saturation_proven'])
