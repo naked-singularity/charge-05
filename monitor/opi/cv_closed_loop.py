@@ -35,6 +35,31 @@ def describe_step(values, target, start):
     trend = ("decreasing" if second_half and median(second_half)<median(first_half)
              else "increasing" if second_half and median(second_half)>median(first_half)
              else "unchanged")
+    # Approximate sampled error exposure by left-hold integration. Receipt stamps
+    # do not establish the physical crossing instant or bound unsampled spikes.
+    positive_ms = negative_ms = positive_area = negative_area = 0.0
+    for k in range(1,len(t)):
+        dt = t[k]-t[k-1]
+        if dt<=0:
+            continue
+        delta=y[k-1]-target
+        if delta>0:
+            positive_ms+=dt*1000
+            positive_area+=delta*dt
+        elif delta<0:
+            negative_ms+=dt*1000
+            negative_area-=delta*dt
+    signs=[1 if v>baseline else -1 if v<baseline else 0 for v in y]
+    nonzero=[s for s in signs if s]
+    crossings=sum(x!=z for x,z in zip(nonzero,nonzero[1:]))
+    tail_crossings=sum(x!=z for x,z in zip(
+        [s for s in signs[len(signs)//2:] if s],
+        [s for s in signs[len(signs)//2:] if s][1:]))
+    other={}
+    for key in ("vset_mv","neg_mv","cmd_mv","adj_mv","gate_mv","vdd_mv","acs_mv"):
+        observed=[x[key] for x in values if isinstance(x.get(key),int)]
+        if observed:
+            other[key]=dict(min=min(observed),max=max(observed),median=median(observed))
     return dict(frames=len(values), target_mv=target, measured_median_mv=median(y),
                 static_error_mv=median(y)-target if target else None,
                 received_mean_min_mv=min(y), received_mean_max_mv=max(y),
@@ -45,6 +70,16 @@ def describe_step(values, target, start):
                 final_window_range_mv=[a,b],
                 settling_to_observed_final_envelope_s=settling,
                 sampled_excursion_trend=trend,
+                sampled_baseline_crossings=crossings,
+                sampled_late_crossings=tail_crossings,
+                sampled_sustained_oscillation_candidate=bool(
+                    crossings>=4 and tail_crossings>=2 and trend!="decreasing"),
+                oscillation_classification="heuristic only; quantization/aliasing possible; no pass threshold",
+                sampled_positive_duration_ms=round(positive_ms,2),
+                sampled_negative_duration_ms=round(negative_ms,2),
+                sampled_positive_error_area_mV_s=round(positive_area,4),
+                sampled_negative_error_area_mV_s=round(negative_area,4),
+                observed_channels_mv=other,
                 observed_duration_s=round(t[-1]-t[0], 4),
                 earliest_frame_delay_s=round(t[0]-start, 4),
                 max_interframe_gap_s=round(max([0]+[v-u for u,v in zip(t,t[1:])]), 4),
@@ -61,6 +96,7 @@ class ConnectedCVTrial:
         self.kind, self.client, self.set_voltage, self.fixture = kind,client,set_voltage,fixture
         self.started = self.since = self.ping = self.last = now
         self.errors, self.gaps = first["diag_errors"], first["diag_discontinuities"]
+        self.errors_final, self.gaps_final = self.errors, self.gaps
         self.previous_seq = first["seq"]
         self.steps = NO_LOAD_STEPS if kind==NO_LOAD else LOAD_STEPS
         self.index, self.samples = 0, []
@@ -121,6 +157,8 @@ class ConnectedCVTrial:
     def observe(self, row, now):
         if self.finished is not None:
             return
+        self.errors_final=row.get("diag_errors",self.errors_final)
+        self.gaps_final=row.get("diag_discontinuities",self.gaps_final)
         if (not row.get("cv_isolated") or not row.get("cv_adc_capable")
                 or row.get("diag_errors")!=self.errors or row.get("diag_discontinuities")!=self.gaps
                 or (row["seq"]-self.previous_seq)%65536 != 1
@@ -180,8 +218,8 @@ class ConnectedCVTrial:
                     step=self.index+1,step_count=len(self.steps),
                     seconds=round(now-self.started,3),commands=self.commands,
                     steps=self.history,crc_errors_initial=self.errors,
-                    crc_errors_final=self.errors,seq_gaps_initial=self.gaps,
-                    seq_gaps_final=self.gaps,
+                    crc_errors_final=self.errors_final,seq_gaps_initial=self.gaps,
+                    seq_gaps_final=self.gaps_final,
                     physical_off_verified=False,psu_power_disconnected=False,
                     adc_continuous=False,oscilloscope_equivalent=False,
                     safety_assessment="NOT a substitute for independent physical cutoff/current limit")
