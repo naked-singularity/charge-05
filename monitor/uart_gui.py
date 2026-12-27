@@ -982,6 +982,12 @@ class Dashboard(QtWidgets.QWidget):
         self.adc_action.setEnabled(available and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
         self.cv_closed_no_load_action.setEnabled(bool(available and r.get('cv_closed_capable')))
         self.cv_closed_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
+        self.cv_closed_no_load_action.setToolTip(
+            'Requires externally qualified hardware, enabled Axon CV gate and matching telemetry'
+            if not r.get('cv_closed_capable') else 'Record closed-loop setpoint response, J2 CLOSED')
+        self.cv_closed_load_action.setToolTip(
+            'Requires reviewed successful no-load trial, qualified physical peak current and single 500 Hz fixture'
+            if not r.get('cv_closed_load_capable') else 'Record 20/50% load steps; physical cutoff required')
         self.test_stop.setEnabled(self.cv_pending)
         # Once connected tests are armed on Axon, ad-hoc manual changes are disabled.
         closed_authorized=bool(r.get('cv_closed_capable') or r.get('cv_closed_load_capable') or
