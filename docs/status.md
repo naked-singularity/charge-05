@@ -1,5 +1,8 @@
 # Current software — bidirectional UART trial (13.12.2026)
 
+**2026-12-27 / CV-A2 connected-loop automation:** Implemented an opt-in, **disabled-by-default** Qt Tests → CV closed loop / No load and Load transient workflow, Axon bridge sequencer with heartbeat/STOP/CRC/sequence guards, raw ADC window telemetry and automatic ZIP reports. [Safety gate and operator procedure](rev.2/analog-cc-cv/closed-loop-tests.md). User reports repaired C10 contact, 70/70 ADC modes completed, V_SET/CV_NEG ~9/10 mV interframe pp at J2 OPEN. **No physical authorization to close J2**: ADR-0064 independent current/output power cutoff and safe startup/reset/host-loss conditions remain unqualified. The `cv-isolated` firmware is unchanged; software test does not de-energize PSU. No physical trial or flash done.
+
+
 **2026-12-26 / feature/analog-cc-cv-az324:** [Current CV-A2 handoff](rev.2/analog-cc-cv/README.md#cv-a2-session-handoff). CV-A2 assembled, J2 open; polarity confirmed per user. Next: [PA2/PA3 ADC sweep](rev.2/cv-adc-acquisition.md), physical ZIP pending. Older software baseline below.
 
 **Isolated AZ324 experiment:** [ADR-0064](decisions/0064-az324-analog-cc-cv-feasibility.md) provides a KiCad ADJ emulator and offline checks on `feature/analog-cc-cv-az324`. The connected analog CC/CV path, firmware and GUI tests are gated on physical inhibit, independent limits and actuator authority. No change to the working Axon/S72 build.
