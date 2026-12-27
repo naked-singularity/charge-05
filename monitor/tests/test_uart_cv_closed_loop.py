@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 base=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(base),str(base/'opi')]
-from cv_closed_loop import ConnectedCVTrial, NO_LOAD, LOAD, describe_step
+from cv_closed_loop import ConnectedCVTrial, NO_LOAD, LOAD, TRANSIENT, LOADED_SETPOINT, describe_step
 from test_uart_diag import extended_frame
 import uart_bridge
 import uart_tui
@@ -137,6 +137,101 @@ class CVAnalysis(unittest.TestCase):
         self.assertFalse(trial.report(.1)['physical_off_verified'])
         trial=ConnectedCVTrial(NO_LOAD,object(),telemetry(0,0),0,lambda _:False)
         self.assertEqual(trial.status,'command write failed')
+
+    def test_repeated_load_switching_and_report_validation(self):
+        fixture=Fixture()
+        trial=ConnectedCVTrial(TRANSIENT,object(),telemetry(1,0),0,lambda _:True,fixture)
+        now=0.0
+        for n in range(2,600):
+            now=round(now+.1,6)
+            trial.ping=now
+            trial.observe(telemetry(n,now),now)
+            if trial.finished is not None:
+                break
+        self.assertEqual(trial.status,'complete')
+        self.assertEqual([s['load_duty_pct'] for s in trial.history],
+                         [0,50,0,50,0,100,0])
+        self.assertEqual(fixture.mask,0)
+        report=trial.report(now)
+        self.assertEqual(report['kind'],TRANSIENT)
+        self.assertFalse(report['physical_off_verified'])
+        self.assertEqual(len(report['steps']),7)
+        self.assertEqual(sum(x['event']=='load_command' for x in report['commands']),6)
+
+    def test_loaded_setpoint_echo_and_pwm_sequence(self):
+        fixture=Fixture()
+        sent=[]
+        trial=ConnectedCVTrial(LOADED_SETPOINT,object(),telemetry(1,0),0,
+                               lambda mv: sent.append(mv) or True,fixture)
+        now=0.0
+        for n in range(2,650):
+            now=round(now+.1,6)
+            trial.ping=now
+            echo=sent[-1] if sent else 12000
+            trial.observe(telemetry(n,now,echo=echo),now)
+            if trial.finished is not None:
+                break
+        self.assertEqual(trial.status,'complete')
+        self.assertEqual(sent,[11000,12000])
+        self.assertEqual([s['target_mv'] for s in trial.history],
+                         [12000,12000,11000,12000,12000])
+        self.assertEqual([s['load_duty_pct'] for s in trial.history],
+                         [0,50,50,50,0])
+        self.assertEqual(fixture.mask,0)
+        self.assertEqual(trial.report(now)['kind'],LOADED_SETPOINT)
+
+    def test_loaded_setpoint_echo_timeout_and_stop(self):
+        fixture=Fixture()
+        trial=ConnectedCVTrial(LOADED_SETPOINT,object(),telemetry(1,0),0,
+                               lambda _:True,fixture)
+        now=0.0
+        for n in range(2,200):
+            now=round(now+.1,6)
+            trial.ping=now
+            trial.observe(telemetry(n,now,echo=12000),now)
+            if trial.expected==11000:
+                break
+        self.assertEqual(trial.expected,11000)
+        for n in range(n+1,n+40):
+            now=round(now+.1,6)
+            trial.ping=now
+            trial.observe(telemetry(n,now,echo=12000),now)
+            if trial.finished is not None:
+                break
+        self.assertIn('echo timeout',trial.status)
+        self.assertEqual(fixture.mask,0)
+        trial=ConnectedCVTrial(TRANSIENT,object(),telemetry(1,0),0,lambda _:True,Fixture())
+        trial.finish('operator STOP',.1)
+        self.assertIn('STOP',trial.status)
+        self.assertFalse(trial.report(.1)['physical_off_verified'])
+
+    def test_new_cv_report_kinds_validate_and_archive(self):
+        for kind in (TRANSIENT,LOADED_SETPOINT):
+            fixture=Fixture()
+            trial=ConnectedCVTrial(kind,object(),telemetry(1,0),0,lambda _:True,fixture)
+            with patch.dict(os.environ,CHARGE05_OBSERVER='1',CHARGE05_DIAG='1'):
+                parse=uart_bridge.make_observer_parser()
+                row,=parse(extended_frame(1,0))
+            row.update(cv_closed_check=trial.report(.1),test_kind=kind,
+                       test_state='RUNNING',event=['TEST_START'])
+            self.assertEqual(uart_tui.validate(json.dumps(row))['test_kind'],kind)
+            with tempfile.TemporaryDirectory() as tmp:
+                folder=Path(tmp)/'session'
+                folder.mkdir()
+                path=folder/'run.jsonl'
+                state=uart_tui.State(path=path)
+                with path.open('wb') as handle:
+                    state.ingest((json.dumps(row)+'\\n').encode(),.1,handle)
+                    trial.finish('operator STOP',.2)
+                    row.update(cv_closed_check=trial.report(.2),test_state='FAILED',
+                               event=['TEST_END'])
+                    state.ingest((json.dumps(row)+'\\n').encode(),.2,handle)
+                archive=export_session(path,Path(tmp)/'capture.zip')
+                with zipfile.ZipFile(archive) as z:
+                    self.assertIsNone(z.testzip())
+                    names=[name for name in z.namelist() if '-cv-closed-' in name]
+                    self.assertEqual(len(names),1)
+                    self.assertEqual(len(z.read(names[0]).splitlines()),2)
 
     @patch.dict(os.environ, CHARGE05_OBSERVER='1', CHARGE05_DIAG='1')
     def test_bridge_capability_default_locked_and_json_zip(self):
