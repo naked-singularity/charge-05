@@ -25,7 +25,9 @@ TEST_NAMES = {"AUTO":"Voltage regulation sweep", "LOAD":"Guided load cycles",
               "PWMTEST":"PWM current acquisition (A/B)", "FEEDBACKTEST":"Passive current feedback",
               "VBATTEST":"Virtual battery charge", "CVADCTEST":"CV J2 open / ADC acquisition and PWM phase",
               "CVCLOSEDNOLOAD":"CV closed loop / No load",
-              "CVCLOSEDLOAD":"CV closed loop / Load transient"}
+              "CVCLOSEDLOAD":"CV closed loop / Load sweep",
+              "CVCLOSEDTRANSIENT":"CV closed loop / Repeated load switching",
+              "CVCLOSEDSETPOINT":"CV closed loop / Setpoint under load"}
 
 
 def stored_number(settings,key,default,cast):
@@ -500,7 +502,10 @@ class Dashboard(QtWidgets.QWidget):
         self.cv_action.setEnabled(False)
         self.cv_closed_no_load_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDNOLOAD'])
         self.cv_closed_load_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDLOAD'])
-        for item in (self.cv_closed_no_load_action,self.cv_closed_load_action):
+        self.cv_closed_transient_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDTRANSIENT'])
+        self.cv_closed_setpoint_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDSETPOINT'])
+        for item in (self.cv_closed_no_load_action,self.cv_closed_load_action,
+                     self.cv_closed_transient_action,self.cv_closed_setpoint_action):
             item.setEnabled(False)
             item.setToolTip('Requires CV-A2 firmware, matching Axon bridge and fresh telemetry')
         self.cv_pending=False
@@ -982,6 +987,8 @@ class Dashboard(QtWidgets.QWidget):
         self.adc_action.setEnabled(available and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
         self.cv_closed_no_load_action.setEnabled(bool(available and r.get('cv_closed_capable')))
         self.cv_closed_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
+        self.cv_closed_transient_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
+        self.cv_closed_setpoint_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.cv_closed_no_load_action.setToolTip(
             'Requires matching CV firmware, Axon bridge and fresh telemetry'
             if not r.get('cv_closed_capable') else 'Record closed-loop setpoint response, J2 CLOSED')
@@ -991,7 +998,7 @@ class Dashboard(QtWidgets.QWidget):
         self.test_stop.setEnabled(self.cv_pending)
         # Once connected tests are armed on Axon, ad-hoc manual changes are disabled.
         closed_authorized=bool(r.get('test_state')=='RUNNING' and
-                               r.get('test_kind') in ('cv_closed_no_load','cv_closed_load'))
+                               r.get('test_kind') in ('cv_closed_no_load','cv_closed_load','cv_closed_transient','cv_closed_loaded_setpoint'))
         self.set_button.setEnabled(bool(cv and live and not busy and not paused and not closed_authorized))
         self.setpoint.setEnabled(bool(cv and live and not busy and not closed_authorized))
         if paused: return
@@ -1325,7 +1332,9 @@ def run_gui(args,path,raw,hold_log=None):
     def cv_start(kind):
         action={'CVADCTEST':window.adc_action,'CVJ2TEST':window.cv_action,
                 'CVCLOSEDNOLOAD':window.cv_closed_no_load_action,
-                'CVCLOSEDLOAD':window.cv_closed_load_action}[kind]
+                'CVCLOSEDLOAD':window.cv_closed_load_action,
+                'CVCLOSEDTRANSIENT':window.cv_closed_transient_action,
+                'CVCLOSEDSETPOINT':window.cv_closed_setpoint_action}[kind]
         window.render()
         if not action.isEnabled(): return
         dialog=QtWidgets.QMessageBox(window)
@@ -1339,6 +1348,14 @@ def run_gui(args,path,raw,hold_log=None):
                            'Do NOT initiate MCU reset/startup cycling: disconnected command retention is unqualified. '
                            'Continuously supervise physical output and use the physical cutoff for abnormal behavior. '
                            'Telemetry ADC has blind intervals; measured peaks are NOT an oscilloscope waveform.')
+        elif kind=='CVCLOSEDTRANSIENT':
+            dialog.setText('J2 CLOSED, CV 12 V: repeated PWM load OFF/50%/OFF/50%/OFF/100%/OFF. '
+                           'Use the qualified PA5 500 Hz fixture and physical cutoff. '
+                           'ADC peaks are diagnostic, not continuous measurements.')
+        elif kind=='CVCLOSEDSETPOINT':
+            dialog.setText('J2 CLOSED: CV 12 V baseline, 50% load, then 11 V and 12 V while loaded, finally OFF. '
+                           'Use the qualified PA5 500 Hz fixture and physical cutoff. '
+                           'STOP commands load OFF but does not disconnect PSU.')
         elif kind=='CVCLOSEDLOAD':
             dialog.setText('CV 12 V load sweep, with '
                            'independent physically verified current/power cutoff and qualified peak load capability. '
@@ -1385,6 +1402,8 @@ def run_gui(args,path,raw,hold_log=None):
         window.adc_action.setEnabled(False)
         window.cv_closed_no_load_action.setEnabled(False)
         window.cv_closed_load_action.setEnabled(False)
+        window.cv_closed_transient_action.setEnabled(False)
+        window.cv_closed_setpoint_action.setEnabled(False)
         window.test_stop.setEnabled(window.cv_pending)
     def finish_cv_report(check):
         window.cv_pending=False
@@ -1397,6 +1416,8 @@ def run_gui(args,path,raw,hold_log=None):
     window.adc_action.triggered.connect(lambda:cv_start('CVADCTEST'))
     window.cv_closed_no_load_action.triggered.connect(lambda:cv_start('CVCLOSEDNOLOAD'))
     window.cv_closed_load_action.triggered.connect(lambda:cv_start('CVCLOSEDLOAD'))
+    window.cv_closed_transient_action.triggered.connect(lambda:cv_start('CVCLOSEDTRANSIENT'))
+    window.cv_closed_setpoint_action.triggered.connect(lambda:cv_start('CVCLOSEDSETPOINT'))
     window.test_stop.triggered.connect(lambda:send('STOP'))
     for kind,action in actions.items():
         action.triggered.connect(lambda checked=False,k=kind:send(k))
