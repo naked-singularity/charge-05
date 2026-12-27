@@ -171,14 +171,41 @@ class ConnectedCVTrial:
     def observe(self, row, now):
         if self.finished is not None:
             return
-        self.errors_final=row.get("diag_errors",self.errors_final)
-        self.gaps_final=row.get("diag_discontinuities",self.gaps_final)
-        if (not row.get("cv_isolated") or not row.get("cv_adc_capable")
-                or row.get("diag_errors")!=self.errors or row.get("diag_discontinuities")!=self.gaps
-                or (row["seq"]-self.previous_seq)%65536 != 1
-                or now-self.last>MAX_GAP_S):
+        seq_delta = (row["seq"]-self.previous_seq)%65536
+        crc_delta = row.get("diag_errors", self.errors_final)-self.errors_final
+        gap_delta = row.get("diag_discontinuities", self.gaps_final)-self.gaps_final
+        bad = (not row.get("cv_isolated") or not row.get("cv_adc_capable")
+               or row.get("diag_errors")!=self.errors
+               or row.get("diag_discontinuities")!=self.gaps
+               or seq_delta != 1 or now-self.last>MAX_GAP_S)
+        if bad:
+            self.errors_final=row.get("diag_errors",self.errors_final)
+            self.gaps_final=row.get("diag_discontinuities",self.gaps_final)
+            # Capture the first failing frame before aborting. Do not relax
+            # CRC/sequence/heartbeat protection or infer physical load state.
+            recent_load = next((event for event in reversed(self.commands)
+                                if event["event"]=="load_command"), None)
+            self.event(now, "telemetry_failure_diagnostic",
+                       previous_seq=self.previous_seq, received_seq=row["seq"],
+                       seq_delta=seq_delta, crc_errors_delta=crc_delta,
+                       discontinuities_delta=gap_delta,
+                       crc_errors_total=row.get("diag_errors"),
+                       discontinuities_total=row.get("diag_discontinuities"),
+                       interframe_gap_s=round(now-self.last, 6),
+                       cv_isolated=row.get("cv_isolated"),
+                       cv_adc_capable=row.get("cv_adc_capable"),
+                       requested_load_pct=(recent_load or {}).get("duty_pct"),
+                       seconds_since_load_command=(round(now-recent_load["t_bridge_s"], 6)
+                                                   if recent_load else None),
+                       reported_load_pct=row.get("load_pct"),
+                       psu_mv=row.get("psu_mv"), psu_min_mv=row.get("psu_min_mv"),
+                       psu_max_mv=row.get("psu_max_mv"),
+                       vdd_mv=row.get("vdd_mv"),
+                       note="bridge receive timing; not ADC aperture or proof of PWM conduction")
             self.finish("telemetry/CRC/sequence discontinuity",now)
             return
+        self.errors_final=row.get("diag_errors",self.errors_final)
+        self.gaps_final=row.get("diag_discontinuities",self.gaps_final)
         self.previous_seq, self.last = row["seq"], now
         if self.kind!=NO_LOAD and (self.fixture is None or self.fixture.failed or self.fixture.closed):
             self.finish("load fixture unavailable",now)
