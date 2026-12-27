@@ -130,6 +130,7 @@ class CVAnalysis(unittest.TestCase):
         row,=parse(extended_frame(1,0))
         row['cv_closed_capable']=False
         row['cv_closed_load_capable']=False
+        row['bridge_monotonic_s']=0.0
         self.assertFalse(uart_tui.validate(json.dumps(row))['cv_closed_capable'])
         row.update(cv_closed_capable=True,cv_closed_load_capable=False,
                    bridge_monotonic_s=1.0)
