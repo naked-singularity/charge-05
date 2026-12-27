@@ -124,9 +124,9 @@ def make_observer_parser():
                 if adc_fields is not None:
                     m,low,high,total,*pairs=adc_fields
                     codes,ticks=pairs[::2],pairs[1::2]
-                    if (not 0<=m<70 or len(codes)!=8 or max(codes)>1023 or max(ticks)>4095
+                    if (not 0<=m<86 or len(codes)!=8 or max(codes)>1023 or max(ticks)>4095
                             or (low,high,total)!=(min(codes),max(codes),sum(codes))
-                            or (m>=54 and any(t//512!=(m-54)%8 or t%512>=128 for t in ticks))):
+                            or (m>=54 and any(t//512!=((m-70) if m>=70 else (m-54))%8 or t%512>=128 for t in ticks))):
                         errors+=1
                         continue
                     if m<54:
@@ -137,10 +137,11 @@ def make_observer_parser():
                         discard=(0,1,3)[cfg%3]
                         phase=None
                     else:
-                        ch=prev=2
-                        sample=0 if m<62 else 12
+                        ch=prev=3 if m>=70 else 2
+                        offset=m-70 if m>=70 else m-54
+                        sample=0 if offset<8 else 12
                         discard=0
-                        phase=(m-54)%8
+                        phase=offset%8
                     extra.update(cv_adc_capable=True, cv_adc=dict(mode=m,channel=ch,previous=prev,
                         sample_cycles=sample,discard=discard,phase_bin=phase,
                         codes=codes,trigger_ticks=ticks,min_adc=low,max_adc=high,sum_adc=total,
@@ -198,7 +199,7 @@ class CVADCTrial:
         self.base.append((now,row['vset_mv'],row['neg_mv'],row['psu_mv'],row['vdd_mv']))
         self.wire_bytes+=len(row['wire'])+1
         if now-self.start>=32:
-            self.finish('complete' if len(self.modes)==70 and min(map(len,self.modes.values()))>=3
+            self.finish('complete' if len(self.modes) in (70,86) and min(map(len,self.modes.values()))>=3
                         else 'incomplete sweep',now)
 
     def report(self, now):
@@ -230,11 +231,11 @@ class CVADCTrial:
         result['modes']=modes
         by_mode={m['mode']:m for m in modes}
         result['phase_profiles']=[]
-        for start in (54,62):
+        for start in (54,62,70,78):
             bins=[by_mode[m] for m in range(start,start+8) if m in by_mode]
             if bins:
                 means=[m['burst_means_mv']['mean'] for m in bins]
-                result['phase_profiles'].append(dict(sample_cycles=bins[0]['sample_cycles'],
+                result['phase_profiles'].append(dict(channel=bins[0]['channel'],sample_cycles=bins[0]['sample_cycles'],
                     bins=[dict(phase_bin=m['phase_bin'],mean_mv=m['burst_means_mv']['mean'],
                                bursts=m['bursts']) for m in bins],
                     phase_mean_pp_mv=max(means)-min(means),complete=len(bins)==8))
