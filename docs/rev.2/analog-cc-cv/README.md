@@ -1,5 +1,10 @@
 # AZ324 analog CC/CV — design gate and isolated ADJ emulator
 
+## 2026-12-27 — connected CV automation software handoff
+
+[Connected J2-closed CV No load / Load transient tests](closed-loop-tests.md) are implemented as **opt-in software only** with default-disabled Qt actions and Axon bridge authorization flags. The user's corrected C10 open-contact fault and completed 70-mode ADC qualification are recorded in [CV ADC acquisition](../cv-adc-acquisition.md); do not repeat the sweep. The connected trials remain hardware-blocked by ADR-0064: independent physical output cutoff/limit and reset/startup/loss-of-control characterization are not yet proven. Do **not** close J2 based on software completion. No hardware release, physical connected test, or firmware upload has been performed here. The former open-J2 procedure below remains historical, not an authorization to connect J2.
+
+
 ## CV-A2 session handoff
 
 2026-12-26 · feature/analog-cc-cv-az324 · Read first. This supersedes older assembly/test plans below, not ADR-0064 connected-loop prerequisites.
