@@ -722,6 +722,39 @@ class GUI(unittest.TestCase):
         self.assertEqual(s.total,2)
         self.assertEqual(s.invalid,1)
 
+
+    def test_cv_connected_menu_requires_bridge_gate_and_no_load_release(self):
+        import os
+        from test_uart_diag import extended_frame
+        from uart_bridge import make_observer_parser
+        with patch.dict(os.environ,CHARGE05_OBSERVER='1',CHARGE05_DIAG='1'), tempfile.TemporaryDirectory() as d:
+            state=LiveState(path=Path(d)/'raw.jsonl')
+            state.connected=True
+            args=SimpleNamespace(host='127.0.0.1',port=8765,snapshots=False)
+            w=Dashboard(args,state,Path(d)/'raw.jsonl',settings=self.settings)
+            try:
+                self.assertFalse(w.cv_closed_no_load_action.isEnabled())
+                self.assertFalse(w.cv_closed_load_action.isEnabled())
+                parse=make_observer_parser()
+                r,=parse(extended_frame(1,0))
+                r.update(load_ready=False,load_pwm=False,load_pct=0,bridge_monotonic_s=0,
+                         cv_closed_capable=True,cv_closed_load_capable=False)
+                state.accept(r,time.monotonic())
+                w.render()
+                self.assertTrue(w.cv_closed_no_load_action.isEnabled())
+                self.assertFalse(w.cv_closed_load_action.isEnabled())
+                self.assertFalse(w.set_button.isEnabled())
+                self.assertFalse(w.cv_action.isEnabled())
+                r['cv_closed_load_capable']=True
+                w.render()
+                self.assertTrue(w.cv_closed_load_action.isEnabled())
+                w.cv_pending=True
+                w.render()
+                self.assertFalse(w.cv_closed_load_action.isEnabled())
+                self.assertTrue(w.test_stop.isEnabled())
+            finally:
+                w.close()
+
     def test_cv_adc_menu_capability(self):
         from test_uart_diag import extended_frame
         from uart_bridge import make_observer_parser
