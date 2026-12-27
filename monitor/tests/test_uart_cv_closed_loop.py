@@ -60,6 +60,8 @@ class CVAnalysis(unittest.TestCase):
         self.assertEqual(m['raw_adc_window_min'],401)
         self.assertIn('heuristic',m['oscillation_classification'])
         self.assertIn('vset_mv',m['observed_channels_mv'])
+        self.assertEqual(m['observed_channels_mv']['vset_mv']['final_2s_median'],2170)
+        self.assertEqual(m['observed_channels_mv']['vset_mv']['final_2s_range'],[2170,2170])
 
     def test_no_load_sequence_all_setpoints_and_acks(self):
         sent=[]
