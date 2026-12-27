@@ -215,7 +215,7 @@ class ConnectedCVTrial:
         if self.terminal_report is not None:
             return self.terminal_report
         result=dict(kind=self.kind,run_id=self.started,status=self.status,
-                    step=self.index+1,step_count=len(self.steps),
+                    step=min(self.index+1,len(self.steps)),step_count=len(self.steps),
                     seconds=round(now-self.started,3),commands=self.commands,
                     steps=self.history,crc_errors_initial=self.errors,
                     crc_errors_final=self.errors_final,seq_gaps_initial=self.gaps,
