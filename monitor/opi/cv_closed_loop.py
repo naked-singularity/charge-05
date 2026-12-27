@@ -70,7 +70,11 @@ class ConnectedCVTrial:
         self.terminal_report = None
         self.ack_time = None
         self.expected = 12000
-        self.command_voltage(12000, now, "start")
+        if kind==NO_LOAD:
+            self.command_voltage(12000, now, "start")
+        else:
+            self.event(now,"baseline",target_mv=12000,assumed_echo=first.get("echo_mv"))
+            self.ack_time=now
 
     def event(self, now, name, **kw):
         self.commands.append(dict(t_bridge_s=round(now,6), elapsed_s=round(now-self.started,6),
