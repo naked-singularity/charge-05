@@ -1,5 +1,7 @@
 # Проверки Rev.2
 
+- 27.12 CV-A2 load sweep update: user reports stable manual load to 100% at 12 V with approximately 300–400 mV droop at 100%; no new physical automated test has been performed. Host regression verifies the 0/20/50/75/100/0 sequence and that one ADC-window peak is logged while sustained mean-voltage excess stops the run. Loaded setpoint and PWM/static comparison scenarios remain open.
+
 AZ324 feature only: [isolated ADJ model and fixture](rev.2/analog-cc-cv/README.md). Local KiCad 10.0.9: zero ERC violations and 14 independently checked nets; ngspice 47: four cases including the intentionally insufficient gate-swing case. Existing S72 and UART C host tests, 158 Python UART tests, 18 Qt smoke tests and `s72-uart` AVR build (3962 B flash, 76 B static RAM) passed. No hardware execution or connected analog runtime.
 
 До миграции: [история проверок](https://github.com/naked-singularity/charge-05/tree/0eaacf4365ff0bde73ea36ea7477c1a54eff1cde/docs/validation.md). CI 48928107082 прошёл S72 host/AVR и UART/PTY/TCP tests. После миграции эти результаты не являются проверкой нового HEAD. Результаты актуальных запусков ниже.

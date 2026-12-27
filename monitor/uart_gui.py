@@ -502,7 +502,7 @@ class Dashboard(QtWidgets.QWidget):
         self.cv_closed_load_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDLOAD'])
         for item in (self.cv_closed_no_load_action,self.cv_closed_load_action):
             item.setEnabled(False)
-            item.setToolTip('Requires hardware release, CV-A2 firmware, matching Axon bridge and fresh telemetry')
+            item.setToolTip('Requires CV-A2 firmware, matching Axon bridge and fresh telemetry')
         self.cv_pending=False
         self.cv_kind=None
         self.tests_menu.addSeparator()
@@ -978,20 +978,19 @@ class Dashboard(QtWidgets.QWidget):
         self.cv_mode=bool(cv)
         busy=self.cv_pending or r.get('test_state')=='RUNNING' or r.get('cv_check',{}).get('status')=='running'
         available=bool(cv and live and not paused and 'echo_mv' in r and self.path and not busy and not self.archive_job and not r.get('load_pct'))
-        self.cv_action.setEnabled(available and not r.get('cv_closed_capable'))
-        self.adc_action.setEnabled(available and not r.get('cv_closed_capable')
-                                   and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
+        self.cv_action.setEnabled(available)
+        self.adc_action.setEnabled(available and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
         self.cv_closed_no_load_action.setEnabled(bool(available and r.get('cv_closed_capable')))
         self.cv_closed_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.cv_closed_no_load_action.setToolTip(
-            'Requires externally qualified hardware, enabled Axon CV gate and matching telemetry'
+            'Requires matching CV firmware, Axon bridge and fresh telemetry'
             if not r.get('cv_closed_capable') else 'Record closed-loop setpoint response, J2 CLOSED')
         self.cv_closed_load_action.setToolTip(
-            'Requires reviewed successful no-load trial, qualified physical peak current and single 500 Hz fixture'
-            if not r.get('cv_closed_load_capable') else 'Record 20/50% load steps; physical cutoff required')
+            'Requires fresh CV telemetry and a working single 500 Hz load fixture'
+            if not r.get('cv_closed_load_capable') else 'Record 0/20/50/75/100/0% load steps; physical cutoff required')
         self.test_stop.setEnabled(self.cv_pending)
         # Once connected tests are armed on Axon, ad-hoc manual changes are disabled.
-        closed_authorized=bool(r.get('cv_closed_capable') or r.get('cv_closed_load_capable') or
+        closed_authorized=bool(r.get('test_state')=='RUNNING' and
                                r.get('test_kind') in ('cv_closed_no_load','cv_closed_load'))
         self.set_button.setEnabled(bool(cv and live and not busy and not paused and not closed_authorized))
         self.setpoint.setEnabled(bool(cv and live and not busy and not closed_authorized))
@@ -1335,17 +1334,17 @@ def run_gui(args,path,raw,hold_log=None):
             dialog.setText('Connected CV measurement, J2 CLOSED, no load. PRECONDITION: independently verified physical '
                            'PSU power cutoff, physical output current/power limit, original OVP, fuse, control loss/reset '
                            'response and safe initial actuator state. Software STOP and watchdog cannot cut PSU power. '
-                           'No battery or inverter. Start only after externally qualified hardware authorization is '
-                           'configured on Axon. The test records 12 V baseline then 11 → 13 → 12 V, approximately 33–40 s. '
+                           'No battery or inverter. '
+                           'The test records 12 V baseline then 11 → 13 → 12 V, approximately 33–40 s. '
                            'Do NOT initiate MCU reset/startup cycling: disconnected command retention is unqualified. '
                            'Continuously supervise physical output and use the physical cutoff for abnormal behavior. '
                            'Telemetry ADC has blind intervals; measured peaks are NOT an oscilloscope waveform.')
         elif kind=='CVCLOSEDLOAD':
-            dialog.setText('CV 12 V load transient: only after a successful reviewed closed-loop NO-LOAD ZIP, with '
+            dialog.setText('CV 12 V load sweep, with '
                            'independent physically verified current/power cutoff and qualified peak load capability. '
                            'J2 CLOSED; one existing fused 500 Hz PA5 PWM0 heating load, initially physically connected '
-                           'but electrically OFF. Automatic duty sequence OFF → 20% → OFF → 50% → OFF, '
-                           'about 35–45 s. Confirm physical switching and that even instantaneous full-on current '
+                           'but electrically OFF. Automatic duty sequence OFF → 20% → 50% → 75% → 100% → OFF, '
+                           'about 42–50 s. Confirm physical switching and that even instantaneous full-on current '
                            'is within hardware rating. No battery or inverter. STOP requests load OFF but does NOT '
                            'de-energize PSU. If response is unsafe, use physical PSU cutoff, not the GUI alone. '
                            'ADC min/max are sampled in short windows with blind gaps.')

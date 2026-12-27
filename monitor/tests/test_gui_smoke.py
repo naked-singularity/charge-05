@@ -723,7 +723,7 @@ class GUI(unittest.TestCase):
         self.assertEqual(s.invalid,1)
 
 
-    def test_cv_connected_menu_requires_bridge_gate_and_no_load_release(self):
+    def test_cv_connected_menu_uses_bridge_capabilities(self):
         import os
         from test_uart_diag import extended_frame
         from uart_bridge import make_observer_parser
@@ -743,8 +743,8 @@ class GUI(unittest.TestCase):
                 w.render()
                 self.assertTrue(w.cv_closed_no_load_action.isEnabled())
                 self.assertFalse(w.cv_closed_load_action.isEnabled())
-                self.assertFalse(w.set_button.isEnabled())
-                self.assertFalse(w.cv_action.isEnabled())
+                self.assertTrue(w.set_button.isEnabled())
+                self.assertTrue(w.cv_action.isEnabled())
                 r['cv_closed_load_capable']=True
                 w.render()
                 self.assertTrue(w.cv_closed_load_action.isEnabled())

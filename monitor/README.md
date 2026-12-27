@@ -2,9 +2,9 @@
 
 ## CV-A2: connected loop tests (2026-12-27)
 
-The Tests menu now includes `CV closed loop / No load` and `CV closed loop / Load transient`. **These actions are intentionally locked by default**: current hardware does not satisfy the independent cutoff, current limit, startup/reset and link-loss prerequisites of ADR-0064. Never close J2 merely because the software actions exist. See [full test procedure and caveats](../docs/rev.2/analog-cc-cv/closed-loop-tests.md).
+The Tests menu includes `CV closed loop / No load` and `CV closed loop / Load transient`. The latter sweeps 0/20/50/75/100/0% with a compatible 500 Hz fixture. Fresh compatible telemetry and a working fixture are required. STOP requests load OFF; it does not disconnect the PSU. See [test procedure and measurement limitations](../docs/rev.2/analog-cc-cv/closed-loop-tests.md).
 
-After a distinct hardware qualification and authorization, the Axon bridge supports opt-in `CHARGE05_CV_CONNECTED_APPROVED=1` for no-load and additional `CHARGE05_CV_LOAD_APPROVED=1` plus a separately enabled qualified single PA5 PWM0/500 Hz load fixture for the load test. The second action requires a successfully completed no-load run in the same running bridge process; **review its ZIP before requesting load**. The bridge and `cv-isolated` firmware do not provide independent physical protection and STOP does not turn off the PSU.
+Connected tests do not require approval environment variables or a previous no-load run. The load fixture must be configured and available. Window peaks of 14.7 V or more are logged; a sustained mean at or above 14.7 V for 0.5 s ends the trial. The bridge does not turn off the PSU.
 
 Both tests reuse standard Qt client heartbeat, CSV-like MCU diagnostic telemetry, frame checks, new recording sessions, reports, raw JSONL and automatic ZIP export. They describe sampled extrema, observed timing, steps and uncertainty; they cannot replace an oscilloscope, certify instantaneous peak current, or prove safety of reset/power-on.
 

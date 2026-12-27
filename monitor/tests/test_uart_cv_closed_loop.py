@@ -38,6 +38,8 @@ class Fixture:
         self.closed=self.failed=False
         self.commands=[]
         self.fail=fail
+    def set_virtual(self,duty):
+        self.set(3 if duty else 0, duty)
     def set(self,mask,duty=100):
         self.commands.append((mask,duty))
         if self.fail:
@@ -97,12 +99,24 @@ class CVAnalysis(unittest.TestCase):
             if trial.finished is not None:
                 break
         self.assertEqual(trial.status,'complete')
-        self.assertEqual(len(trial.history),5)
-        self.assertEqual([s['load_duty_pct'] for s in trial.history],[0,20,0,50,0])
+        self.assertEqual(len(trial.history),6)
+        self.assertEqual([s['load_duty_pct'] for s in trial.history],[0,20,50,75,100,0])
         self.assertIn((3,20),fixture.commands)
         self.assertIn((3,50),fixture.commands)
+        self.assertIn((3,75),fixture.commands)
+        self.assertIn((3,100),fixture.commands)
         self.assertEqual(fixture.mask,0)
         self.assertIn('load_off_command',[x['event'] for x in trial.commands])
+
+    def test_window_peak_recorded_and_sustained_mean_stops(self):
+        trial=ConnectedCVTrial(NO_LOAD,object(),telemetry(0,0),0,lambda _:True)
+        trial.observe(telemetry(1,.1,psu_max_mv=14710,psu_mv=12035),.1)
+        self.assertIsNone(trial.finished)
+        self.assertEqual(trial.commands[-1]['event'],'adc_window_peak')
+        for n in range(2,9):
+            now=n/10
+            trial.observe(telemetry(n,now,psu_mv=14800,psu_max_mv=14820),now)
+        self.assertIn('sustained',trial.status)
 
     def test_crc_seq_gap_timeout_stop_and_fixture_failure(self):
         trial=ConnectedCVTrial(NO_LOAD,object(),telemetry(0,0),0,lambda _:True)

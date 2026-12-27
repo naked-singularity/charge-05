@@ -8,8 +8,8 @@ from statistics import median
 NO_LOAD = "cv_closed_no_load"
 LOAD = "cv_closed_load"
 NO_LOAD_STEPS = [(12000, 8.0), (11000, 8.0), (13000, 8.0), (12000, 8.0)]
-# One qualified single PWM0 load; 20% then 50%, with OFF recovery.
-LOAD_STEPS = [(0, 6.0), (20, 7.0), (0, 7.0), (50, 7.0), (0, 7.0)]
+# Single PWM0 load, including the intermediate 75% duty and final recovery.
+LOAD_STEPS = [(0, 6.0), (20, 7.0), (50, 7.0), (75, 7.0), (100, 7.0), (0, 7.0)]
 MAX_GAP_S = 0.5
 
 
@@ -105,6 +105,7 @@ class ConnectedCVTrial:
         self.announced_start = self.announced_end = False
         self.terminal_report = None
         self.ack_time = None
+        self.overvoltage_since = None
         self.expected = 12000
         if kind==NO_LOAD:
             self.command_voltage(12000, now, "start")
@@ -147,7 +148,7 @@ class ConnectedCVTrial:
             return self.command_voltage(step[0],now,"step")
         value = step[0]
         try:
-            self.fixture.set(3 if value else 0, value)
+            self.fixture.set_virtual(value)
         except (OSError,RuntimeError,ValueError) as exc:
             self.finish("load command failed: "+str(exc),now)
             return False
@@ -177,11 +178,20 @@ class ConnectedCVTrial:
             self.ack_time=now
             self.event(now,"echo_confirmed",target_mv=self.expected,
                        firmware_echo_only=True,physical_response_confirmed=False)
-        # The already accepted diagnostic voltage excursion guard; independent
-        # hardware protection is mandatory, software cannot catch narrow peaks.
-        if row["psu_max_mv"]>=14700:
-            self.finish("existing 14.7 V diagnostic excursion guard",now)
-            return
+        # Record isolated ADC-window peaks without treating one sample as a
+        # sustained output excursion. Keep a sustained mean-voltage stop; this
+        # is a diagnostic guard, not the PSU's independent OVP.
+        if row["psu_max_mv"] >= 14700:
+            self.event(now, "adc_window_peak", peak_mv=row["psu_max_mv"],
+                       mean_mv=row["psu_mv"])
+        if row["psu_mv"] >= 14700:
+            if self.overvoltage_since is None:
+                self.overvoltage_since = now
+            elif now - self.overvoltage_since >= 0.5:
+                self.finish("sustained 14.7 V mean-voltage guard", now)
+                return
+        else:
+            self.overvoltage_since = None
         self.samples.append(dict(row))
         duration=self.steps[self.index][1]
         if now-self.ack_time<duration:

@@ -328,10 +328,6 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     cvtest={}
     adc_trial=None
     cv_trial=None
-    cv_no_load_complete=False
-    # Explicit operator hardware authorization; never a physical safety interlock.
-    cv_connected_enabled=os.getenv('CHARGE05_CV_CONNECTED_APPROVED')=='1'
-    cv_load_enabled=os.getenv('CHARGE05_CV_LOAD_APPROVED')=='1'
     row={}
     cv_plan=[12000,10000,14400,None,None,12000]
     def finish_cv(reason):
@@ -404,7 +400,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
         if owner is not None and (now>=deadline or now-ping>=1 or now-sample>=0.5 or not valid):
             off()
     def control(conn,line,now):
-        nonlocal owner,deadline,ping,duty,adc_trial,cv_trial,cv_no_load_complete
+        nonlocal owner,deadline,ping,duty,adc_trial,cv_trial
         guard(now)
         if cv_trial is not None and cv_trial.client is not None:
             if line in (b'STOP',b'FIXTURE OFF'):
@@ -413,12 +409,12 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             elif line==b'PING' and conn is cv_trial.client:
                 cv_trial.ping=now
             return  # Exclusive ownership; never accept ad-hoc CV/load commands.
-        connected_ready=(cv_connected_enabled and cv_link and valid and now-sample<0.5
+        connected_ready=(cv_link and valid and now-sample<0.5
                          and not cvtest.get('client') and adc_trial is None
                          and owner is None and not duty and row.get('cv_adc_capable')
                          and row.get('echo_mv')==12000
                          and (fixture is None or fixture.mask==OFF and fixture.duty==0))
-        loaded_ready=(cv_load_enabled and cv_no_load_complete and fixture is not None
+        loaded_ready=(fixture is not None
                       and fixture.single and not fixture.failed and not fixture.closed
                       and getattr(fixture.pwm,'hz',None)==500)
         if line in (b'CVCLOSEDNOLOAD',b'CVCLOSEDLOAD'):
@@ -426,7 +422,6 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                 kind=CV_NO_LOAD if line==b'CVCLOSEDNOLOAD' else CV_LOAD
                 cv_trial=ConnectedCVTrial(kind,conn,row,now,cv_send,
                                            fixture if kind==CV_LOAD else None)
-                if kind==CV_NO_LOAD: cv_no_load_complete=False
             return
         if adc_trial is not None and adc_trial.client is not None:
             if line in (b'STOP',b'FIXTURE OFF'):
@@ -439,14 +434,14 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                 and not cvtest.get('client') and owner is None and not duty
                 and row.get('cv_adc_capable') and row.get('echo_mv')==12000):
             adc_trial=CVADCTrial(conn,row,now)
-        elif line==b'CVJ2TEST' and not cv_connected_enabled and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
+        elif line==b'CVJ2TEST' and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
             cvtest.clear()
             cvtest.update(client=conn,start=now,index=0,samples=[],results=[],status='running',errors=row['diag_errors'],gaps=row['diag_discontinuities'])
             control(conn,b'CV 12000',now)
         elif line in (b'STOP',b'FIXTURE OFF'):
             if cvtest.get('client') is not None: finish_cv('stopped')
             off()
-        elif cv_link and not cv_connected_enabled and line.startswith(b'CV ') and line[3:].isdigit() and len(line)<=8:
+        elif cv_link and line.startswith(b'CV ') and line[3:].isdigit() and len(line)<=8:
             cv_send(int(line[3:]))
         elif line==b'PING' and conn is owner:
             ping=now
@@ -521,7 +516,6 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                         if cv_trial.finished is not None and not cv_trial.announced_end:
                                             row['event'].append('TEST_END')
                                             cv_trial.announced_end=True
-                                            cv_no_load_complete=(cv_trial.kind==CV_NO_LOAD and cv_trial.status=='complete')
                                     else:
                                         cv_trial=None
                                 if adc_trial is not None:
@@ -544,12 +538,12 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                        and stamp-sample<0.5 and 8000<=row['psu_mv'])
                                 seq,sample=row['seq'],stamp
                                 guard(stamp)
-                                ready_cv=bool(cv_connected_enabled and cv_link and valid and row.get('cv_adc_capable')
+                                ready_cv=bool(cv_link and valid and row.get('cv_adc_capable')
                                               and row.get('echo_mv')==12000 and owner is None and not duty
                                               and adc_trial is None and not cvtest.get('client')
                                               and (cv_trial is None or cv_trial.client is None)
                                               and (fixture is None or fixture.mask==OFF and fixture.duty==0))
-                                ready_load=bool(ready_cv and cv_load_enabled and cv_no_load_complete
+                                ready_load=bool(ready_cv
                                                 and fixture is not None and fixture.single
                                                 and not fixture.closed and not fixture.failed
                                                 and getattr(fixture.pwm,'hz',None)==500)
