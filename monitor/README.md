@@ -98,3 +98,15 @@ J2 physically open, unloaded fused PSU and independent cutoff; no battery or
 inverter. Tests menu, 2 s settle + 30 s passive capture, 70 ADC configurations.
 STOP holds PWM and does not disconnect PSU. Raw wire/ADC samples and summary
 are included in automatic ZIP. See [diagnostic procedure](../docs/rev.2/cv-adc-acquisition.md).
+
+## CV-A2 passive comparisons and offline headroom
+
+**Tests → CV J2 open / Passive load sweep** and **Tests → CV J2 open / Passive repeated switching** use the same Axon 500 Hz PWM fixture and reports as the J2-closed trials. The GUI confirmation is an operator declaration: software cannot sense J2. Power down and physically verify J2 OPEN before energizing. Independently qualify load/current, OVP, physical cutoff and initial output; never connect a battery/inverter. STOP commands load OFF but does not disconnect PSU. Update Axon bridge and Qt together. The tests cannot prove absence of short peaks; compare ADC windows and UART faults with the connected run only under documented conditions.
+
+Offline analysis of an existing no-load CV capture (no hardware commands):
+
+```sh
+python3 monitor/scripts/analyze_cv_capture.py path/to/session.zip --output cv-headroom.json
+```
+
+This reports 13 V tracking shortfall and the available channel medians, not proven actuator saturation. For the 64-conversion PA7 min/max windows there are blind intervals; no continuous raw-ADC mode is claimed.

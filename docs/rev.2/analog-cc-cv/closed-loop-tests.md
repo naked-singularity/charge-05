@@ -66,3 +66,5 @@ Qt Tests adds **CV J2 open / Passive load sweep** and **CV J2 open / Passive rep
 The no-load CV report now includes `headroom_analysis`: per-stage target, measured median, error and channel summaries, plus 13 V shortfall. This is descriptive only; without independent measurement of analog rail/actuator it cannot prove saturation. It reuses existing no-load data; no extra energized headroom sweep is necessary.
 
 The existing 64-conversion ADC windows are **not** continuous raw PA7 samples. A new firmware raw streaming mode is not claimed here; a genuinely continuous, pre/post-trigger capture would require a separately versioned firmware/UART protocol and host parser, and an independent oscilloscope remains necessary for waveform proof.
+
+For existing ZIP archives, run `python3 monitor/scripts/analyze_cv_capture.py capture.zip --output cv-headroom.json`. This is read-only and uses the existing `cv_closed_check.steps` reports; no need to repeat the 13 V plateau.
