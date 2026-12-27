@@ -735,6 +735,8 @@ class GUI(unittest.TestCase):
             try:
                 self.assertFalse(w.cv_closed_no_load_action.isEnabled())
                 self.assertFalse(w.cv_closed_load_action.isEnabled())
+                self.assertFalse(w.cv_closed_transient_action.isEnabled())
+                self.assertFalse(w.cv_closed_setpoint_action.isEnabled())
                 parse=make_observer_parser()
                 r,=parse(extended_frame(1,0))
                 r.update(load_ready=False,load_pwm=False,load_pct=0,bridge_monotonic_s=0,
@@ -748,9 +750,13 @@ class GUI(unittest.TestCase):
                 r['cv_closed_load_capable']=True
                 w.render()
                 self.assertTrue(w.cv_closed_load_action.isEnabled())
+                self.assertTrue(w.cv_closed_transient_action.isEnabled())
+                self.assertTrue(w.cv_closed_setpoint_action.isEnabled())
                 w.cv_pending=True
                 w.render()
                 self.assertFalse(w.cv_closed_load_action.isEnabled())
+                self.assertFalse(w.cv_closed_transient_action.isEnabled())
+                self.assertFalse(w.cv_closed_setpoint_action.isEnabled())
                 self.assertTrue(w.test_stop.isEnabled())
             finally:
                 w.close()
