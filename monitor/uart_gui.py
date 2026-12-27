@@ -1004,10 +1004,10 @@ class Dashboard(QtWidgets.QWidget):
             self.setpoint.setToolTip('Isolated RC equivalent; PWM saturates at VDD × 183/55')
             list(self.captions.values())[13].setText('VDD estimated')
         if cv and 'echo_mv' in r:
-            self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_adc_check',r.get('cv_check',{})).get('status','')}")
+            self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_closed_check',r.get('cv_adc_check',r.get('cv_check',{}))).get('status','')}")
         elif cv:
             self.setWindowTitle(f"Charge-05 | CV J2 open | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
-        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')
