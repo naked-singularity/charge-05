@@ -70,3 +70,4 @@
 - [13.12 — Rpar220k, две ленты: динамика и штатная остановка по мощности](2026-12-13-s72-220k-two-strip-power-limit.md)
 
 - [13.12 — Rpar220k, длительная выдержка двух лент и промежуточный итог FB](2026-12-13-s72-220k-thermal-dwell.md)
+\n- [27.12 — CV-A2: J2 OPEN/CLOSED, PWM-нагрузка и сбои UART](2026-12-27-cv-a2-j2-open-closed-pwm-uart-comparison.md)\n
