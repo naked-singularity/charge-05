@@ -38,6 +38,15 @@ Important: diagnostic `./monitor/run diag` deployment currently sets the observe
 - 64 consecutive PA7 samples per transmitted frame, and eight extra PA2/PA3 samples at rotating PWM phases, provide useful extrema but **not continuous coverage**. The time of ADC aperture and bridge receipt differ; PWM tick is a trigger proxy, not oscilloscope timing; unsampled spikes and fast rings remain invisible. Reports must preserve uncertainty rather than assign fabricated precision.
 - No ADC sweep repeat, no autonomous physical test, reset or load operation by the agent.
 
+## Additional automated scenarios (2026-12-27)
+
+The Qt Tests menu and Axon bridge now provide separate commands `CVCLOSEDTRANSIENT` and `CVCLOSEDSETPOINT`, in addition to the existing no-load and 0/20/50/75/100/0% sweep. All require the existing fresh compatible CV telemetry, J2-closed setup, idle load and the same 500 Hz single PA5 fixture; no new administrative approval flag or same-process pretest is introduced.
+
+- **Repeated load switching:** 12 V held constant; PWM duty 0% 4 s, 50% 3 s, 0% 4 s, 50% 3 s, 0% 4 s, 100% 3 s, 0% 5 s. This is a scripted diagnostic, not a proof of safe cold inrush or peak current.
+- **Setpoint under load:** 12 V / 0% 4 s; 12 V / 50% 5 s; 11 V / 50% 5 s; 12 V / 50% 5 s; 12 V / 0% 5 s. Firmware echo timestamps distinguish requested setpoint from physical output; each stage records sampled voltage and other ADC channels.
+
+The bridge retains STOP, heartbeat/CRC/sequence and fixture OFF command handling, the sustained mean-voltage diagnostic guard and report limitations. These additions are software-only and have not been validated on the physical stand. The PWM waveform is inherently switched: a truly constant-current/DC comparison requires a separately characterized fixture and cannot be inferred from PWM duty alone; no unsupported DC mode is advertised.
+
 ## Build/deployment and artifacts (only after hardware release)
 
 1. On workstation, `git fetch origin && git switch feature/analog-cc-cv-az324 && git pull --ff-only`; run `python -m unittest discover -s monitor/tests -p 'test_uart*.py'`, then Qt smoke test with `QT_QPA_PLATFORM=offscreen PYTHONPATH=monitor:monitor/opi python -m unittest discover -s monitor/tests -p 'test_gui_smoke.py'`.
