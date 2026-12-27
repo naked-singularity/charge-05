@@ -1383,8 +1383,9 @@ def run_gui(args,path,raw,hold_log=None):
     def finish_cv_report(check):
         window.cv_pending=False
         check=dict(check,command=window.cv_kind,physical_off_verified=False)
-        (window.path.parent/('cv-'+str(time.time_ns())+'.summary.json')).write_text(json.dumps(check,indent=2))
-        window.queue_archive()
+        if window.path is not None:
+            (window.path.parent/('cv-'+str(time.time_ns())+'.summary.json')).write_text(json.dumps(check,indent=2))
+            window.queue_archive()
         window.status.setText('CV: '+str(check['status']))
     window.cv_action.triggered.connect(lambda:cv_start('CVJ2TEST'))
     window.adc_action.triggered.connect(lambda:cv_start('CVADCTEST'))
