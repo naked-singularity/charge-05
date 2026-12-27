@@ -446,7 +446,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
         elif line in (b'STOP',b'FIXTURE OFF'):
             if cvtest.get('client') is not None: finish_cv('stopped')
             off()
-        elif cv_link and line.startswith(b'CV ') and line[3:].isdigit() and len(line)<=8:
+        elif cv_link and not cv_connected_enabled and line.startswith(b'CV ') and line[3:].isdigit() and len(line)<=8:
             cv_send(int(line[3:]))
         elif line==b'PING' and conn is owner:
             ping=now
