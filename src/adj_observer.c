@@ -74,8 +74,13 @@ static void cv_adc_burst(struct cv_burst *b){
   prev=(config/3%3==0)?ch:(config/3%3==1)?7:5-ch;
   discard=(config%3==2)?3:config%3;
  }else{
-  phase=(m-54)%8;
-  samp=m<62?0:12;
+  // Modes 54..69: PA2; 70..85: PA3, both at 0/12 sample cycles.
+  // Keep existing modes stable for previously captured diagnostic logs.
+  ch=m>=70?3:2;
+  unsigned char offset=(m>=70)?m-70:m-54;
+  phase=offset%8;
+  samp=offset<8?0:12;
+  prev=ch;
  }
  ADC0.CTRLC=ADC_PRESC_DIV16_gc|ADC_REFSEL_VDDREF_gc;
  ADC0.SAMPCTRL=samp;
@@ -109,7 +114,7 @@ static void cv_adc_burst(struct cv_burst *b){
  ADC0.MUXPOS=ADC_MUXPOS_INTREF_gc;
  (void)convert(); // restore previous-channel S/H condition for legacy frame
  b->mode=m; b->lo=lo; b->hi=hi; b->sum=sum;
- mode=(m+1)%70;
+ mode=(m+1)%86;
 }
 static void cv_adc_tx(const struct cv_burst *b){
  tx(',');number(b->mode);tx(',');number(b->lo);tx(',');number(b->hi);tx(',');number(b->sum);
