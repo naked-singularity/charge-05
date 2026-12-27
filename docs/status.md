@@ -1,3 +1,5 @@
+
+2026-12-27 connected CV software follow-up: Qt Tests/bridge support repeated 0/50/0/50/0/100/0% PWM switching and 12/11/12 V setpoint changes at 50% load. `monitor/uart_tui.py` now accepts both report kinds, with offline sequencer/STOP/echo/ZIP and Qt capability regressions added. The changes are published to this feature branch; CI for the latest revision must be checked before declaring software verification. No hardware run, deployment, DC-load comparison or battery authorization.
 # Current software — bidirectional UART trial (13.12.2026)
 
 2026-12-27 CV-A2 follow-up: `feature/analog-cc-cv-az324` now includes separate automated repeated-load-switching and loaded-setpoint scripts in the Axon bridge and Qt Tests menu, in addition to the existing 0/20/50/75/100/0% sweep. This is **software implementation only**; new scenarios have not passed host regression or physical stand verification. A genuine DC/PWM comparison remains unimplemented because the existing fixture only exposes PWM0. See `docs/rev.2/analog-cc-cv/closed-loop-tests.md`.
