@@ -80,3 +80,10 @@ Display preferences (snapshots and Follow log) also persist locally; the explici
 
 - Добавить регрессии в monitor/tests/test_gui_smoke.py: доступность/недоступность по capability и состоянию, открытие описания, Cancel без запуска/ротации, обе ветви Keep current session, команда через общий путь, Stop (включая OFF), terminal/abort и ZIP. При изменении backend проверить соответствующие тесты Remote/bridge, ownership, timeout/STOP, отказ датчиков и защитные границы. Использовать имитацию телеметрии/нагрузок, не запускать аппаратный тест без разрешения.
 - Обновить профильный документ испытания, monitor/README.md (операторское название и условия), docs/status.md и docs/validation.md. Указать ветку, SHA, программные проверки и оставшиеся физические gates. Не требовать лишних экспериментов ради UI. Не переносить прошивку/другие feature-ветки только ради пункта меню.
+
+### CV-A2: CV J2 open / ADC acquisition and PWM phase
+Requires matched cv-isolated/bridge/Qt build, freshly echoed 12.000 V equivalent,
+J2 physically open, unloaded fused PSU and independent cutoff; no battery or
+inverter. Tests menu, 2 s settle + 30 s passive capture, 70 ADC configurations.
+STOP holds PWM and does not disconnect PSU. Raw wire/ADC samples and summary
+are included in automatic ZIP. See [diagnostic procedure](../docs/rev.2/cv-adc-acquisition.md).

@@ -23,7 +23,7 @@ THEME_DEFAULTS = dict(background="#15171b", panel="#242932", text="#d0d0d0",
 TEST_NAMES = {"AUTO":"Voltage regulation sweep", "LOAD":"Guided load cycles",
               "PROFILE":"Charge profile — manual loads", "PROFILE GPIO":"Charge profile — automatic GPIO",
               "PWMTEST":"PWM current acquisition (A/B)", "FEEDBACKTEST":"Passive current feedback",
-              "VBATTEST":"Virtual battery charge"}
+              "VBATTEST":"Virtual battery charge", "CVADCTEST":"CV J2 open / ADC acquisition and PWM phase"}
 
 
 def stored_number(settings,key,default,cast):
@@ -95,7 +95,7 @@ class Receiver:
         return True
 
     def heartbeat(self,now):
-        if (now-self.last_ping>=0.30 and ((self.state.row or {}).get('load_pwm') or (self.state.row or {}).get('remote_capable') or (self.state.row or {}).get('adc_diagnostic'))
+        if (now-self.last_ping>=0.30 and ((self.state.row or {}).get('load_pwm') or (self.state.row or {}).get('remote_capable') or (self.state.row or {}).get('adc_diagnostic') or (self.state.row or {}).get('cv_adc_capable'))
                 and self.state.health(now)=='LIVE'):
             if self.command('PING'):
                 self.last_ping=now
@@ -491,10 +491,14 @@ class Dashboard(QtWidgets.QWidget):
             action=self.tests_menu.addAction(TEST_NAMES[kind])
             action.setEnabled(False)
             setattr(self,attr,action)
-        self.tests_menu.addSeparator()
+        self.adc_action=self.tests_menu.addAction(TEST_NAMES['CVADCTEST'])
+        self.adc_action.setEnabled(False)
+        self.adc_action.setToolTip('Requires fresh CV ADC firmware and 12 V equivalent, loads OFF')
         self.cv_action=self.tests_menu.addAction('CV J2 open / ADC + polarity')
         self.cv_action.setEnabled(False)
         self.cv_pending=False
+        self.cv_kind=None
+        self.tests_menu.addSeparator()
         self.test_stop=self.tests_menu.addAction("Stop running test")
         self.test_stop.setEnabled(False)
         self.test_stop.setIcon(style.standardIcon(QtWidgets.QStyle.StandardPixmap.SP_MediaStop))
@@ -954,7 +958,7 @@ class Dashboard(QtWidgets.QWidget):
         else:
             self.setWindowTitle('Charge-05 | ADJ Observer')
         active=r.get('load_pct',0)
-        enabled=bool(live and not paused and r.get('load_ready') and not active)
+        enabled=bool(live and not paused and r.get('load_ready') and not active and not self.cv_pending and r.get('test_state')!='RUNNING')
         self.fixture_start.setEnabled(enabled and self.fixture_duty.value() in range(10,101,10))
         self.fixture_off.setEnabled(bool(s.connected))
         self.fixture_seconds.setEnabled(not active)
@@ -963,14 +967,17 @@ class Dashboard(QtWidgets.QWidget):
         self.fixture_start.setToolTip('500 Hz · 10–100% · 1–10 s · live only')
         set_value(self.status,f'{health} | Observer | {s.rate():.1f} fps'+(' | PAUSED' if paused else ''),'ok' if live else 'warn')
         self.session.setText((self.path.parent.name if self.path else 'Recording disabled')+f' | Frames {s.total} | gaps {s.gaps} | invalid {s.invalid}')
-        if paused: return
-        p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
         cv=r.get('cv_isolated')
         self.cv_mode=bool(cv)
-        self.cv_action.setEnabled(bool(cv and live and 'echo_mv' in r and self.path and not self.cv_pending and not self.archive_job and not r.get('load_pct')))
+        busy=self.cv_pending or r.get('test_state')=='RUNNING' or r.get('cv_check',{}).get('status')=='running'
+        available=bool(cv and live and not paused and 'echo_mv' in r and self.path and not busy and not self.archive_job and not r.get('load_pct'))
+        self.cv_action.setEnabled(available)
+        self.adc_action.setEnabled(available and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
         self.test_stop.setEnabled(self.cv_pending)
-        self.set_button.setEnabled(bool(cv and live and not self.cv_pending))
-        self.setpoint.setEnabled(bool(cv and live))
+        self.set_button.setEnabled(bool(cv and live and not busy and not paused))
+        self.setpoint.setEnabled(bool(cv and live and not busy))
+        if paused: return
+        p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
         if cv and self.setpoint.decimals()!=3:
             self.setpoint.setDecimals(3)
             self.setpoint.setRange(0,65.535)
@@ -978,7 +985,7 @@ class Dashboard(QtWidgets.QWidget):
             self.setpoint.setToolTip('Isolated RC equivalent; PWM saturates at VDD × 183/55')
             list(self.captions.values())[13].setText('VDD estimated')
         if cv and 'echo_mv' in r:
-            self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_check',{}).get('status','')}")
+            self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_adc_check',r.get('cv_check',{})).get('status','')}")
         elif cv:
             self.setWindowTitle(f"Charge-05 | CV J2 open | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
         values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
@@ -1297,29 +1304,62 @@ def run_gui(args,path,raw,hold_log=None):
     window.fixture_start.clicked.connect(lambda:send('START'))
     window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
     window.zero_current.triggered.connect(lambda:send('ZERO CURRENT'))
-    def cv_start():
+    def cv_start(kind):
+        action=window.adc_action if kind=='CVADCTEST' else window.cv_action
+        window.render()
+        if not action.isEnabled(): return
         dialog=QtWidgets.QMessageBox(window)
-        dialog.setWindowTitle('CV J2 open')
-        dialog.setText('Confirm J2 physically OPEN, R10 on fused PSU output, unloaded LRS at 10.4–10.5 V, battery and inverter disconnected. Setpoints only: 12 → 10 → 14.4 → measured baseline ±1.5 → 12 V. STOP cancels sequence, PWM holds. Do not close J2.')
+        dialog.setWindowTitle(TEST_NAMES.get(kind,'CV J2 open'))
+        if kind=='CVADCTEST':
+            dialog.setText('Confirm J2 physically OPEN, R10 on fused PSU output, unloaded LRS, battery and inverter disconnected. '
+                           'Verify actual output and VDD with DMM, 12 V equivalent echoed, independent limits and physical cutoff. '
+                           'No load or PWM step is requested. Capture 2 s settling + 30 s of PA2/PA3 ADC bursts, MUX/sample time and phase comparison. '
+                           'Stop if abnormal output, heating or connection loss. STOP cancels capture, PWM holds; it does not de-energize PSU. Do not close J2.')
+        else:
+            dialog.setText('Confirm J2 physically OPEN, R10 on fused PSU output, unloaded LRS at 10.4–10.5 V, battery and inverter disconnected. Setpoints only: 12 → 10 → 14.4 → measured baseline ±1.5 → 12 V. STOP cancels sequence, PWM holds. Do not close J2.')
         keep=QtWidgets.QCheckBox('Keep current session')
         dialog.setCheckBox(keep)
         start=dialog.addButton('Start test',QtWidgets.QMessageBox.ButtonRole.AcceptRole)
         cancel=dialog.addButton(QtWidgets.QMessageBox.StandardButton.Cancel)
         dialog.setDefaultButton(cancel)
         dialog.exec()
-        if dialog.clickedButton()!=start or not window.cv_action.isEnabled(): return
+        window.render()
+        if dialog.clickedButton()!=start or not action.isEnabled(): return
+        r=receiver.state.row or {}
+        window.cv_previous_id=r.get('cv_adc_check',{}).get('run_id')
         if not keep.isChecked():
-            state,path=receiver.new_session()
+            try:
+                state,path=receiver.new_session()
+            except OSError as exc:
+                QtWidgets.QMessageBox.critical(window,'Cannot create session',str(exc))
+                return
             window.replace_session(state,path)
-        window.cv_pending=receiver.command('CVJ2TEST')
-        window.cv_deadline=time.monotonic()+35
+        window.cv_kind=kind
+        window.cv_start_time=time.monotonic()
+        window.cv_seen=False
+        window.cv_pending=receiver.command(kind)
+        window.cv_deadline=window.cv_start_time+(40 if kind=='CVADCTEST' else 35)
+        if not window.cv_pending:
+            window.cv_pending=True
+            finish_cv_report({'status':'command not sent'})
         window.cv_action.setEnabled(False)
+        window.adc_action.setEnabled(False)
         window.test_stop.setEnabled(window.cv_pending)
-    window.cv_action.triggered.connect(cv_start)
+    def finish_cv_report(check):
+        window.cv_pending=False
+        check=dict(check,command=window.cv_kind,physical_off_verified=False)
+        (window.path.parent/('cv-'+str(time.time_ns())+'.summary.json')).write_text(json.dumps(check,indent=2))
+        window.queue_archive()
+        window.status.setText('CV: '+str(check['status']))
+    window.cv_action.triggered.connect(lambda:cv_start('CVJ2TEST'))
+    window.adc_action.triggered.connect(lambda:cv_start('CVADCTEST'))
     window.test_stop.triggered.connect(lambda:send('STOP'))
     for kind,action in actions.items():
         action.triggered.connect(lambda checked=False,k=kind:send(k))
     def rotate():
+        if window.cv_pending:
+            QtWidgets.QMessageBox.warning(window,'CV test running','Stop test before rotating session.')
+            return
         if (receiver.state.row or {}).get('remote_host') in ('ARMING','ACTIVE','STOPPING'):
             QtWidgets.QMessageBox.warning(window,'Remote active','Stop remote control before rotating session.')
             return
@@ -1343,16 +1383,19 @@ def run_gui(args,path,raw,hold_log=None):
         try:
             receiver.tick()
             if window.cv_pending:
-                import json
-                check=(receiver.state.row or {}).get('cv_check',{})
-                if time.monotonic()>window.cv_deadline:
+                now=time.monotonic()
+                key='cv_adc_check' if window.cv_kind=='CVADCTEST' else 'cv_check'
+                check=(receiver.state.row or {}).get(key,{})
+                if key=='cv_adc_check' and check.get('run_id')==window.cv_previous_id:
+                    check={}
+                if check and check.get('status')=='running':
+                    window.cv_seen=True
+                if (now>window.cv_deadline or (now-window.cv_start_time>4 and not window.cv_seen and not check)
+                        or (window.cv_seen and receiver.state.health(now)!='LIVE')):
                     receiver.command('STOP')
-                    check={'status':'timeout or link lost'}
-                if check and check.get('status')!='running':
-                    window.cv_pending=False
-                    (window.path.parent/('cv-'+str(time.time_ns())+'.summary.json')).write_text(json.dumps(check,indent=2))
-                    window.queue_archive()
-                    window.status.setText('CV: '+str(check['status']))
+                    finish_cv_report({'status':'timeout, no acknowledgement or link lost'})
+                elif check and check.get('status')!='running':
+                    finish_cv_report(check)
             window.advance_auto(time.monotonic(),lambda:receiver.command('STOP'))
         except OSError as exc:
             receiver.command('STOP')
@@ -1371,6 +1414,9 @@ def run_gui(args,path,raw,hold_log=None):
     finally:
         timer.stop()
         display.stop()
+        if window.cv_pending:
+            receiver.command('STOP')
+            finish_cv_report({'status':'monitor closed; partial capture'})
         receiver.close()
         receiver.state.connected=False
         receiver.state.last=None

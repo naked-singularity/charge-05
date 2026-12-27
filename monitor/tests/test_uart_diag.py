@@ -36,7 +36,7 @@ class Diagnostic(unittest.TestCase):
     @unittest.skipUnless(os.getenv('CI') or os.getenv('CHARGE05_BUILD_TEST'), 'AVR build in CI')
     def test_avr_profiles(self):
         import subprocess
-        subprocess.run([sys.executable,'-m','platformio','run','-e','adj-diag','-e','adj-observer'],cwd=base.parent,check=True)
+        subprocess.run([sys.executable,'-m','platformio','run','-e','adj-diag','-e','adj-observer','-e','cv-isolated'],cwd=base.parent,check=True)
 
     @patch.dict(os.environ, CHARGE05_OBSERVER='1', CHARGE05_DIAG='1')
     @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux termios2')
@@ -136,3 +136,95 @@ class CVFixtureTest(__import__('unittest').TestCase):
                 finally:
                     stop.set()
                     thread.join(2)
+
+def extended_frame(seq, mode, echo=12000):
+    base=f'@{seq},100,500,101,367,200,365,369,367,508,2914,435,434,{echo}'
+    codes=list(range(430,438))
+    ticks=[((mode-54)%8)*512+10+i for i in range(8)] if mode>=54 else list(range(100,900,100))
+    tail=[mode,min(codes),max(codes),sum(codes)]
+    for a,b in zip(codes,ticks):
+        tail.extend((a,b))
+    body=(base+','+','.join(map(str,tail))).encode()
+    crc=0
+    for b in body:
+        crc^=b
+        for _ in range(8):
+            crc=((crc<<1)^(7 if crc&128 else 0))&255
+    return body+b','+str(crc).encode()+b'\n'
+
+
+class CVADCAcquisition(unittest.TestCase):
+    @patch.dict(os.environ, CHARGE05_OBSERVER='1', CHARGE05_DIAG='1')
+    def test_sweep_crc_raw_and_summary(self):
+        parse=uart_bridge.make_observer_parser()
+        first=extended_frame(65535,0)
+        self.assertEqual(list(parse(first[:110])),[])
+        row,=parse(first[110:])
+        self.assertEqual(row['cv_adc']['codes'],list(range(430,438)))
+        self.assertEqual(row['cv_adc']['mean_adc'],433.5)
+        row['bridge_monotonic_s']=0
+        validated=uart_tui.validate(json.dumps(row))
+        self.assertEqual(validated['cv_adc'],row['cv_adc'])
+        self.assertEqual(validated['wire'],first.decode().strip())
+        self.assertEqual(list(parse(extended_frame(0,1).replace(b',430,',b',431,',1))),[])
+        row,=parse(extended_frame(1,69))
+        self.assertEqual((row['diag_errors'],row['diag_discontinuities']),(1,1))
+        self.assertEqual((row['cv_adc']['phase_bin'],row['cv_adc']['sample_cycles']),(7,12))
+        trial=uart_bridge.CVADCTrial(object(),row,0)
+        for i in range(210):
+            row,=parse(extended_frame(i+2,i%70))
+            trial.observe(row,2+i/10)
+        row,=parse(extended_frame(212,0))
+        trial.observe(row,32)
+        report=trial.report(32)
+        self.assertEqual(report['status'],'complete')
+        self.assertEqual(len(report['modes']),70)
+        self.assertEqual(report['modes'][0]['samples'],32)
+        self.assertLess(len(json.dumps(report)),uart_tui.MAX_LINE)
+        self.assertEqual(report['modes'][53]['discard'],3)
+        self.assertEqual(report['modes'][53]['sample_cycles'],31)
+        self.assertEqual(report['modes'][54]['phase_bin'],0)
+        trial=uart_bridge.CVADCTrial(object(),row,0)
+        row['diag_errors']+=1
+        trial.observe(row,3)
+        self.assertEqual(trial.report(3)['status'],'UART/configuration interrupted')
+
+    @patch.dict(os.environ, CHARGE05_OBSERVER='1', CHARGE05_DIAG='1')
+    def test_adc_trial_socket_stop_and_exclusive(self):
+        import socket, threading, time
+        bridge,mcu=socket.socketpair()
+        with bridge,mcu,socket.socket() as srv:
+            srv.bind(('127.0.0.1',0))
+            srv.listen()
+            srv.setblocking(False)
+            bridge.setblocking(False)
+            stop=threading.Event()
+            thread=threading.Thread(target=uart_bridge.serve,args=(bridge.fileno(),srv,stop),daemon=True)
+            thread.start()
+            try:
+                with socket.create_connection(srv.getsockname(),timeout=3) as client,client.makefile('rb') as stream:
+                    time.sleep(.1)
+                    def feed(seq):
+                        mcu.sendall(extended_frame(seq,seq%70))
+                        return json.loads(stream.readline())
+                    feed(1)
+                    feed(2)
+                    client.sendall(b'CVADCTEST\n')
+                    time.sleep(.05)
+                    row=feed(3)
+                    self.assertEqual(row['test_state'],'RUNNING')
+                    self.assertEqual(row['cv_adc_check']['kind'],'CVADCTEST')
+                    self.assertEqual(uart_tui.validate(json.dumps(row))['test_state'],'RUNNING')
+                    client.sendall(b'CV 10000\nPING\n')
+                    time.sleep(.05)
+                    mcu.settimeout(.1)
+                    with self.assertRaises(socket.timeout):
+                        mcu.recv(4)
+                    client.sendall(b'STOP\n')
+                    time.sleep(.05)
+                    row=feed(4)
+                    self.assertEqual(row['test_state'],'FAILED')
+                    self.assertEqual(row['cv_adc_check']['status'],'stopped')
+            finally:
+                stop.set()
+                thread.join(2)

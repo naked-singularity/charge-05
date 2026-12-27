@@ -721,3 +721,37 @@ class GUI(unittest.TestCase):
         self.assertTrue(s.history.points[-1][2])
         self.assertEqual(s.total,2)
         self.assertEqual(s.invalid,1)
+
+    def test_cv_adc_menu_capability(self):
+        from test_uart_diag import extended_frame
+        from uart_bridge import make_observer_parser
+        import os
+        with patch.dict(os.environ,CHARGE05_OBSERVER='1',CHARGE05_DIAG='1'), tempfile.TemporaryDirectory() as d:
+            state=LiveState(path=Path(d)/'raw.jsonl')
+            state.connected=True
+            args=SimpleNamespace(host='127.0.0.1',port=8765,snapshots=False)
+            w=Dashboard(args,state,Path(d)/'raw.jsonl',settings=self.settings)
+            try:
+                self.assertFalse(w.adc_action.isEnabled())
+                parser=make_observer_parser()
+                r,=parser(extended_frame(1,0))
+                r.update(load_ready=False,load_pwm=False,load_pct=0,bridge_monotonic_s=0)
+                state.accept(r,time.monotonic())
+                w.render()
+                self.assertTrue(w.adc_action.isEnabled())
+                self.assertTrue(w.cv_action.isEnabled())
+                w.cv_pending=True
+                w.render()
+                self.assertFalse(w.adc_action.isEnabled())
+                self.assertTrue(w.test_stop.isEnabled())
+                w.cv_pending=False
+                r['echo_mv']=10000
+                w.render()
+                self.assertFalse(w.adc_action.isEnabled())
+                self.assertTrue(w.cv_action.isEnabled())
+                r['echo_mv']=12000
+                r.pop('cv_adc_capable')
+                w.render()
+                self.assertFalse(w.adc_action.isEnabled())
+            finally:
+                w.close()

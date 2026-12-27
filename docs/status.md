@@ -1,6 +1,6 @@
 # Current software — bidirectional UART trial (13.12.2026)
 
-**2026-12-26 / feature/analog-cc-cv-az324:** [Current CV-A2 handoff](rev.2/analog-cc-cv/README.md#cv-a2-session-handoff). Assembly pending; next: open-J2 ZIP. Older software baseline below.
+**2026-12-26 / feature/analog-cc-cv-az324:** [Current CV-A2 handoff](rev.2/analog-cc-cv/README.md#cv-a2-session-handoff). CV-A2 assembled, J2 open; polarity confirmed per user. Next: [PA2/PA3 ADC sweep](rev.2/cv-adc-acquisition.md), physical ZIP pending. Older software baseline below.
 
 **Isolated AZ324 experiment:** [ADR-0064](decisions/0064-az324-analog-cc-cv-feasibility.md) provides a KiCad ADJ emulator and offline checks on `feature/analog-cc-cv-az324`. The connected analog CC/CV path, firmware and GUI tests are gated on physical inhibit, independent limits and actuator authority. No change to the working Axon/S72 build.
 

@@ -198,3 +198,9 @@ J2 physically OPEN throughout, normal R10 and logic supply, no battery/inverter/
 
 ### CV-A2 assembly: adapter numbering
 J8 replaces bare Q3 drawing, using the same 2.54 mm header convention as J3. User reports adapter pins 1/2/3 → S72 package pins 1/3/2: gate AXON_TX, drain RX_INV, source GND. Verify continuity after soldering. CV-A2 local GND = former RET (DC common), not PE or ADJ−. Older diagrams retain RET.
+
+### 2026-12-27: open-J2 ADC investigation
+User reports CV-A2 assembled, J2 open, two polarity tests confirmed direction;
+V_SET averaged-frame spread 207–450 mV. [Acquisition diagnostic, DMM evidence,
+protocol, timing and test procedure](../cv-adc-acquisition.md). No connected
+control/compensation change; physical qualification pending. Keep J2 open.

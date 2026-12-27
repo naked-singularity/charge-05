@@ -60,6 +60,21 @@ def validate(line):
         else:
             diag=()
         if cv and isinstance(row.get('cv_check'),dict): diag+=('cv_check',)
+        if cv and row.get('cv_adc_capable') is True:
+            a=row['cv_adc']
+            if (not isinstance(a,dict) or type(a.get('mode')) is not int or not 0<=a['mode']<70
+                    or not all(isinstance(a.get(k),list) and len(a[k])==8
+                               and all(type(x) is int and 0<=x<=limit for x in a[k])
+                               for k,limit in (('codes',1023),('trigger_ticks',4095)))
+                    or (a.get('min_adc'),a.get('max_adc'),a.get('sum_adc'))!=
+                        (min(a['codes']),max(a['codes']),sum(a['codes']))):
+                raise ValueError('CV ADC burst')
+            diag+=('cv_adc_capable','cv_adc','vset_adc','neg_adc','psu_adc','psu_min_adc',
+                   'psu_max_adc','psu_slow_adc','wire','bridge_monotonic_s')
+            if isinstance(row.get('cv_adc_check'),dict):
+                diag+=('cv_adc_check',)
+                if row.get('test_kind')=='cv_adc':
+                    diag+=('test_kind','test_state','event')
         return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply)}
     if not isinstance(row, dict):
         raise ValueError("expected object")
@@ -379,6 +394,9 @@ class State:
         self.hold = HoldTiming(self.log, hold_log)
         self.tests = TestReports(path,self.log)
         self.burst = BurstReport(path)
+        self.cv_adc_run=None
+        self.cv_adc_path=None
+        self.cv_adc_terminal=False
         self.test_result = None
         self.test_running = False
 
@@ -473,7 +491,19 @@ class State:
         self.row, self.last = row, now
         self.total += 1
         if row.get('observer'):
-            if 'diag_errors' in row:
+            check=row.get('cv_adc_check')
+            if check and self.tests.path is not None:
+                run=check.get('run_id')
+                if run!=self.cv_adc_run:
+                    self.cv_adc_run=run
+                    self.cv_adc_terminal=False
+                    self.cv_adc_path=self.tests.path.with_name(
+                        self.tests.path.stem+'-cv-adc-'+str(time.time_ns())+'.jsonl')
+                if not self.cv_adc_terminal and self.cv_adc_path is not None:
+                    with self.cv_adc_path.open('a',encoding='utf8') as output:
+                        output.write(json.dumps(row,separators=(',',':'))+'\n')
+                    self.cv_adc_terminal=check.get('status')!='running'
+            if 'diag_errors'  in row:
                 try:
                     self.burst.add(row,now)
                 except OSError as exc:

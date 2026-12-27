@@ -1,0 +1,151 @@
+# CV-A2: PA2/PA3 acquisition diagnostics (2026-12-27)
+
+## Evidence and scope
+
+User reports CV-A2 assembled, J2 physically open throughout two successful polarity tests.
+The reported peak-to-peak range **between averaged V_SET frames** was 207–450 mV.
+The raw ZIPs are not present in this repository; these are user-reported observations,
+not verified waveform amplitudes or independent measurements of the ADC reference.
+
+| Point | DMM | Existing telemetry / calculation |
+|---|---:|---:|
+| VDD | 5.03–5.04 V | 5.039 V |
+| PSU output | 10.200 V | 10.070 V |
+| PA7/pin5 | 1804 mV | ~1816 mV |
+| V_SET PA2/pin12 at 12 V equivalent | 2140 mV | 2164 mV calculated |
+
+PSU telemetry is 130 mV low (−1.27%); PA7 telemetry is ~12 mV high (+0.67%).
+Nominal divider 61/11 would convert DMM PA7 to 10.004 V; DMM apparent ratio is
+10.200/1.804 ≈ 5.654, versus 5.545 nominal. Do not infer a new calibration from
+these non-synchronized data. V_SET DMM is 24 mV below nominal (−1.1%).
+Reference-compensated VDD agrees at the reported operating point. This does not
+establish absolute ADC accuracy, nor distinguish sampling effects from ripple.
+No change to hardware, C12/PI, PWM frequency, reference coefficient, divider
+coefficient, limits, or command policy. No battery, inverter, load or closing J2.
+
+## Protocol and acquisition
+
+The existing cv-isolated firmware continues its PA7 fast 64-sample min/max/mean,
+slow 16-sample comparison, PA2/PA3 normal 16-sample means, INTREF smoothing,
+VDD correction, PWM mapping and CRC8. A diagnostic block is acquired after
+these measurements and before UART transmission, with the same VDD reference.
+After acquisition restore DIV32, SAMPCTRL=12 and INTREF MUX/S&H. The block
+adds loop latency, so the reference smoother's wall-clock response changes;
+the coefficients and update law do not change. The old polarity test is kept.
+
+PA2/pin12 V_SET and PA3/pin13 CV_NEG, ADC clock 20 MHz/16 = 1.25 MHz, 10 bits.
+Each block has 8 retained conversions. For mode 0–53:
+- channel = 2 + mode // 27; cfg = mode % 27;
+- SAMPLEN = (0,12,31)[cfg // 9];
+- predecessor = (target, PA7, other of PA2/PA3)[cfg // 3 % 3];
+- discard = (0,1,3)[cfg % 3].
+First prime target once. For each retained conversion with a different
+predecessor, first convert once on that channel, then switch MUX to target
+and discard 0/1/3 conversions. Same-channel series do not re-prime each
+sample; discarded samples are also on target. This quantifies settling,
+not literal voltage before the mux switch.
+
+Modes 54–61 and 62–69: PA2, same channel, SAMPLEN 0 and 12 respectively,
+no discard beyond initial prime; trigger in 8 consecutive phase bins
+of the 4096-count single-slope TCA PWM. Read CNT immediately before issuing
+STCONV; wait for first 128 counts of each 512-count bin. No timer reconfiguration.
+Capture actual pre-trigger CNT for every retained sample. Software polling,
+instruction latency and ADC aperture offset must be considered, especially
+when comparing different sample times. A phase series reconstructs a
+repeatable periodic component only, not single-shot transients.
+
+Legacy CRC-protected extended packet remains supported by the new bridge.
+New format adds 20 decimal fields immediately before CRC:
+`mode,min_adc,max_adc,sum_adc,x0,t0,...,x7,t7`.
+Header, sequence, all existing fields and CRC convention are unchanged.
+CRC covers the entire prefix, including added fields. Mean is exact sum/8
+(no rounding). Parser verifies bounds, sample extrema/sum, phase tick
+windows and CRC before updating sequence continuity; retains exact wire
+line in JSON alongside raw codes, ticks, decoded parameters and scaled
+min/max/mean using the same reference as the legacy fields. No new binary
+command to MCU. Old bridge rejects new length: update bridge and monitor
+with firmware as a matched set. New bridge still accepts old firmware;
+CVADCTEST capability is present only with a valid new frame.
+
+## Timing and resolution (calculated, not measured)
+
+[ATtiny404 ADC register documentation, SAMPLEN](https://onlinedocs.microchip.com/oxy/GUID-5A56DB3A-31E1-4F46-984F-39186535C84E-en-US-7/GUID-B3D37A9E-AFEC-4FA7-875C-F20ED3ED41B0.html)
+and [Microchip ADC clock/timing](https://onlinedocs.microchip.com/oxy/GUID-BB043FE0-2E9D-4920-B643-8893DEB5CC72-en-US-4/GUID-E20F3ABA-769B-4DAF-811C-24DF7C6E1091.html):
+nominal ADC conversion 13+SAMPLEN clocks, aperture interval 2+SAMPLEN
+clocks (SAMPDLY=0). Estimate at DIV16, excluding software/trigger overhead:
+
+| SAMPLEN | aperture interval | conversion | maximum continuous rate |
+|---:|---:|---:|---:|
+| 0 | 1.6 us | 10.4 us | 96.15 ksps |
+| 12 | 11.2 us | 20.0 us | 50.0 ksps |
+| 31 | 26.4 us | 35.2 us | 28.41 ksps |
+
+Actual single conversions are slower. For same-channel/no-discard series,
+summary computes mean trigger interval/rate from consecutive CNT differences
+modulo 4096 (interval assumed < one PWM period); longer MUX/discard cases
+may span more than one period, so those ticks are phase only, not unwrapped time.
+At worst one predecessor + three discards + retained conversion reduces
+the nominal 28.41 ksps to 5.68 ksps, excluding software.
+PWM period 204.8 us, 4882.8125 Hz. Counter LSB 50 ns is NOT physical
+sampling resolution: eight 25.6 us bins, trigger window 6.4 us, plus
+ADC synchronization/aperture and polling jitter. At 5.039 V nominal
+ADC step ≈4.92 mV (PSU referred ≈27.3 mV); repeating samples does not
+guarantee sub-LSB absolute accuracy or detect all narrow pulses.
+
+UART 250000 8N1 = 25000 payload bytes/s, 40 us/byte. Worst new line
+<180 bytes (~7.2 ms wire time), hard ceiling >138 frames/s from UART
+alone, not simultaneous with acquisition. Normal acquisition ~5.7 ms
+nominal (150 DIV16 + 68 DIV32 conversions, SAMPLEN12); extra burst
+roughly 0.1–1.7 ms nominal plus polling/CPU, so practical estimate
+~50–80 frames/s, not guaranteed. Eight new retained samples/frame:
+~400–640 extra samples/s across modes, not a uniform waveform stream.
+30 s capture gives ~0.033 Hz nominal observation-scale frequency
+resolution; actual received timestamps are irregular and may be batched.
+Frame-level low-frequency analysis is limited by actual cadence,
+aliasing and observation duration; no oscilloscope equivalence.
+Summary records received fps, extra samples/s, bytes/s, per-mode
+raw statistics, maximum intra-burst spread, inter-burst mean spread,
+phase tick stats, same-channel measured trigger rate, and base PA2/PA3,
+PA7/VDD statistics. JSONL carries monotonic bridge receipt timestamps
+(not ADC absolute timestamps), sequence, exact wire frames and every value.
+
+## Operator procedure
+
+J2 OPEN; normal fused PSU-side R10, unloaded LRS, no battery/inverter.
+Verify independent limits and physical cutoff. STOP cancels the trial,
+not PWM and not PSU power. Do not attach observer PWM to old gate;
+disconnect UART for unknown firmware, pin-map changes, power-off or
+Axon reboot. Use previous approved wiring. No upload by CI/agent.
+
+1. Stop existing test, end remote session, close monitor; verify J2 open.
+2. Update branch with fast-forward only; build `pio run -e cv-isolated`,
+   verify success. With known pin map and both ends powered, upload
+   `pio run -e cv-isolated -t upload` (check /dev/ttyUSB0).
+3. `./monitor/run diag` installs matching bridge on axon, selects diagnostic
+   250000 baud and opens single Qt monitor. Check LIVE, no errors/gaps,
+   actual safe unloaded PSU output and VDD on DMM. Set 12.000 V equivalent
+   if not already echoed (not a request for 12 V PSU with J2 open).
+4. Tests → CV J2 open / ADC acquisition and PWM phase.
+   Confirm dialog, leave Keep current session unchecked for a clean ZIP,
+   Start test. No stimulus change while test runs; 2 s settle + 30 s capture.
+   Backend requires recent compatible frames, echo 12000, load OFF,
+   exclusive test ownership and client heartbeat. Cycles through all modes;
+   complete requires >=3 bursts per mode, no new CRC/sequence errors.
+   Loss of data/heartbeat, STOP or changed echo terminates; do not restart
+   automatically. This is an acquisition sufficiency criterion, not a
+   ripple or voltage acceptance threshold.
+5. Wait for automatic Report ready ZIP (monitor/charge05-data);
+   Export ZIP also available after test. Include original ZIP, actual DMM
+   VDD/PSU/PA7/V_SET and observations. Mark any interrupted capture.
+   Do not close J2 after either test.
+
+Interpretation: compare identical channel/time with different predecessor
+and discard; convergence suggests MUX/S&H artifact, but not proof.
+Compare same predecessor/longer sample time; systematic changes indicate
+acquisition sensitivity. Repeatable phase dependence across sweeps suggests
+PWM-correlated signal or synchronous ADC interference; higher variance for
+short sample time may be settling/noise. Stable phase means with drifting
+frame averages suggest low-frequency variation, drift, or aliasing;
+compare PA3, PA7 and VDD. No single test proves a real analog waveform:
+rail/ground pickup and ADC-induced node disturbance may be phase correlated.
+Further hardware decisions require actual ZIP review; J2 stays open.

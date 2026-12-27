@@ -52,6 +52,70 @@ static unsigned sample(unsigned char ch){
  }
  return (sum+8)/16;
 }
+#ifdef CV_ISOLATED
+// Diagnostic sweep only; restore all ADC settings before the next normal frame.
+static unsigned convert(void){
+ ADC0.INTFLAGS=ADC_RESRDY_bm;
+ ADC0.COMMAND=ADC_STCONV_bm;
+ while(!(ADC0.INTFLAGS & ADC_RESRDY_bm)){POLL();}
+ return ADC0.RES;
+}
+struct cv_burst {
+ unsigned values[8],ticks[8],lo,hi,sum;
+ unsigned char mode;
+};
+static void cv_adc_burst(struct cv_burst *b){
+ static unsigned char mode;
+ unsigned char m=mode, ch=2, prev=2, discard=0, samp=0, phase=255;
+ if(m<54){
+  ch=2+m/27;
+  unsigned char config=m%27;
+  samp=(config/9==0)?0:(config/9==1)?12:31;
+  prev=(config/3%3==0)?ch:(config/3%3==1)?7:5-ch;
+  discard=(config%3==2)?3:config%3;
+ }else{
+  phase=(m-54)%8;
+  samp=m<62?0:12;
+ }
+ ADC0.CTRLC=ADC_PRESC_DIV16_gc|ADC_REFSEL_VDDREF_gc;
+ ADC0.SAMPCTRL=samp;
+ unsigned lo=1023, hi=0, sum=0;
+ ADC0.MUXPOS=ch;
+ (void)convert(); // establish same-channel initial condition
+ for(unsigned char i=0;i<8;i++){
+  if(prev!=ch){
+   ADC0.MUXPOS=prev;
+   (void)convert();
+   ADC0.MUXPOS=ch;
+  }
+  for(unsigned char j=0;j<discard;j++) (void)convert();
+  ADC0.INTFLAGS=ADC_RESRDY_bm;
+  unsigned tick;
+  if(phase!=255){
+   // Arm near the first 128 timer ticks of the chosen 512-tick bin.
+   // Timestamp is software trigger time, not the ADC aperture center.
+   do { POLL(); tick=TCA0.SINGLE.CNT; }
+   while((tick>>9)!=phase || (tick&511)>=128);
+  }else tick=TCA0.SINGLE.CNT;
+  ADC0.COMMAND=ADC_STCONV_bm;
+  while(!(ADC0.INTFLAGS&ADC_RESRDY_bm)){POLL();}
+  unsigned x=ADC0.RES;
+  b->values[i]=x; b->ticks[i]=tick; sum+=x;
+  if(x<lo)lo=x;
+  if(x>hi)hi=x;
+ }
+ ADC0.SAMPCTRL=12;
+ ADC0.CTRLC=ADC_PRESC_DIV32_gc|ADC_REFSEL_VDDREF_gc;
+ ADC0.MUXPOS=ADC_MUXPOS_INTREF_gc;
+ (void)convert(); // restore previous-channel S/H condition for legacy frame
+ b->mode=m; b->lo=lo; b->hi=hi; b->sum=sum;
+ mode=(m+1)%70;
+}
+static void cv_adc_tx(const struct cv_burst *b){
+ tx(',');number(b->mode);tx(',');number(b->lo);tx(',');number(b->hi);tx(',');number(b->sum);
+ for(unsigned char i=0;i<8;i++){tx(',');number(b->values[i]);tx(',');number(b->ticks[i]);}
+}
+#endif
 int main(void){
  _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
  ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
@@ -111,12 +175,16 @@ int main(void){
     TCA0.SINGLE.CTRLA=TCA_SINGLE_ENABLE_bm;
    }else TCA0.SINGLE.CMP1BUF=duty;
   }
+  struct cv_burst burst;
+  unsigned char burst_ready=TCA0.SINGLE.CTRLA;
+  if(burst_ready) cv_adc_burst(&burst);
 #endif
   crc=0;tx('@');number(seq++);
   for(unsigned i=0;i<5;i++){tx(',');number(v[i]);}
   tx(',');number(lo);tx(',');number(hi);tx(',');number(slow);
 #ifdef CV_ISOLATED
   tx(',');number(ref);tx(',');number(duty);tx(',');number(vs);tx(',');number(vn);tx(',');number(echo);
+  if(burst_ready) cv_adc_tx(&burst);
 #endif
   unsigned check=crc;tx(',');number(check);tx('\n');
 #else

@@ -64,6 +64,16 @@ def make_observer_parser():
             pending[:] = rest
             extra={}
             if diag_mode():
+                adc_extended=raw.count(b',')==34
+                adc_fields=None
+                if adc_extended:
+                    fields=raw.split(b',')
+                    if not all(re.fullmatch(rb'[0-9]{1,4}', x) for x in fields[14:-1]):
+                        errors+=1
+                        continue
+                    adc_fields=list(map(int,fields[14:-1]))
+                    original=raw
+                    raw=b','.join(fields[:14]+fields[-1:])
                 extended=raw.count(b',')==14
                 cv=extended or raw.count(b',')==11
                 pattern=rb'@[0-9]{1,5}(,[0-9]{1,4}){12},[0-9]{1,5},[0-9]{1,3}' if extended else rb'@[0-9]{1,5}(,[0-9]{1,4}){11}' if cv else rb'@[0-9]{1,5}(,[0-9]{1,4}){9}'
@@ -72,7 +82,8 @@ def make_observer_parser():
                     continue
                 body,check=raw.rsplit(b',',1)
                 crc=0
-                for x in body:
+                crc_body=original.rsplit(b',',1)[0] if adc_extended else body
+                for x in crc_body:
                     crc^=x
                     for _ in range(8):
                         crc=((crc<<1)^(7 if crc&128 else 0))&255
@@ -101,8 +112,6 @@ def make_observer_parser():
             k=float(os.getenv('CHARGE05_CV_REF_MV','2500'))/ref if is_cv else 5070/1024
             ratio=61/11 if is_cv else 133/33
             if diag_mode():
-                gaps+=int(previous is not None and seq!=(previous+1)%65536)
-                previous=seq
                 scale=k*ratio
                 extra=dict(diag_errors=errors,diag_discontinuities=gaps,
                            psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
@@ -111,13 +120,121 @@ def make_observer_parser():
                 if extended:
                     extra.update(vset_mv=round(int(vs)*k),neg_mv=round(int(vn)*k),echo_mv=int(echo))
                 extra.update(cv_isolated=True,ref_adc=ref,pwm_counts=duty,vdd_mv=round(k*1024))
+                if adc_fields is not None:
+                    m,low,high,total,*pairs=adc_fields
+                    codes,ticks=pairs[::2],pairs[1::2]
+                    if (not 0<=m<70 or len(codes)!=8 or max(codes)>1023 or max(ticks)>4095
+                            or (low,high,total)!=(min(codes),max(codes),sum(codes))
+                            or (m>=54 and any(t//512!=(m-54)%8 or t%512>=128 for t in ticks))):
+                        errors+=1
+                        continue
+                    if m<54:
+                        ch=2+m//27
+                        cfg=m%27
+                        sample=(0,12,31)[cfg//9]
+                        prev=(ch,7,5-ch)[cfg//3%3]
+                        discard=(0,1,3)[cfg%3]
+                        phase=None
+                    else:
+                        ch=prev=2
+                        sample=0 if m<62 else 12
+                        discard=0
+                        phase=(m-54)%8
+                    extra.update(cv_adc_capable=True, cv_adc=dict(mode=m,channel=ch,previous=prev,
+                        sample_cycles=sample,discard=discard,phase_bin=phase,
+                        codes=codes,trigger_ticks=ticks,min_adc=low,max_adc=high,sum_adc=total,
+                        mean_adc=total/8,min_mv=round(low*k,3),max_mv=round(high*k,3),
+                        mean_mv=round(total*k/8,3)),vset_adc=int(vs),neg_adc=int(vn),
+                        psu_adc=psu,psu_min_adc=lo,psu_max_adc=hi,psu_slow_adc=slow,
+                        wire=original.decode('ascii'))
+            if diag_mode():
+                gaps+=int(previous is not None and seq!=(previous+1)%65536)
+                previous=seq
+                extra.update(diag_errors=errors,diag_discontinuities=gaps)
             yield dict(seq=seq, observer=True, cmd_mv=round(cmd*k),
                        acs_mv=round(acs*k), adj_mv=round(adj*k),
                        psu_mv=round(psu*k*ratio), gate_mv=round(gate*k),
                        vdd_assumed_mv=None if is_cv else 5070, **extra)
-        if len(pending)>96:
+        if len(pending)>256:
             pending.clear()
     return observer_rows
+
+
+class CVADCTrial:
+    """Passive 30 s observation at 12 V equivalent, J2 physically open."""
+    def __init__(self, client, row, now):
+        self.client=client
+        self.start=self.ping=now
+        self.errors=row['diag_errors']
+        self.gaps=row['diag_discontinuities']
+        self.status='running'
+        self.modes={}
+        self.base=[]
+        self.wire_bytes=0
+        self.finished=None
+        self.announced_start=self.announced_end=False
+        self.terminal_report=None
+
+    def finish(self, reason, now):
+        if self.client is not None:
+            self.client=None
+            self.finished=now
+            self.status=reason
+
+    def observe(self, row, now):
+        if self.client is None:
+            return
+        if (not row.get('cv_adc_capable') or row.get('echo_mv')!=12000
+                or row['diag_errors']!=self.errors or row['diag_discontinuities']!=self.gaps):
+            self.finish('UART/configuration interrupted',now)
+            return
+        if now-self.start<2:
+            return
+        a=row['cv_adc']
+        data=self.modes.setdefault(a['mode'],[])
+        data.append(a)
+        self.base.append((now,row['vset_mv'],row['neg_mv'],row['psu_mv'],row['vdd_mv']))
+        self.wire_bytes+=len(row['wire'])+1
+        if now-self.start>=32:
+            self.finish('complete' if len(self.modes)==70 and min(map(len,self.modes.values()))>=3
+                        else 'incomplete sweep',now)
+
+    def report(self, now):
+        if self.terminal_report is not None:
+            return self.terminal_report
+        result=dict(kind='CVADCTEST',status=self.status,run_id=self.start,
+                    seconds=round(now-self.start,3), modes_seen=len(self.modes),frames=len(self.base))
+        if self.client is not None:
+            return result
+        def stats(v):
+            return dict(min=min(v),max=max(v),mean=sum(v)/len(v),pp=max(v)-min(v))
+        modes=[]
+        for m,rows in sorted(self.modes.items()):
+            first=rows[0]
+            item={k:first[k] for k in ('mode','channel','previous','sample_cycles','discard','phase_bin')}
+            item.update(bursts=len(rows),samples=8*len(rows),
+                        adc=stats([x for a in rows for x in a['codes']]),
+                        burst_means_adc=stats([a['mean_adc'] for a in rows]),
+                        burst_means_mv=stats([a['mean_mv'] for a in rows]),
+                        worst_intra_burst_pp_adc=max(a['max_adc']-a['min_adc'] for a in rows),
+                        trigger_ticks=stats([x for a in rows for x in a['trigger_ticks']]))
+            if first['phase_bin'] is None and first['previous']==first['channel'] and first['discard']==0:
+                # One conversion < one PWM period for these modes.
+                intervals=[(b-a)%4096 for r in rows for a,b in zip(r['trigger_ticks'],r['trigger_ticks'][1:])]
+                if min(intervals)>0:
+                    item['observed_trigger_interval_us']=stats([v/20 for v in intervals])
+                    item['observed_trigger_rate_hz']=20e6/(sum(intervals)/len(intervals))
+            modes.append(item)
+        result['modes']=modes
+        if self.base:
+            elapsed=self.base[-1][0]-self.base[0][0]
+            result.update(capture_seconds=elapsed,received_fps=(len(self.base)-1)/elapsed if elapsed else 0,
+                          received_extra_samples_s=8*len(self.base)/elapsed if elapsed else 0,
+                          wire_bytes=self.wire_bytes,uart_payload_bytes_s=self.wire_bytes/elapsed if elapsed else 0,
+                          **{k:stats([r[i] for r in self.base]) for i,k in enumerate(
+                          ('vset_mv','neg_mv','psu_mv','vdd_mv'),1)})
+        self.terminal_report=result
+        return result
 
 
 def diag_mode():
@@ -188,6 +305,8 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
     seq=None
     duty=0
     cvtest={}
+    adc_trial=None
+    row={}
     cv_plan=[12000,10000,14400,None,None,12000]
     def finish_cv(reason):
         cvtest.update(status=reason,client=None)
@@ -245,9 +364,20 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
         if owner is not None and (now>=deadline or now-ping>=1 or now-sample>=0.5 or not valid):
             off()
     def control(conn,line,now):
-        nonlocal owner,deadline,ping,duty
+        nonlocal owner,deadline,ping,duty,adc_trial
         guard(now)
-        if line==b'CVJ2TEST' and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
+        if adc_trial is not None and adc_trial.client is not None:
+            if line in (b'STOP',b'FIXTURE OFF'):
+                adc_trial.finish('stopped',now)
+                off()
+            elif line==b'PING' and conn is adc_trial.client:
+                adc_trial.ping=now
+            return
+        if (line==b'CVADCTEST' and cv_link and valid and now-sample<0.5
+                and not cvtest.get('client') and owner is None and not duty
+                and row.get('cv_adc_capable') and row.get('echo_mv')==12000):
+            adc_trial=CVADCTrial(conn,row,now)
+        elif line==b'CVJ2TEST'  and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
             cvtest.clear()
             cvtest.update(client=conn,start=now,index=0,samples=[],results=[],status='running',errors=row['diag_errors'],gaps=row['diag_discontinuities'])
             control(conn,b'CV 12000',now)
@@ -282,6 +412,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             sel.unregister(conn)
             clients.discard(conn)
             buffers.pop(conn, None)
+            if passive and adc_trial is not None and conn is adc_trial.client: adc_trial.finish('disconnected',time.monotonic())
             if passive and conn is cvtest.get('client'): finish_cv('disconnected')
             if passive and conn is owner: off()
             remote.disconnect(conn, time.monotonic())
@@ -318,6 +449,24 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                 guard(stamp)
                                 cv_link=row.get("cv_isolated",False)
                                 cv_tick(row,stamp)
+                                if row.get('cv_adc_capable'):
+                                    row['bridge_monotonic_s']=stamp
+                                if adc_trial is not None:
+                                    adc_trial.observe(row,stamp)
+                                    if adc_trial.finished is None or stamp-adc_trial.finished<=1:
+                                        row['cv_adc_check']=adc_trial.report(stamp)
+                                        row['test_kind']='cv_adc'
+                                        row['test_state']=('RUNNING' if adc_trial.client is not None
+                                            else 'DONE' if adc_trial.status=='complete' else 'FAILED')
+                                        row['event']=[]
+                                        if not adc_trial.announced_start:
+                                            row['event'].append('TEST_START')
+                                            adc_trial.announced_start=True
+                                        if adc_trial.finished is not None and not adc_trial.announced_end:
+                                            row['event'].append('TEST_END')
+                                            adc_trial.announced_end=True
+                                    else:
+                                        adc_trial=None
                                 valid=(seq is not None and (row['seq']-seq)%65536==1
                                        and stamp-sample<0.5 and 8000<=row['psu_mv'])
                                 seq,sample=row['seq'],stamp
@@ -356,6 +505,9 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                 now = time.monotonic()
                 if passive:
                     guard(now)
+                    if adc_trial is not None and adc_trial.client is not None:
+                        if now-sample>1 or now-adc_trial.ping>2:
+                            adc_trial.finish('telemetry or heartbeat lost',now)
                     if cvtest.get('client') is not None and now-sample>1: finish_cv('telemetry lost')
                 else: remote.poll(now)
                 rx_health.poll(now, len(clients))
