@@ -63,6 +63,31 @@ class CVAnalysis(unittest.TestCase):
         self.assertEqual(m['observed_channels_mv']['vset_mv']['final_2s_median'],2170)
         self.assertEqual(m['observed_channels_mv']['vset_mv']['final_2s_range'],[2170,2170])
 
+    def test_cv_pos_estimate_distinguishes_upper_range_error(self):
+        def step(target, psu, neg, vset, cmd, adj):
+            return dict(target_mv=target, measured_median_mv=psu,
+                        final_window_median_mv=psu, frames=80,
+                        observed_channels_mv={
+                            key: dict(final_2s_median=value)
+                            for key,value in (("neg_mv",neg),("vset_mv",vset),
+                                              ("cmd_mv",cmd),("adj_mv",adj))})
+        report=analyze_cv_headroom([
+            step(12000,11989,2162,2162,641,646),
+            step(13000,12541,2341,2341,532,537)])
+        lower,upper=report['plateaus']
+        self.assertAlmostEqual(lower['cv_pos_est_mv'],2161.95,places=1)
+        self.assertAlmostEqual(upper['cv_pos_est_mv'],2261.49,places=1)
+        self.assertAlmostEqual(upper['cv_input_diff_est_mv'],-79.51,places=1)
+        self.assertEqual(upper['cv_neg_minus_vset_mv'],0)
+        self.assertEqual(upper['adj_minus_cmd_mv'],5)
+        self.assertFalse(upper['actuator_saturation_proven'])
+        self.assertIn('not measured separately',upper['cv_pos_est_source'])
+        missing=analyze_cv_headroom([dict(target_mv=13000,
+                                         measured_median_mv=12541,
+                                         observed_channels_mv={})])['plateaus'][0]
+        self.assertIsNone(missing['cv_pos_est_mv'])
+        self.assertIsNone(missing['cv_input_diff_est_mv'])
+
     def test_no_load_sequence_all_setpoints_and_acks(self):
         sent=[]
         trial=ConnectedCVTrial(NO_LOAD,object(),telemetry(0,0),0,
