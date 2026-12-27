@@ -1,5 +1,7 @@
 # Проверки Rev.2
 
+- 2026-12-27 CV connected scenarios: bridge and Qt implementation published for repeated PWM load switching and loaded setpoint changes. Automated regression and physical bench execution **not performed in this change**; require `python -m unittest discover -s monitor/tests -p 'test_uart*.py'` and `QT_QPA_PLATFORM=offscreen PYTHONPATH=monitor:monitor/opi python -m unittest discover -s monitor/tests -p 'test_gui_smoke.py'` before use.
+
 - 27.12 CV-A2 load sweep update: user reports stable manual load to 100% at 12 V with approximately 300–400 mV droop at 100%; no new physical automated test has been performed. Host regression verifies the 0/20/50/75/100/0 sequence and that one ADC-window peak is logged while sustained mean-voltage excess stops the run. Loaded setpoint and PWM/static comparison scenarios remain open.
 
 AZ324 feature only: [isolated ADJ model and fixture](rev.2/analog-cc-cv/README.md). Local KiCad 10.0.9: zero ERC violations and 14 independently checked nets; ngspice 47: four cases including the intentionally insufficient gate-swing case. Existing S72 and UART C host tests, 158 Python UART tests, 18 Qt smoke tests and `s72-uart` AVR build (3962 B flash, 76 B static RAM) passed. No hardware execution or connected analog runtime.
