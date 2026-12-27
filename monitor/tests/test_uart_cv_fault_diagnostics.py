@@ -27,6 +27,9 @@ class Fixture:
     def set(self, value):
         self.commands.append(value)
 
+    def set_virtual(self, value):
+        self.commands.append(value)
+
 
 class TestCVFaultDiagnostics(unittest.TestCase):
     def test_crc_and_seq_fault_after_load_command(self):
