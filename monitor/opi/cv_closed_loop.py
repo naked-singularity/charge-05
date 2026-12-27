@@ -301,9 +301,29 @@ def analyze_cv_headroom(steps):
         if not isinstance(target, (int, float)) or not isinstance(measured, (int, float)):
             continue
         channels = step.get("observed_channels_mv") or {}
+        # CV-A2: R10=10k / R15=2.2k feeds VS_PA7 -> R23=10k
+        # -> CV_POS. At steady state the AZ324 input bias causes negligible
+        # R23 drop. This is an estimate, NOT an independent CV_POS ADC.
+        def settled(name):
+            item = channels.get(name) or {}
+            value = item.get("final_2s_median")
+            return value if isinstance(value, (int, float)) else None
+
+        psu = step.get("final_window_median_mv")
+        neg, vset, cmd, adj = (settled(key) for key in
+                               ("neg_mv", "vset_mv", "cmd_mv", "adj_mv"))
+        cv_pos = round(psu * 2.2 / 12.2, 2) if isinstance(psu, (int, float)) else None
+        differential = round(cv_pos-neg, 2) if cv_pos is not None and neg is not None else None
         plateaus.append(dict(target_mv=target, measured_median_mv=measured,
                              tracking_error_mv=round(measured-target, 3),
                              observed_channels_mv=channels,
+                             cv_pos_est_mv=cv_pos,
+                             cv_input_diff_est_mv=differential,
+                             cv_neg_minus_vset_mv=round(neg-vset, 2)
+                             if neg is not None and vset is not None else None,
+                             adj_minus_cmd_mv=round(adj-cmd, 2)
+                             if adj is not None and cmd is not None else None,
+                             cv_pos_est_source="CV-A2 nominal R10=10k/R15=2.2k, PSU settled median; not measured separately",
                              sample_count=step.get("frames"),
                              actuator_saturation_proven=False))
     upper = [p for p in plateaus if p["target_mv"] >= 13000]
