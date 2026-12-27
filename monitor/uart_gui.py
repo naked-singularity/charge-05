@@ -958,7 +958,15 @@ class Dashboard(QtWidgets.QWidget):
             for w in (self.setpoint,self.set_button,self.auto_button,self.load_button,self.zero_current):
                 w.setEnabled(False)
             names=['V_PSU','V_CMD','V_ADJ','V_GATE','ACS712 OUT','ADJ − CMD','Source','Mode','Calibration','Acquisition','V_GATE','ACS712 OUT','V_ADJ','VDD assumed','V_CMD','Sequence','Gaps / invalid','V_PSU','V_GATE','ACS712 OUT']
-            for label,name in zip(self.captions.values(),names): label.setText(name)
+            # Observer captions must follow their stable keys; CV diagnostics
+            # inserted before ROLLING 5s must not shift positional mappings.
+            legacy_keys=["out","target","current","current_mean","power","error","pwm","mode","fault","hold","gate","acs","adc","vdd","effective","counters","flags","range_out","range_gate","range_current"]
+            for key,name in zip(legacy_keys,names):
+                self.captions[key].setText(name)
+            for key,name in (("cv_vset","CV V_SET"),("cv_neg","CV_NEG (U1 pin 2)"),
+                             ("cv_pos","CV_POS estimate (U1 pin 3)"),
+                             ("cv_diff","CV_POS − CV_NEG"),("cv_cmd","CV_CMD (U1 pin 1)")):
+                self.captions[key].setText(name)
             titles=['Power supply','ACS712 output','Gate voltage','Command voltage','ADJ voltage','Tracking error']
             for i,title in enumerate(titles):
                 plot=self.plot_widget.ci.getItem(i//2,i%2)
@@ -1044,8 +1052,9 @@ class Dashboard(QtWidgets.QWidget):
             "cv_diff":f"{cv_pos-neg:+.1f} mV (estimated)" if cv_pos is not None and isinstance(neg,(int,float)) else "—",
             "cv_cmd":mv(r.get('cmd_mv') if cv else None),
         }
-        for (key,field),value in zip(self.values.items(),values):
-            set_value(field,value,'text' if live else 'dim')
+        legacy_keys=["out","target","current","current_mean","power","error","pwm","mode","fault","hold","gate","acs","adc","vdd","effective","counters","flags","range_out","range_gate","range_current"]
+        for key,value in zip(legacy_keys,values):
+            set_value(self.values[key],value,'text' if live else 'dim')
         for key,value in diagnostic.items():
             set_value(self.values[key],value,'text' if live and cv else 'dim')
         self.draw_history(s)
