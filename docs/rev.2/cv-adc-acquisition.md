@@ -105,8 +105,8 @@ Frame-level low-frequency analysis is limited by actual cadence,
 aliasing and observation duration; no oscilloscope equivalence.
 Summary records received fps, extra samples/s, bytes/s, per-mode
 raw statistics, maximum intra-burst spread, inter-burst mean spread,
-phase tick stats, same-channel measured trigger rate, and base PA2/PA3,
-PA7/VDD statistics. JSONL carries monotonic bridge receipt timestamps
+phase tick stats, phase-bin mean profiles and predecessor-minus-same-channel contrasts, same-channel measured trigger rate, and base PA2/PA3,
+PA7/VDD statistics. Separate CV ADC JSONL and complete session JSONL carry monotonic bridge receipt timestamps
 (not ADC absolute timestamps), sequence, exact wire frames and every value.
 
 ## Operator procedure

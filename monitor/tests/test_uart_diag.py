@@ -184,6 +184,9 @@ class CVADCAcquisition(unittest.TestCase):
         self.assertEqual(report['modes'][53]['discard'],3)
         self.assertEqual(report['modes'][53]['sample_cycles'],31)
         self.assertEqual(report['modes'][54]['phase_bin'],0)
+        self.assertEqual(len(report['phase_profiles']),2)
+        self.assertTrue(all(p['complete'] for p in report['phase_profiles']))
+        self.assertEqual(len(report['mux_contrasts']),36)
         trial=uart_bridge.CVADCTrial(object(),row,0)
         row['diag_errors']+=1
         trial.observe(row,3)
@@ -228,3 +231,31 @@ class CVADCAcquisition(unittest.TestCase):
             finally:
                 stop.set()
                 thread.join(2)
+
+    @patch.dict(os.environ, CHARGE05_OBSERVER='1', CHARGE05_DIAG='1')
+    def test_adc_raw_sidecar_and_zip(self):
+        import zipfile
+        from report_zip import export_session
+        parse=uart_bridge.make_observer_parser()
+        with tempfile.TemporaryDirectory() as d:
+            folder=Path(d)/'session'
+            folder.mkdir()
+            path=folder/'raw.jsonl'
+            state=uart_tui.State(path=path)
+            with path.open('wb') as raw:
+                for n,status in enumerate(('running','complete','complete')):
+                    row,=parse(extended_frame(n,n))
+                    row.update(bridge_monotonic_s=n,cv_adc_check=dict(kind='CVADCTEST',
+                               run_id=1,status=status),test_kind='cv_adc',
+                               test_state='RUNNING' if n==0 else 'DONE',event=[])
+                    state.ingest((json.dumps(row)+'\n').encode(),n,raw)
+            summary=folder/'cv.summary.json'
+            summary.write_text(json.dumps(dict(status='complete')))
+            archive=export_session(path,Path(d)/'test.zip')
+            with zipfile.ZipFile(archive) as z:
+                self.assertIn('cv.summary.json',z.namelist())
+                sidecar,=[name for name in z.namelist() if '-cv-adc-' in name]
+                rows=[json.loads(line) for line in z.read(sidecar).splitlines()]
+                self.assertEqual(len(rows),2)
+                self.assertEqual(rows[0]['cv_adc']['codes'],list(range(430,438)))
+                self.assertEqual(rows[-1]['test_state'],'DONE')

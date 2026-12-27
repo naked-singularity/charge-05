@@ -156,6 +156,7 @@ def make_observer_parser():
                        psu_mv=round(psu*k*ratio), gate_mv=round(gate*k),
                        vdd_assumed_mv=None if is_cv else 5070, **extra)
         if len(pending)>256:
+            if diag_mode(): errors+=1
             pending.clear()
     return observer_rows
 
@@ -226,6 +227,25 @@ class CVADCTrial:
                     item['observed_trigger_rate_hz']=20e6/(sum(intervals)/len(intervals))
             modes.append(item)
         result['modes']=modes
+        by_mode={m['mode']:m for m in modes}
+        result['phase_profiles']=[]
+        for start in (54,62):
+            bins=[by_mode[m] for m in range(start,start+8) if m in by_mode]
+            if bins:
+                means=[m['burst_means_mv']['mean'] for m in bins]
+                result['phase_profiles'].append(dict(sample_cycles=bins[0]['sample_cycles'],
+                    bins=[dict(phase_bin=m['phase_bin'],mean_mv=m['burst_means_mv']['mean'],
+                               bursts=m['bursts']) for m in bins],
+                    phase_mean_pp_mv=max(means)-min(means),complete=len(bins)==8))
+        result['mux_contrasts']=[]
+        for m in modes:
+            if m['phase_bin'] is not None or m['previous']==m['channel']:
+                continue
+            index=m['mode']
+            ref=index-(index%27//3%3)*3
+            if ref in by_mode:
+                result['mux_contrasts'].append(dict(mode=index,same_channel_mode=ref,
+                    mean_delta_mv=m['burst_means_mv']['mean']-by_mode[ref]['burst_means_mv']['mean']))
         if self.base:
             elapsed=self.base[-1][0]-self.base[0][0]
             result.update(capture_seconds=elapsed,received_fps=(len(self.base)-1)/elapsed if elapsed else 0,

@@ -71,10 +71,10 @@ def validate(line):
                 raise ValueError('CV ADC burst')
             diag+=('cv_adc_capable','cv_adc','vset_adc','neg_adc','psu_adc','psu_min_adc',
                    'psu_max_adc','psu_slow_adc','wire','bridge_monotonic_s')
-            if isinstance(row.get('cv_adc_check'),dict):
-                diag+=('cv_adc_check',)
-                if row.get('test_kind')=='cv_adc':
-                    diag+=('test_kind','test_state','event')
+        if isinstance(row.get('cv_adc_check'),dict):
+            diag+=('cv_adc_check',)
+            if row.get('test_kind')=='cv_adc':
+                diag+=('test_kind','test_state','event')
         return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply)}
     if not isinstance(row, dict):
         raise ValueError("expected object")
