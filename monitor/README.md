@@ -1,5 +1,14 @@
 # Charge-05 monitor
 
+## CV-A2: connected loop tests (2026-12-27)
+
+The Tests menu now includes `CV closed loop / No load` and `CV closed loop / Load transient`. **These actions are intentionally locked by default**: current hardware does not satisfy the independent cutoff, current limit, startup/reset and link-loss prerequisites of ADR-0064. Never close J2 merely because the software actions exist. See [full test procedure and caveats](../docs/rev.2/analog-cc-cv/closed-loop-tests.md).
+
+After a distinct hardware qualification and authorization, the Axon bridge supports opt-in `CHARGE05_CV_CONNECTED_APPROVED=1` for no-load and additional `CHARGE05_CV_LOAD_APPROVED=1` plus a separately enabled qualified single PA5 PWM0/500 Hz load fixture for the load test. The second action requires a successfully completed no-load run in the same running bridge process; **review its ZIP before requesting load**. The bridge and `cv-isolated` firmware do not provide independent physical protection and STOP does not turn off the PSU.
+
+Both tests reuse standard Qt client heartbeat, CSV-like MCU diagnostic telemetry, frame checks, new recording sessions, reports, raw JSONL and automatic ZIP export. They describe sampled extrema, observed timing, steps and uncertainty; they cannot replace an oscilloscope, certify instantaneous peak current, or prove safety of reset/power-on.
+
+
 Из корня репозитория: `./monitor/run` — единое Qt-окно, локальная .venv и собственный SSH tunnel to axon. Первый запуск создаёт venv и ставит зависимости. `./monitor/run --help` показывает CLI. `./monitor/run init` переустанавливает зависимости, `./monitor/run --no-tunnel` использует уже открытый туннель, `./monitor/run --terminal` stdlib fallback. `./monitor/run install-opi axon` — установка/обновление bridge с автоматическим запуском и включением автозапуска службы; overlay не меняется без явного флага. Перед обновлением STOP, выключить нагрузки и закрыть GUI. При `--install-overlay` запуск вручную только после перезагрузки и проверки UART. `./monitor/run view FILE` — просмотр сохранённого JSONL.
 
 `New session` завершает текущие отчёты, создаёт новый каталог, очищает графики/счётчики/журнал/HOLD и продолжает получать данные по тому же TCP. При активном автотесте запрашивает подтверждение: прежний отчёт получает status=session reset, MCU не сбрасывается. Старые файлы не удаляются. `--no-log` сбрасывает только память. Частичная строка TCP относится к сессии, в которой получена полностью.
