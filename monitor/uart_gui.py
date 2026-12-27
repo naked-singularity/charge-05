@@ -23,7 +23,9 @@ THEME_DEFAULTS = dict(background="#15171b", panel="#242932", text="#d0d0d0",
 TEST_NAMES = {"AUTO":"Voltage regulation sweep", "LOAD":"Guided load cycles",
               "PROFILE":"Charge profile — manual loads", "PROFILE GPIO":"Charge profile — automatic GPIO",
               "PWMTEST":"PWM current acquisition (A/B)", "FEEDBACKTEST":"Passive current feedback",
-              "VBATTEST":"Virtual battery charge", "CVADCTEST":"CV J2 open / ADC acquisition and PWM phase"}
+              "VBATTEST":"Virtual battery charge", "CVADCTEST":"CV J2 open / ADC acquisition and PWM phase",
+              "CVCLOSEDNOLOAD":"CV closed loop / No load",
+              "CVCLOSEDLOAD":"CV closed loop / Load transient"}
 
 
 def stored_number(settings,key,default,cast):
@@ -496,6 +498,11 @@ class Dashboard(QtWidgets.QWidget):
         self.adc_action.setToolTip('Requires fresh CV ADC firmware and 12 V equivalent, loads OFF')
         self.cv_action=self.tests_menu.addAction('CV J2 open / ADC + polarity')
         self.cv_action.setEnabled(False)
+        self.cv_closed_no_load_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDNOLOAD'])
+        self.cv_closed_load_action=self.tests_menu.addAction(TEST_NAMES['CVCLOSEDLOAD'])
+        for item in (self.cv_closed_no_load_action,self.cv_closed_load_action):
+            item.setEnabled(False)
+            item.setToolTip('Requires hardware release, CV-A2 firmware, matching Axon bridge and fresh telemetry')
         self.cv_pending=False
         self.cv_kind=None
         self.tests_menu.addSeparator()
@@ -973,9 +980,14 @@ class Dashboard(QtWidgets.QWidget):
         available=bool(cv and live and not paused and 'echo_mv' in r and self.path and not busy and not self.archive_job and not r.get('load_pct'))
         self.cv_action.setEnabled(available)
         self.adc_action.setEnabled(available and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
+        self.cv_closed_no_load_action.setEnabled(bool(available and r.get('cv_closed_capable')))
+        self.cv_closed_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.test_stop.setEnabled(self.cv_pending)
-        self.set_button.setEnabled(bool(cv and live and not busy and not paused))
-        self.setpoint.setEnabled(bool(cv and live and not busy))
+        # Once connected tests are armed on Axon, ad-hoc manual changes are disabled.
+        closed_authorized=bool(r.get('cv_closed_capable') or r.get('cv_closed_load_capable') or
+                               r.get('test_kind') in ('cv_closed_no_load','cv_closed_load'))
+        self.set_button.setEnabled(bool(cv and live and not busy and not paused and not closed_authorized))
+        self.setpoint.setEnabled(bool(cv and live and not busy and not closed_authorized))
         if paused: return
         p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
         if cv and self.setpoint.decimals()!=3:
@@ -1305,12 +1317,32 @@ def run_gui(args,path,raw,hold_log=None):
     window.fixture_off.clicked.connect(lambda:send('FIXTURE OFF'))
     window.zero_current.triggered.connect(lambda:send('ZERO CURRENT'))
     def cv_start(kind):
-        action=window.adc_action if kind=='CVADCTEST' else window.cv_action
+        action={'CVADCTEST':window.adc_action,'CVJ2TEST':window.cv_action,
+                'CVCLOSEDNOLOAD':window.cv_closed_no_load_action,
+                'CVCLOSEDLOAD':window.cv_closed_load_action}[kind]
         window.render()
         if not action.isEnabled(): return
         dialog=QtWidgets.QMessageBox(window)
         dialog.setWindowTitle(TEST_NAMES.get(kind,'CV J2 open'))
-        if kind=='CVADCTEST':
+        if kind=='CVCLOSEDNOLOAD':
+            dialog.setText('Connected CV measurement, J2 CLOSED, no load. PRECONDITION: independently verified physical '
+                           'PSU power cutoff, physical output current/power limit, original OVP, fuse, control loss/reset '
+                           'response and safe initial actuator state. Software STOP and watchdog cannot cut PSU power. '
+                           'No battery or inverter. Start only after externally qualified hardware authorization is '
+                           'configured on Axon. The test records 12 V baseline then 11 → 13 → 12 V, approximately 33–40 s. '
+                           'Do NOT initiate MCU reset/startup cycling: disconnected command retention is unqualified. '
+                           'Continuously supervise physical output and use the physical cutoff for abnormal behavior. '
+                           'Telemetry ADC has blind intervals; measured peaks are NOT an oscilloscope waveform.')
+        elif kind=='CVCLOSEDLOAD':
+            dialog.setText('CV 12 V load transient: only after a successful reviewed closed-loop NO-LOAD ZIP, with '
+                           'independent physically verified current/power cutoff and qualified peak load capability. '
+                           'J2 CLOSED; one existing fused 500 Hz PA5 PWM0 heating load, initially physically connected '
+                           'but electrically OFF. Automatic duty sequence OFF → 20% → OFF → 50% → OFF, '
+                           'about 35–45 s. Confirm physical switching and that even instantaneous full-on current '
+                           'is within hardware rating. No battery or inverter. STOP requests load OFF but does NOT '
+                           'de-energize PSU. If response is unsafe, use physical PSU cutoff, not the GUI alone. '
+                           'ADC min/max are sampled in short windows with blind gaps.')
+        elif kind=='CVADCTEST':
             dialog.setText('Confirm J2 physically OPEN, R10 on fused PSU output, unloaded LRS, battery and inverter disconnected. '
                            'Verify actual output and VDD with DMM, 12 V equivalent echoed, independent limits and physical cutoff. '
                            'No load or PWM step is requested. Capture 2 s settling + 30 s of PA2/PA3 ADC bursts, MUX/sample time and phase comparison. '
@@ -1326,7 +1358,8 @@ def run_gui(args,path,raw,hold_log=None):
         window.render()
         if dialog.clickedButton()!=start or not action.isEnabled(): return
         r=receiver.state.row or {}
-        window.cv_previous_id=r.get('cv_adc_check',{}).get('run_id')
+        key='cv_closed_check' if kind.startswith('CVCLOSED') else 'cv_adc_check'
+        window.cv_previous_id=r.get(key,{}).get('run_id')
         if not keep.isChecked():
             try:
                 state,path=receiver.new_session()
@@ -1338,12 +1371,14 @@ def run_gui(args,path,raw,hold_log=None):
         window.cv_start_time=time.monotonic()
         window.cv_seen=False
         window.cv_pending=receiver.command(kind)
-        window.cv_deadline=window.cv_start_time+(40 if kind=='CVADCTEST' else 35)
+        window.cv_deadline=window.cv_start_time+(55 if kind.startswith('CVCLOSED') else 40 if kind=='CVADCTEST' else 35)
         if not window.cv_pending:
             window.cv_pending=True
             finish_cv_report({'status':'command not sent'})
         window.cv_action.setEnabled(False)
         window.adc_action.setEnabled(False)
+        window.cv_closed_no_load_action.setEnabled(False)
+        window.cv_closed_load_action.setEnabled(False)
         window.test_stop.setEnabled(window.cv_pending)
     def finish_cv_report(check):
         window.cv_pending=False
@@ -1353,6 +1388,8 @@ def run_gui(args,path,raw,hold_log=None):
         window.status.setText('CV: '+str(check['status']))
     window.cv_action.triggered.connect(lambda:cv_start('CVJ2TEST'))
     window.adc_action.triggered.connect(lambda:cv_start('CVADCTEST'))
+    window.cv_closed_no_load_action.triggered.connect(lambda:cv_start('CVCLOSEDNOLOAD'))
+    window.cv_closed_load_action.triggered.connect(lambda:cv_start('CVCLOSEDLOAD'))
     window.test_stop.triggered.connect(lambda:send('STOP'))
     for kind,action in actions.items():
         action.triggered.connect(lambda checked=False,k=kind:send(k))
@@ -1384,9 +1421,10 @@ def run_gui(args,path,raw,hold_log=None):
             receiver.tick()
             if window.cv_pending:
                 now=time.monotonic()
-                key='cv_adc_check' if window.cv_kind=='CVADCTEST' else 'cv_check'
+                key=('cv_closed_check' if window.cv_kind.startswith('CVCLOSED')
+                     else 'cv_adc_check' if window.cv_kind=='CVADCTEST' else 'cv_check')
                 check=(receiver.state.row or {}).get(key,{})
-                if key=='cv_adc_check' and check.get('run_id')==window.cv_previous_id:
+                if key!='cv_check' and check.get('run_id')==window.cv_previous_id:
                     check={}
                 if check and check.get('status')=='running':
                     window.cv_seen=True
