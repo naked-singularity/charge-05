@@ -48,10 +48,12 @@ def validate(line):
         for key in ('seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply[int(cv):]):
             if type(row.get(key)) is not int or not 0 <= row[key] <= 65535:
                 raise ValueError(key)
+        row.setdefault('cv_closed_capable',False)
+        row.setdefault('cv_closed_load_capable',False)
         row.setdefault('load_ready',False)
         row.setdefault('load_pwm',False)
         row.setdefault('load_pct',0)
-        if any(type(row[k]) is not bool for k in ('load_ready','load_pwm')) or type(row['load_pct']) is not int or row['load_pct'] not in range(0,101,10):
+        if any(type(row[k]) is not bool for k in ('load_ready','load_pwm','cv_closed_capable','cv_closed_load_capable')) or type(row['load_pct']) is not int or row['load_pct'] not in range(0,101,10):
             raise ValueError('load')
         diag=('diag_errors','diag_discontinuities','psu_min_mv','psu_max_mv','psu_pp_mv','psu_delta_mv')
         if any(k in row for k in diag):
@@ -75,7 +77,16 @@ def validate(line):
             diag+=('cv_adc_check',)
             if row.get('test_kind')=='cv_adc':
                 diag+=('test_kind','test_state','event')
-        return {k:row[k] for k in (*diag,'observer','load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply)}
+        if isinstance(row.get('cv_closed_check'),dict):
+            check=row['cv_closed_check']
+            if (check.get('kind') not in ('cv_closed_no_load','cv_closed_load')
+                    or check.get('status') not in ('running','complete') and not isinstance(check.get('status'),str)
+                    or not isinstance(check.get('steps'),list)
+                    or not isinstance(check.get('commands'),list)):
+                raise ValueError('CV closed loop report')
+            diag+=('cv_closed_check','test_kind','test_state','event')
+        return {k:row[k] for k in (*diag,'observer','cv_closed_capable','cv_closed_load_capable',
+                    'load_ready','load_pwm','load_pct','seq','cmd_mv','acs_mv','adj_mv','gate_mv','psu_mv',*supply)}
     if not isinstance(row, dict):
         raise ValueError("expected object")
     for key in NUMERIC:
@@ -397,6 +408,9 @@ class State:
         self.cv_adc_run=None
         self.cv_adc_path=None
         self.cv_adc_terminal=False
+        self.cv_connected_run=None
+        self.cv_connected_path=None
+        self.cv_connected_terminal=False
         self.test_result = None
         self.test_running = False
 
@@ -503,6 +517,18 @@ class State:
                     with self.cv_adc_path.open('a',encoding='utf8') as output:
                         output.write(json.dumps(row,separators=(',',':'))+'\n')
                     self.cv_adc_terminal=check.get('status')!='running'
+            closed=row.get('cv_closed_check')
+            if closed and self.tests.path is not None:
+                run=closed.get('run_id')
+                if run!=self.cv_connected_run:
+                    self.cv_connected_run=run
+                    self.cv_connected_terminal=False
+                    self.cv_connected_path=self.tests.path.with_name(
+                        self.tests.path.stem+'-cv-closed-'+str(time.time_ns())+'.jsonl')
+                if not self.cv_connected_terminal and self.cv_connected_path is not None:
+                    with self.cv_connected_path.open('a',encoding='utf8') as output:
+                        output.write(json.dumps(row,separators=(',',':'))+'\n')
+                    self.cv_connected_terminal=closed.get('status')!='running'
             if 'diag_errors'  in row:
                 try:
                     self.burst.add(row,now)
