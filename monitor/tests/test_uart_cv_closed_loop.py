@@ -221,11 +221,11 @@ class CVAnalysis(unittest.TestCase):
                 path=folder/'run.jsonl'
                 state=uart_tui.State(path=path)
                 with path.open('wb') as handle:
-                    state.ingest((json.dumps(row)+'\\n').encode(),.1,handle)
+                    state.ingest((json.dumps(row)+'\n').encode(),.1,handle)
                     trial.finish('operator STOP',.2)
                     row.update(cv_closed_check=trial.report(.2),test_state='FAILED',
                                event=['TEST_END'])
-                    state.ingest((json.dumps(row)+'\\n').encode(),.2,handle)
+                    state.ingest((json.dumps(row)+'\n').encode(),.2,handle)
                 archive=export_session(path,Path(tmp)/'capture.zip')
                 with zipfile.ZipFile(archive) as z:
                     self.assertIsNone(z.testzip())
