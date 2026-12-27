@@ -505,6 +505,8 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                 guard(stamp)
                                 cv_link=row.get("cv_isolated",False)
                                 cv_tick(row,stamp)
+                                if row.get('cv_adc_capable'):
+                                    row['bridge_monotonic_s']=stamp
                                 if cv_trial is not None:
                                     cv_trial.observe(row,stamp)
                                     if cv_trial.finished is None or stamp-cv_trial.finished<=1:
@@ -522,8 +524,6 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                                             cv_no_load_complete=(cv_trial.kind==CV_NO_LOAD and cv_trial.status=='complete')
                                     else:
                                         cv_trial=None
-                                if row.get('cv_adc_capable'):
-                                    row['bridge_monotonic_s']=stamp
                                 if adc_trial is not None:
                                     adc_trial.observe(row,stamp)
                                     if adc_trial.finished is None or stamp-adc_trial.finished<=1:
