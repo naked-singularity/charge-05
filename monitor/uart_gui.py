@@ -978,8 +978,9 @@ class Dashboard(QtWidgets.QWidget):
         self.cv_mode=bool(cv)
         busy=self.cv_pending or r.get('test_state')=='RUNNING' or r.get('cv_check',{}).get('status')=='running'
         available=bool(cv and live and not paused and 'echo_mv' in r and self.path and not busy and not self.archive_job and not r.get('load_pct'))
-        self.cv_action.setEnabled(available)
-        self.adc_action.setEnabled(available and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
+        self.cv_action.setEnabled(available and not r.get('cv_closed_capable'))
+        self.adc_action.setEnabled(available and not r.get('cv_closed_capable')
+                                   and r.get('cv_adc_capable') is True and r.get('echo_mv')==12000)
         self.cv_closed_no_load_action.setEnabled(bool(available and r.get('cv_closed_capable')))
         self.cv_closed_load_action.setEnabled(bool(available and r.get('cv_closed_load_capable')))
         self.cv_closed_no_load_action.setToolTip(
