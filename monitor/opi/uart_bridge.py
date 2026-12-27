@@ -320,7 +320,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
             return False # no renewal on the MCU if the link is gone
     remote = Remote(transmit, profile_config, None if passive else fixture)
     from load_fixture import OFF, BOTH
-    ready=bool(passive and fixture and fixture.single and fixture.pwm.hz==500)
+    ready=bool(passive and fixture and fixture.single and fixture.pwm is not None and fixture.pwm.hz==500)
     owner=None
     deadline=ping=sample=0.0
     seq=None
