@@ -213,7 +213,7 @@ class CVAnalysis(unittest.TestCase):
                 parse=uart_bridge.make_observer_parser()
                 row,=parse(extended_frame(1,0))
             row.update(cv_closed_check=trial.report(.1),test_kind=kind,
-                       test_state='RUNNING',event=['TEST_START'])
+                       test_state='RUNNING',event=['TEST_START'],bridge_monotonic_s=.1)
             self.assertEqual(uart_tui.validate(json.dumps(row))['test_kind'],kind)
             with tempfile.TemporaryDirectory() as tmp:
                 folder=Path(tmp)/'session'
