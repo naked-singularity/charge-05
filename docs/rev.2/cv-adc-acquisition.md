@@ -157,3 +157,5 @@ User ZIP s72-20261227-085630-722038-20261227-085702-853.zip, analyzed without co
 ## Repeat capture 2026-12-27 09:01
 
 User ZIP s72-20261227-090105-041117-20261227-090137-190.zip: CVADCTEST complete, 70/70 modes, 2195 frames/29.994 s, 73.149 fps. PA2 raw 444–445 across all modes, PA3 443–446. Phase mean pp 4.245/4.549 mV (SAMPLEN 0/12), versus 2388 mV previously. V_SET mean 2168.903 mV, pp 9; CV_NEG mean 2166.745, pp 10; PSU mean 10075.849, pp 61; VDD mean 4990.975, pp 10. Session-wide bridge counters invalid=1, gap events=1; not attributed to capture without further evidence. Anomalous ripple no longer observed; physical intervention not yet reported, so exact root cause unconfirmed. No need to repeat ADC sweep solely for ripple. Absolute PSU calibration and connected CV safety/stability remain unverified; keep J2 open pending commissioning review. No firmware or hardware decision changed.
+
+User confirmed root cause: C10 connection lost contact during assembly; connection restored before repeat capture. No capacitor replacement reported. ADC ripple investigation closed in tested open-J2 scope. Connected commissioning remains pending.
