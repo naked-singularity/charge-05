@@ -439,7 +439,7 @@ def serve(fd, server, stop=None, profile_config=None, fixture=None):
                 and not cvtest.get('client') and owner is None and not duty
                 and row.get('cv_adc_capable') and row.get('echo_mv')==12000):
             adc_trial=CVADCTrial(conn,row,now)
-        elif line==b'CVJ2TEST'  and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
+        elif line==b'CVJ2TEST' and not cv_connected_enabled and cv_link and not cvtest.get('client') and not duty and 'echo_mv' in row:
             cvtest.clear()
             cvtest.update(client=conn,start=now,index=0,samples=[],results=[],status='running',errors=row['diag_errors'],gaps=row['diag_discontinuities'])
             control(conn,b'CV 12000',now)
