@@ -384,7 +384,7 @@ class Dashboard(QtWidgets.QWidget):
             side.addWidget(box)
         group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT / SHORT"),("current_mean","CURRENT AVG / 10ms"),("power","POWER")],2,True)
         group("REGULATION",[("error","ERROR"),("pwm","PWM"),("mode","MODE"),("fault","FAULT"),("hold","TO HOLD / REHOLD")])
-        group("CONTROL VALUES",[("gate","TEMP / VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS")])
+        group("CONTROL VALUES",[("gate","TEMP / VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS"),("cv_vset","CV V_SET"),("cv_neg","CV_NEG (U1 pin 2)"),("cv_pos","CV_POS estimate (U1 pin 3)"),("cv_diff","CV_POS − CV_NEG"),("cv_cmd","CV_CMD (U1 pin 1)")])
         group("ROLLING 5s",[("range_out","OUT"),("range_gate","TEMP / VGS"),("range_current","I / ADJ")])
         side.addStretch(1)
         scroll=QtWidgets.QScrollArea()
@@ -1017,16 +1017,37 @@ class Dashboard(QtWidgets.QWidget):
             self.setpoint.setSingleStep(.01)
             self.setpoint.setToolTip('Isolated RC equivalent; PWM saturates at VDD × 183/55')
             list(self.captions.values())[13].setText('VDD estimated')
-        if cv and 'echo_mv' in r:
-            self.setWindowTitle(f"CV {r['echo_mv']} mV | SET {r['vset_mv']} mV | A− {r['neg_mv']} mV | PWM {r['pwm_counts']} | {r.get('cv_closed_check',r.get('cv_adc_check',r.get('cv_check',{}))).get('status','')}")
-        elif cv:
-            self.setWindowTitle(f"Charge-05 | CV J2 open | PWM {r['pwm_counts']}/4096 ({r['pwm_counts']/40.96:.2f}%) | REF {r['ref_adc']} | VDD {r['vdd_mv']} mV | pp {r.get('psu_pp_mv','—')} mV")
+        self.setWindowTitle("Charge-05 · S72 monitor")
+        # Status strip is the live source of target/load state, not the title.
+        self.target_status.setText(
+            f"TARGET  {r['echo_mv']/1000:.3f} V" if live and 'echo_mv' in r
+            else "TARGET  —")
+        load_pct=r.get('load_pct')
+        self.load_status.setText(
+            f"LOAD  {load_pct}%" if live and isinstance(load_pct,(int,float))
+            else "LOAD  —")
+
         values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open / passive' if r.get('test_kind') in ('cv_passive_load','cv_passive_transient') else 'CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')
-        for field,value in zip(self.values.values(),values):
+        # CV_POS is inferred from the nominal 10k/2.2k PSU divider;
+        # it is not an independently sampled ADC channel.
+        cv_pos=r['psu_mv']*2.2/12.2 if cv and isinstance(r.get('psu_mv'),(int,float)) else None
+        neg=r.get('neg_mv') if cv else None
+        def mv(value):
+            return f"{value/1000:.3f} V" if isinstance(value,(int,float)) else "—"
+        diagnostic={
+            "cv_vset":mv(r.get('vset_mv') if cv else None),
+            "cv_neg":mv(neg),
+            "cv_pos":mv(cv_pos),
+            "cv_diff":f"{cv_pos-neg:+.1f} mV (estimated)" if cv_pos is not None and isinstance(neg,(int,float)) else "—",
+            "cv_cmd":mv(r.get('cmd_mv') if cv else None),
+        }
+        for (key,field),value in zip(self.values.items(),values):
             set_value(field,value,'text' if live else 'dim')
+        for key,value in diagnostic.items():
+            set_value(self.values[key],value,'text' if live and cv else 'dim')
         self.draw_history(s)
 
     def render(self):
