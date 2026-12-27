@@ -1,5 +1,7 @@
 # Charge-05 monitor
 
+CV closed-loop Tests also include **Repeated load switching** (OFF/50/OFF/50/OFF/100/OFF at 12 V) and **Setpoint under load** (12/11/12 V with 50% PWM). These share the same 500 Hz fixture, live telemetry, STOP and ZIP reporting. They are not a DC-versus-PWM comparison; no independently controllable DC load is available through this interface.
+
 ## CV-A2: connected loop tests (2026-12-27)
 
 The Tests menu includes `CV closed loop / No load` and `CV closed loop / Load transient`. The latter sweeps 0/20/50/75/100/0% with a compatible 500 Hz fixture. Fresh compatible telemetry and a working fixture are required. STOP requests load OFF; it does not disconnect the PSU. See [test procedure and measurement limitations](../docs/rev.2/analog-cc-cv/closed-loop-tests.md).
