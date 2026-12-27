@@ -70,4 +70,9 @@
 - [13.12 — Rpar220k, две ленты: динамика и штатная остановка по мощности](2026-12-13-s72-220k-two-strip-power-limit.md)
 
 - [13.12 — Rpar220k, длительная выдержка двух лент и промежуточный итог FB](2026-12-13-s72-220k-thermal-dwell.md)
-\n- [27.12 — CV-A2: J2 OPEN/CLOSED, PWM-нагрузка и сбои UART](2026-12-27-cv-a2-j2-open-closed-pwm-uart-comparison.md)\n\n- [27.12 — CV-A2: общая земля axon/ATtiny и успешные CV-тесты](2026-12-27-cv-a2-common-ground-restored.md)\n
+
+- [27.12 — CV-A2: J2 OPEN/CLOSED, PWM-нагрузка и сбои UART](2026-12-27-cv-a2-j2-open-closed-pwm-uart-comparison.md)
+
+- [27.12 — CV-A2: общая земля axon/ATtiny и успешные CV-тесты](2026-12-27-cv-a2-common-ground-restored.md)
+
+- [27.12 — переход CV→CC: наблюдение при прошивке, границы проверок](../rev.2/analog-cc-cv/2026-12-27-cv-to-cc-handoff.md)
