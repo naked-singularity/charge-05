@@ -1,3 +1,5 @@
+
+- 27.12 connected CV follow-up: added offline regression cases for repeated load switching, loaded setpoint changes, firmware echo timeout, STOP and two-kind JSONL/ZIP export; Qt menu capability/pending coverage expanded. `uart_tui.validate()` now recognizes both new connected trial kinds. GitHub Actions run for final commit must be checked; no local full-suite execution or physical qualification is claimed.
 # Проверки Rev.2
 
 - 2026-12-27 CV connected scenarios: bridge and Qt implementation published for repeated PWM load switching and loaded setpoint changes. Automated regression and physical bench execution **not performed in this change**; require `python -m unittest discover -s monitor/tests -p 'test_uart*.py'` and `QT_QPA_PLATFORM=offscreen PYTHONPATH=monitor:monitor/opi python -m unittest discover -s monitor/tests -p 'test_gui_smoke.py'` before use.
