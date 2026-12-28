@@ -32,21 +32,21 @@ class CCCVSourceTests(unittest.TestCase):
     def test_diode_or_anodes_cathodes(self):
         for ref in ("D2", "D3"):
             self.assertIn(f'(property "Reference" "{ref}"', self.sch)
-        for y in (235, 265):
-            self.assertIn(f'(wire (pts (xy 306.19 {y}) (xy 300 {y}))', self.sch)
-            self.assertIn(f'(wire (pts (xy 313.81 {y}) (xy 325 {y}))', self.sch)
-        self.assertEqual(len(re.findall(r'\(label "V_CMD" \(at 300 (235|265) 0', self.sch)), 2)
+        for y in (235, 190):
+            self.assertIn(f'(wire (pts (xy 231.19 {y}) (xy 225 {y}))', self.sch)
+            self.assertIn(f'(wire (pts (xy 238.81 {y}) (xy 250 {y}))', self.sch)
+        self.assertEqual(len(re.findall(r'\(label "V_CMD" \(at 225 (235|190) 0', self.sch)), 2)
 
     def test_acs_branch_and_fixed_reference(self):
         for ref, val in (("R28", "10k ACS"), ("R29", "10k ACS"),
                          ("R30", "1k"), ("R31", "10k"), ("R32", "4.7k")):
             self.assertRegex(self.sch, re.escape(f'(property "Reference" "{ref}"') + r'.{0,160}' +
                              re.escape(f'(property "Value" "{val}"'))
-        self.assertIn('(label "ADC_I" (at 440 316.19', self.sch)
+        self.assertIn('(label "ADC_I" (at 175 166.19', self.sch)
         self.assertIn('(label "ADC_I" (at 422 116', self.sch)
         self.assertIn('(no_connect (at 364.92 74)', self.sch)
-        self.assertIn('(label "VDD_5V" (at 510 301.19', self.sch)
-        self.assertIn('(label "CC_SET" (at 510 340', self.sch)
+        self.assertIn('(label "VDD_5V" (at 285 176.19', self.sch)
+        self.assertIn('(label "CC_SET" (at 285 215', self.sch)
 
     def test_no_duplicate_symbol_ids(self):
         uuids = re.findall(r'\(uuid "(b28c2026-cc05-4000-8000-[^"]+)"\)', self.sch)
