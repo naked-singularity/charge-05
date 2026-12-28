@@ -58,7 +58,7 @@ class CCCVSourceTests(unittest.TestCase):
             ("R31", 285, 200), ("R32", 285, 230),
             ("C14", 315, 230),
         ):
-            pattern = rf'\\(symbol \\(lib_id "[^"]+"\\) \\(at {x} {y} 0\\).*?\\(property "Reference" "{ref}"'
+            pattern = rf'\(symbol \(lib_id "[^"]+"\) \(at {x} {y} 0\).*?\(property "Reference" "{ref}"'
             self.assertRegex(self.sch, pattern, msg=f"{ref} must stay in its local CC/CV group")
         self.assertNotIn('(at 440 320 0)', self.sch)
         self.assertNotIn('(at 510 305 0)', self.sch)
