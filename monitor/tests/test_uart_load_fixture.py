@@ -1,5 +1,7 @@
 import unittest
-from load_fixture import Fixture, A, B, BOTH, OFF
+import tempfile
+from pathlib import Path
+from load_fixture import HardwarePWM, Fixture, A, B, BOTH, OFF
 from uart_remote import Remote
 from charge_profile import ChargeProfile, ProfileConfig
 
@@ -357,3 +359,21 @@ class GPIOProfileMeanTest(unittest.TestCase):
                 self.r.observe(dict(self.row(9739,-334,36,143,10000,True),**patch),.12)
                 self.assertEqual(self.r.auto_state,"FAILED")
                 self.assertEqual(self.fx.mask,OFF)
+
+
+class InvertedHardwarePWMTest(unittest.TestCase):
+    def test_inverted_duty_and_close(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            p = Path(tmp)
+            for name, value in dict(period=2000000, polarity="inversed", enable=1, duty_cycle=0).items():
+                (p / name).write_text(str(value))
+            pwm = HardwarePWM(p)
+            fx = Fixture(lambda *_: None, pwm=pwm, single=True)
+            for duty in (0, 10, 50, 100):
+                fx.set(BOTH, duty)
+                self.assertEqual(int((p / "duty_cycle").read_text()), 20000*duty)
+            fx.close()
+            self.assertEqual(int((p / "duty_cycle").read_text()), 0)
+            (p / "polarity").write_text("normal")
+            with self.assertRaises(ValueError):
+                HardwarePWM(p)

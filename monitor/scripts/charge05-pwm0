@@ -35,8 +35,8 @@ case "${CHARGE05_PWM_HZ:-500}" in
     *) echo "Unsupported CHARGE05_PWM_HZ" >&2; exit 2 ;;
 esac
 printf '%s\n' "$period" > "$p/period"
-if [[ $(cat "$p/polarity") != normal ]]; then
-    printf 'normal\n' > "$p/polarity"
+if [[ $(cat "$p/polarity") != inversed ]]; then
+    printf 'inversed\n' > "$p/polarity"
 fi
 printf '0\n' > "$p/duty_cycle"
 printf '1\n' > "$p/enable"

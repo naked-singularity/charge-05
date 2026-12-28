@@ -21,8 +21,8 @@ class HardwarePWM:
         if self.period_ns not in PWM_PERIODS:
             raise ValueError('PWM0 period must be 100, 500 or 1000 Hz')
         self.hz = PWM_PERIODS[self.period_ns]
-        if (self.directory / 'polarity').read_text().strip() != 'normal':
-            raise ValueError('PWM0 polarity is not normal')
+        if (self.directory / 'polarity').read_text().strip() != 'inversed':
+            raise ValueError('PWM0 polarity must be inversed for C945 driver')
         if (self.directory / 'enable').read_text().strip() != '1':
             raise ValueError('PWM0 must be enabled at zero duty by service helper')
         self.set(0)
