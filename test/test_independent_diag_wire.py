@@ -3,8 +3,8 @@ import unittest
 from monitor.opi.independent_diag_wire import Decoder, HEADER, SYNC, crc16
 
 
-def packet(seq, values=(0, 512, 1023)):
-    body = HEADER.pack(1, 1, seq, 1234, 1, len(values))
+def packet(seq, values=(0, 512, 1023), tick=1234):
+    body = HEADER.pack(1, 1, seq, tick, 1, len(values))
     body += struct.pack('<' + 'H' * len(values), *values)
     return SYNC + body + struct.pack('<H', crc16(body))
 
@@ -29,6 +29,20 @@ class TestDiagnosticWire(unittest.TestCase):
         self.assertEqual([p.sequence for p in out], [1, 3])
         self.assertEqual(decoder.crc_errors, 1)
         self.assertEqual(decoder.gaps, 1)
+
+    def test_sample_gap_and_tick_wrap(self):
+        decoder = Decoder()
+        decoder.feed(packet(1, (7, 8), tick=0xfffffffe))
+        decoder.feed(packet(2, (9,), tick=2))
+        self.assertEqual(decoder.sample_gaps, 2)
+        self.assertEqual(decoder.tick_discontinuities, 1)
+
+    def test_contiguous_frames(self):
+        decoder = Decoder()
+        decoder.feed(packet(1, (7, 8), tick=100))
+        decoder.feed(packet(2, (9,), tick=102))
+        self.assertEqual(decoder.sample_gaps, 0)
+        self.assertEqual(decoder.tick_discontinuities, 0)
 
 
 if __name__ == '__main__':

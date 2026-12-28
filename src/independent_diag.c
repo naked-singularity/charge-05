@@ -17,6 +17,7 @@ typedef struct { uint16_t value; uint32_t slot; } sample_t;
 static volatile sample_t ring[RING_SIZE];
 static volatile uint8_t head, tail, busy;
 static volatile uint32_t slot_counter;
+static volatile uint32_t conversion_slot;
 static volatile uint16_t missed;
 static uint16_t sequence;
 static uint16_t crc;
@@ -25,6 +26,7 @@ ISR(TCB0_INT_vect) {
     ++slot_counter;
     if (!busy && (uint8_t)((head + 1u) & RING_MASK) != tail) {
         busy = 1;
+        conversion_slot = slot_counter;
         ADC0.INTFLAGS = ADC_RESRDY_bm;
         ADC0.COMMAND = ADC_STCONV_bm;
     } else if (missed != 0xffffu) {
@@ -35,7 +37,7 @@ ISR(TCB0_INT_vect) {
 ISR(ADC0_RESRDY_vect) {
     /* Timestamp identifies timer slot initiating conversion, not ADC aperture. */
     ring[head].value = ADC0.RES;
-    ring[head].slot = slot_counter;
+    ring[head].slot = conversion_slot;
     head = (uint8_t)((head + 1u) & RING_MASK);
     busy = 0;
     ADC0.INTFLAGS = ADC_RESRDY_bm;
