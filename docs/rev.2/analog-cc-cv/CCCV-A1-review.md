@@ -12,7 +12,7 @@ The CC op amp currently has no proven compensation. Its saturating comparator be
 
 ## Functional schematic placement
 
-The CCCV-A1 CC sensor divider R28/R29 and its shunt capacitor C13 are placed adjacent to U1B, with a continuous orthogonal wire from their midpoint to U1B pin 5 (+). The CC reference R30/R31/R32 and C14 are also adjacent to U1B, with a continuous wire from their midpoint to U1B pin 6 (-). The D2 diode is wired directly to the U1A CV output, and D3 directly to U1B output, using orthogonal wires. Only the common V_CMD output of the diode OR remains a net label because it serves the separate U1D actuator stage. This is a drawing-only change intended to preserve the original netlist; the hardware CI netlist and ERC are required to verify that invariant.
+The CC sensor conditioning R28/R29/C13 is placed immediately below-left of U1B; the CC threshold divider R30/R31/R32/C14 is placed below-right of U1B. The two 1N4148 selector diodes D2/D3 are grouped between the CV amplifier U1A and CC stage U1B, not on an isolated far-right area of the sheet. Local divider/RC feedback wires are continuous; remote signal labels remain only where necessary to join distinct functions. This is a layout-only change: values, pin assignment, and intended netlist connectivity must remain invariant. Static placement tests were added; a fresh KiCad ERC/netlist run is required to verify invariance.
 
 ## Mechanical/electrical verification
 
