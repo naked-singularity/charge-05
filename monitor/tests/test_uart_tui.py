@@ -42,10 +42,10 @@ class TUITest(unittest.TestCase):
             data['cv_adc']=dict(mode=mode,codes=[470]*8,
                 trigger_ticks=[(mode-70)%8*512+10 if mode>=70 else 10]*8,
                 min_adc=470,max_adc=470,sum_adc=3760)
-            self.assertEqual(validate((json.dumps(data)+'\\n').encode())['cv_adc']['mode'],mode)
+            self.assertEqual(validate((json.dumps(data)+'\n').encode())['cv_adc']['mode'],mode)
         data['cv_adc']['mode']=86
         with self.assertRaises(ValueError):
-            validate((json.dumps(data)+'\\n').encode())
+            validate((json.dumps(data)+'\n').encode())
 
     def test_all_decoder_modes_and_faults_accepted(self):
         from uart_decode import MODES, FAULTS
