@@ -19,3 +19,15 @@ TI datasheet SBAS473C (linked by seller): ADS1015 12-bit, max aggregate 3300 SPS
 5. Apply only safe known low-voltage sources before DUT hookup; verify conversion gain, input limits and channel mux.
 
 No hardware action performed. Existing controller and Axon unchanged.
+
+## Third photograph: component-side close-up
+
+The user supplied a sharper component-side photograph on 2026-12-28. It shows a three-terminal SMD network near the header, marked approximately `103` when oriented appropriately, plus three discrete rectangular SMD components and a decoupling capacitor near the ADC IC. **Do not infer the electrical topology or pullup value from the marking alone**: the three-terminal network's internal connections and the board routing are not established. The exact chip top marking is still not reliably readable. Header silk order from the previous photograph remains confirmed. A safe unpowered multimeter resistance check between header V/SDA and V/SCL remains the decisive next step for I2C pullups.
+
+## Provisional KiCad interface contract (not an assembled or verified schematic)
+
+- Model the physically owned breakout as an off-board 1x10 connector, in exact order: `1 V`, `2 G`, `3 SCL`, `4 SDA`, `5 ADDR`, `6 ALERT`, `7 A0`, `8 A1`, `9 A2`, `10 A3`. Do **not** place an additional ADS1015 IC or external I2C pullups on the adapter without verifying the module's onboard circuit.
+- `V` to verified Axon 3V3 supply, `G` to verified Axon secondary ground; `SCL` and `SDA` to confirmed I2C0 header pins. Keep `ALERT` disconnected until software needs ready/interrupt; use `ADDR` to GND only after verifying that it is not already strapped internally (target 0x48).
+- Expose A0..A3 as **protected low-voltage measurement connectors**, not direct links to 12–15 V output. Divider, RC, overvoltage protection and calibration must be designed per actual source and maximum transient; no values are yet approved.
+- The module's footprint is **not** a bare ADS1015 MSOP-10. For a perfboard harness use an appropriately numbered 1x10 2.54 mm mating connector and verify header pitch mechanically.
+- Do not connect until 3V3 I2C pullups and ADC die type have been checked. The current software driver assumes ADS1015 12-bit left-justified conversion, which would decode ADS1115 incorrectly.
