@@ -6114,7 +6114,7 @@
 	)
 	(wire
 		(pts
-			(xy 310.19 152.48) (xy 310.19 164.86)
+			(xy 280.19 172.48) (xy 280.19 183.67)
 		)
 		(stroke
 			(width 0)
@@ -7073,7 +7073,7 @@
 		(uuid "b28c2026-cc05-4000-8000-000000000032")
 	)
 	(label "VDD_5V"
-		(at 310.19 144.86 0)
+		(at 280.19 164.86 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -10054,7 +10054,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 310.19 148.67 0)
+		(at 280.19 168.67 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10064,7 +10064,7 @@
 		(dnp no)
 		(uuid "b28c2026-cc05-4000-8000-000000000033")
 		(property "Reference" "R30"
-			(at 319.19 146.67 0)
+			(at 289.19 166.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10073,8 +10073,8 @@
 				)
 			)
 		)
-		(property "Value" "1k"
-			(at 319.19 150.67 0)
+		(property "Value" "20k"
+			(at 289.19 170.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10084,7 +10084,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 310.19 148.67 0)
+			(at 280.19 168.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10094,7 +10094,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 310.19 148.67 0)
+			(at 280.19 168.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10104,7 +10104,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 310.19 148.67 0)
+			(at 280.19 168.67 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10149,7 +10149,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "40k (2x20k)"
 			(at 319.19 170.67 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10225,7 +10225,7 @@
 				)
 			)
 		)
-		(property "Value" "4.7k"
+		(property "Value" "12.2k (10k+2.2k)"
 			(at 319.19 200.67 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10301,7 +10301,7 @@
 				)
 			)
 		)
-		(property "Value" "100n SET"
+		(property "Value" "10u SET"
 			(at 350.19 200.67 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12341,7 +12341,124 @@
 	(wire (pts (xy 218 234.78) (xy 221.19 234.78)) (stroke (width 0) (type default)) (uuid "8ba1b17f-88f1-4cdd-94fe-f83b10cf4fa5"))
 	(junction (at 218 234.78) (diameter 0) (color 0 0 0 0) (uuid "6636c6b5-dc01-43f7-8ce1-d87fd79690bc"))
 
-	(text "06   CC error amplifier / U1B - fixed threshold" (at 190 131 0) (effects (font (size 1.524 1.524)) (justify left)) (uuid "0fd86c4f-bfe0-49cd-963f-1024fd21975c"))
+	(text "06   CC error amplifier / U1B - adjustable PWM reference" (at 190 131 0) (effects (font (size 1.524 1.524)) (justify left)) (uuid "0fd86c4f-bfe0-49cd-963f-1024fd21975c"))
 
 	(label "ACS_RAW" (at 330 264.16 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "e7c80d95-eb5c-426a-bbdf-068f8e4a27ce"))
+	(wire
+		(pts
+			(xy 280.19 183.67)
+			(xy 310.19 183.67)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3cf1b172-123e-4566-a74d-bab2b15868f2")
+	)
+	(label "CC_PWM"
+		(at 310.19 164.86 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "3213af61-3f8d-4d90-a4f4-d6750c96ef00")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 370.19 168.67 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "fb8bb099-3c27-49d3-89d0-f8f6635ffbe1")
+		(property "Reference" "R33"
+			(at 379.19 166.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k PWM pull-down"
+			(at 379.19 170.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 370.19 168.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 370.19 168.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 370.19 168.67 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "dc9d9485-94d0-4519-919c-fa43da26fa41")
+		)
+		(pin "2"
+			(uuid "afafc5a8-683f-4f79-9bfb-5c38c49d965b")
+		)
+		(instances
+			(project "CCCV-A2"
+				(path "/3240fcba-afa5-503c-ac9e-33085244bd5d"
+					(reference "R33")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "CC_PWM"
+		(at 370.19 164.86 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "d034677a-84f8-4239-9c20-39948527863e")
+	)
+	(label "GND"
+		(at 370.19 172.48 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "05f41a25-ffa5-43f6-8b48-3fe875cb48fd")
+	)
 )
