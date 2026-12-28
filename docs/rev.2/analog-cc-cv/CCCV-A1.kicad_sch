@@ -4698,7 +4698,7 @@
 	)
 	(text "PA2 pin 12 = V_SET    /    PA3 pin 13 = CV_NEG    /    no load or battery"
 		(exclude_from_sim no)
-		(at 186 226 0)
+		(at 186 285 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4706,7 +4706,7 @@
 		)
 		(uuid "305af782-6fa3-4ac0-a163-000000000007")
 	)
-	(text "AZ324 | CV REVIEW - J2 OPEN"
+	(text "AZ324 | CC/CV REVIEW - J2 OPEN"
 		(exclude_from_sim no)
 		(at 15.24 15.24 0)
 		(effects
@@ -4739,7 +4739,7 @@
 		)
 		(uuid "52b1f99b-0275-5742-9d49-f3d063d4964d")
 	)
-	(text "02   CV command and local ADJ servo"
+	(text "02   Shared command and local ADJ servo"
 		(exclude_from_sim no)
 		(at 142.24 33.02 0)
 		(effects
@@ -4860,7 +4860,7 @@
 	)
 	(text "CCCV-A1: EXPERIMENTAL / NO BATTERY. R30+R31=11k; R32=4.7k. Nominal CC threshold 1.497V at VDD=5V."
 		(exclude_from_sim no)
-		(at 430 380 0)
+		(at 310 330 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4870,7 +4870,7 @@
 	)
 	(text "CC depends on ACS712 zero, direction, sensor supply and actual PSU floor. S72 inhibit NOT installed."
 		(exclude_from_sim no)
-		(at 430 387 0)
+		(at 310 337 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4880,7 +4880,7 @@
 	)
 	(text "D2/D3: K -> V_CMD, A -> CV_OUT/CC_OUT. 1N4148 OR. Validate output swing and compensation."
 		(exclude_from_sim no)
-		(at 430 394 0)
+		(at 310 344 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4890,7 +4890,7 @@
 	)
 	(text "CC setpoint is FIXED nominal ~5A, not firmware programmable. DO NOT ASSEMBLE before ERC and review."
 		(exclude_from_sim no)
-		(at 430 401 0)
+		(at 310 351 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -4985,7 +4985,7 @@
 		)
 		(uuid "ef348c9b-46f8-479e-9fda-d718b545f9c9")
 	)
-	(text "05   Spare B,C"
+	(text "05   Spare U1C"
 		(exclude_from_sim no)
 		(at 457.962 234.95 0)
 		(effects
@@ -5196,7 +5196,7 @@
 	)
 	(wire
 		(pts
-			(xy 204.47 234.78) (xy 221.19 234.78)
+			(xy 204.47 234.78) (xy 218 234.78)
 		)
 		(stroke
 			(width 0)
@@ -5243,16 +5243,6 @@
 			(type default)
 		)
 		(uuid "12ccaa32-7dcc-4adc-8000-000000000002")
-	)
-	(wire
-		(pts
-			(xy 463 60) (xy 463 74)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "12ccaa32-7dcc-4adc-8000-000000000006")
 	)
 	(wire
 		(pts
@@ -12349,4 +12339,9 @@
 		)
 	)
 	(embedded_fonts no)
+
+	(wire (pts (xy 218 234.78) (xy 221.19 234.78)) (stroke (width 0) (type default)) (uuid "8ba1b17f-88f1-4cdd-94fe-f83b10cf4fa5"))
+	(junction (at 218 234.78) (diameter 0) (color 0 0 0 0) (uuid "6636c6b5-dc01-43f7-8ce1-d87fd79690bc"))
+
+	(text "06   CC error amplifier / U1B - fixed threshold" (at 190 131 0) (effects (font (size 1.524 1.524)) (justify left)) (uuid "0fd86c4f-bfe0-49cd-963f-1024fd21975c"))
 )
