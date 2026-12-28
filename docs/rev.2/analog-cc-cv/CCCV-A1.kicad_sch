@@ -7044,7 +7044,7 @@
 		)
 		(uuid "b0dd481d-bdb9-4073-8375-31bf210b416f")
 	)
-	(label "ADC_I"
+	(label "ACS_RAW"
 		(at 190.19 144.86 0)
 		(effects
 			(font
@@ -12344,4 +12344,6 @@
 	(junction (at 218 234.78) (diameter 0) (color 0 0 0 0) (uuid "6636c6b5-dc01-43f7-8ce1-d87fd79690bc"))
 
 	(text "06   CC error amplifier / U1B - fixed threshold" (at 190 131 0) (effects (font (size 1.524 1.524)) (justify left)) (uuid "0fd86c4f-bfe0-49cd-963f-1024fd21975c"))
+
+	(label "ACS_RAW" (at 330 264.16 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "e7c80d95-eb5c-426a-bbdf-068f8e4a27ce"))
 )
