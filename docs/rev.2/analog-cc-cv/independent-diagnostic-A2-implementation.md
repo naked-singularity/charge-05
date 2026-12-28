@@ -42,5 +42,5 @@ Wire v2 (little endian): sync `A5 5A`, version byte `02`, `seq:u16`, `tick:u32` 
 ## Offline checks and blockers
 
 - KiCad ERC and XML netlist pin-contract tests are mandatory after each generator change; schematic visual review still needed.
-- AVR build and decoder regression must pass; host/Qt end-to-end and synthetic stream stress still needed.
+- AVR build and decoder regression must pass; host/Qt end-to-end and synthetic stream stress still needed. ADS1015 now has a separate host acquisition thread so UART blocking reads do not serialize the two sources; actual 500 sps/channel still requires measurement. Qt v2 VOUT threshold trigger retains nominal 2 s of post-event data and ~0.5 s prehistory in the 30k-sample/channel ring; raw CSV remains available. Displayed volts use nominal 5V MCU reference and divider ratios, **not calibrated**.
 - **Not yet ready for assembly:** physical source taps and analog ranges have not been independently qualified, protection and VREF/accuracy not resolved, component inventory and mount instructions not final, high-speed throughput not measured. No physical operations performed.

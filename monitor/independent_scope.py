@@ -59,12 +59,14 @@ class Scope(QtWidgets.QWidget):
         self.ads_curves = {}
         layout.addWidget(self.ads_plot)
         self.frozen = False
+        self.trigger_end = None
         self.timer = QtCore.QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(100)
 
     def resume_capture(self):
         self.frozen = False
+        self.trigger_end = None
 
     def receive(self):
         import json
@@ -96,7 +98,9 @@ class Scope(QtWidgets.QWidget):
                         continue
                     slot = (tick + index) & 0xffffffff
                     self.history[channel].append((slot, value))
-                    if self.trigger_enabled.isChecked() and value >= self.trigger.value():
+                    if self.trigger_end is None and self.trigger_enabled.isChecked() and channel == 4 and value >= self.trigger.value():
+                        self.trigger_end = (slot + 56022) & 0xffffffff  # ~2 s after VOUT event
+                    if self.trigger_end is not None and ((slot - self.trigger_end + 2**31) % 2**32 - 2**31) >= 0:
                         self.frozen = True
                         break
             elif row.get('source') == 'attiny404':
