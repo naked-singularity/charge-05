@@ -68,13 +68,17 @@ def serve(port=8766, with_ads=False):
                         clients[conn] = bytearray()
                         selector.register(conn, selectors.EVENT_READ)
                 rows = []
-                for frame in uart.read(0.001):
+                frames = uart.read(0.001)
+                receive_ns = time.monotonic_ns()  # host receive batch, NOT ADC aperture
+                for frame in frames:
                     if isinstance(frame, Cycle):
-                        rows.append({'source': 'attiny404_cycle', 'sequence': frame.sequence,
+                        rows.append({'source': 'attiny404_cycle', 'host_receive_ns': receive_ns,
+                                     'sequence': frame.sequence,
                                      'tick': frame.tick, 'dropped': frame.dropped,
                                      'samples': frame.samples})
                     else:
-                        rows.append({'source': 'attiny404', 'channel': frame.channel,
+                        rows.append({'source': 'attiny404', 'host_receive_ns': receive_ns,
+                                     'channel': frame.channel,
                                      'sequence': frame.sequence, 'tick': frame.tick,
                                      'period': frame.period, 'samples': frame.samples})
                 for _ in range(128):
