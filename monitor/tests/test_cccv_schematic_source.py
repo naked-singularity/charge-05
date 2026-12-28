@@ -1,61 +1,94 @@
-"""CCCV-A1 source and local layout regression; netlist/ERC are checked separately."""
+"""Electrical source regressions for independent CCCV-A1 and CCCV-A2.
+
+Use KiCad's exported netlist rather than fragile drawing coordinates.
+These are topology checks, not analog-loop stability or hardware qualification.
+"""
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
-import sexpdata
+import xml.etree.ElementTree as ET
 
-ROOT = Path(__file__).resolve().parents[2]
-SCHEMATIC = ROOT / "docs/rev.2/analog-cc-cv/CCCV-A1.kicad_sch"
-CV = ROOT / "docs/rev.2/analog-cc-cv/CV-A2.kicad_sch"
+ROOT = Path(__file__).resolve().parents[2] / "docs/rev.2/analog-cc-cv"
 
-def child(node, key):
-    return next((x for x in node if isinstance(x, list) and x and str(x[0]) == key), None)
+
+def netlist(name):
+    with tempfile.TemporaryDirectory() as tmp:
+        output = Path(tmp) / "netlist.xml"
+        subprocess.run(
+            ["kicad-cli", "sch", "export", "netlist", "--format", "kicadxml",
+             "--output", str(output), str(ROOT / name)],
+            check=True, capture_output=True, text=True)
+        root = ET.parse(output).getroot()
+    nets = [set(n.get("ref") + "." + n.get("pin") for n in net.findall("node"))
+            for net in root.findall(".//nets/net")]
+    values = {c.get("ref"): c.findtext("value")
+              for c in root.findall(".//components/comp")}
+    return nets, values
+
+
+def connected(nets, *pins):
+    return any(set(pins) <= net for net in nets)
+
 
 class CCCVSourceTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.text = SCHEMATIC.read_text()
-        cls.root = sexpdata.loads(cls.text)
+    def test_original_cv_and_independent_schematics(self):
+        cv = (ROOT / "CV-A2.kicad_sch").read_text()
+        a1 = (ROOT / "CCCV-A1.kicad_sch").read_text()
+        a2 = (ROOT / "CCCV-A2.kicad_sch").read_text()
+        self.assertIn('(title "AZ324 CV - REVIEW ONLY', cv)
+        self.assertIn('(title "AZ324 CC/CV - REVIEW ONLY', a1)
+        self.assertNotEqual(cv, a1)
+        self.assertNotEqual(a1, a2)
+        for source in (a1, a2):
+            ids = re.findall(r'\(uuid "([^"]+)"\)', source)
+            self.assertEqual(len(ids), len(set(ids)))
 
-    def test_original_cv_unchanged(self):
-        self.assertIn('(title "AZ324 CV - REVIEW ONLY', CV.read_text())
-        self.assertIn('(title "AZ324 CC/CV - REVIEW ONLY', self.text)
+    def test_a1_actual_electrical_groups(self):
+        nets, values = netlist("CCCV-A1.kicad_sch")
+        for pins in (
+            ("U4.5", "R28.1", "R11.1"),
+            ("U1.5", "R28.2", "R29.1", "C13.1"),
+            ("U1.6", "R31.2", "R32.1", "C14.1"),
+            ("U1.7", "D3.2"),
+            ("U1.1", "D2.2"),
+            ("D2.1", "D3.1", "R4.1", "R12.1"),
+            ("U3.9", "R11.2", "C9.1"),
+        ):
+            self.assertTrue(connected(nets, *pins), pins)
+        self.assertEqual(values["R29"], "10k ACS")
+        self.assertEqual(values["C13"], "1u CC LPF")
 
-    def test_local_component_groups(self):
-        components = {}
-        for item in self.root:
-            if not isinstance(item, list) or str(item[0]) != "symbol":
-                continue
-            ref = next((p[2] for p in item if isinstance(p, list) and
-                        str(p[0]) == "property" and p[1] == "Reference"), None)
-            if ref:
-                components[ref] = child(item, "at")[1:3]
-        for ref, pos in {
-            "D2": [225, 234.78], "D3": [420, 340],
-            "R28": [335, 335], "R29": [335, 365], "C13": [365, 365],
-            "R30": [455, 335], "R31": [455, 355],
-            "R32": [455, 385], "C14": [485, 385],
+    def test_a2_dual_pwm_and_reference(self):
+        nets, values = netlist("CCCV-A2.kicad_sch")
+        for pins in (
+            ("U4.5", "R28.1", "R11.1"),
+            ("U1.5", "R28.2", "R29.1", "C13.1"),
+            ("U1.6", "R30.2", "R31.2", "R32.1", "C14.1"),
+            ("U1.7", "D3.2"),
+            ("D2.1", "D3.1", "R4.1", "R12.1"),
+            ("U3.3", "R11.2", "C9.1"),
+            ("U3.9", "R31.1", "R33.1"),
+            ("R30.1", "U3.1"),
+            ("R33.2", "R32.2", "C14.2"),
+        ):
+            self.assertTrue(connected(nets, *pins), pins)
+        for ref, expected in {
+            "R28": "10k ACS", "R29": "20k ACS", "C13": "470n CC LPF",
+            "R30": "20k", "R31": "40k (2x20k)", "R32": "12.2k (10k+2.2k)",
+            "C14": "10u SET", "R33": "1k PWM pull-down",
         }.items():
-            self.assertEqual(components[ref], pos, ref)
+            self.assertEqual(values[ref], expected, ref)
 
-    def test_direct_wires_and_junctions(self):
-        for a, b in [
-            ((208.28, 234.78), (221.19, 234.78)),
-            ((402.62, 340), (416.19, 340)),
-            ((335, 350), (365, 350)),
-            ((365, 337.46), (379.76, 337.46)),
-            ((455, 370), (375, 370)),
-            ((375, 342.54), (383.57, 342.54)),
-        ]:
-            self.assertIn(f"(xy {a[0]:g} {a[1]:g}) (xy {b[0]:g} {b[1]:g})", self.text)
-        for x, y in ((335,350),(365,350),(455,370),(485,370)):
-            self.assertIn(f"(junction (at {x} {y})", self.text)
-        for name in ("CC_SENSE", "CC_SET", "CV_OUT", "CC_OUT"):
-            self.assertNotIn(f'(label "{name}"', self.text)
+    def test_a2_compensation_is_not_present_yet(self):
+        # This explicitly documents the missing closed-loop feedback:
+        # U1B output (pin 7) must NOT be mistaken for compensated CC.
+        nets, _ = netlist("CCCV-A2.kicad_sch")
+        output = next(net for net in nets if "U1.7" in net)
+        self.assertEqual(output, {"U1.7", "D3.2"})
+        self.assertFalse(connected(nets, "U1.7", "U1.6"))
 
-    def test_unique_uuid(self):
-        ids = re.findall(r'\(uuid "([^"]+)"\)', self.text)
-        self.assertEqual(len(ids), len(set(ids)))
 
 if __name__ == "__main__":
     unittest.main()
