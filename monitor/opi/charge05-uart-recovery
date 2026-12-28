@@ -1,0 +1,29 @@
+#!/bin/bash
+# Axon UART3 startup recovery. Never interrupt a controller that has received bytes.
+set -eu
+unit=charge05-fb-monitor.service
+dev=1c28c00.serial
+driver=/sys/bus/platform/drivers/dw-apb-uart
+exec 9>/run/charge05-uart-recovery.lock
+flock -n 9 || exit 0
+systemctl is-active --quiet "$unit" || exit 0
+[[ "$(readlink -f /sys/class/tty/ttyS3/device)" == */"$dev"/* ]] || exit 0
+[[ "$(readlink -f /sys/devices/platform/soc/$dev/driver)" == "$driver" ]] || exit 0
+rx_zero() {
+    grep -Eq '^3: .* rx:0([[:space:]]|$)' /proc/tty/driver/serial
+}
+rx_zero || exit 0
+sleep 10
+rx_zero || exit 0
+systemctl is-active --quiet "$unit" || exit 0
+echo "UART3 startup RX=0; rebinding controller"
+systemctl stop "$unit"
+trap 'systemctl start "$unit"' EXIT
+printf '%s' "$dev" > "$driver/unbind"
+sleep 1
+printf '%s' "$dev" > "$driver/bind"
+udevadm settle --timeout=10
+test -c /dev/ttyS3
+systemctl start "$unit"
+trap - EXIT
+echo "UART3 rebound; monitor restarted"

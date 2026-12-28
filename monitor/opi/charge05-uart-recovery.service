@@ -1,0 +1,8 @@
+[Unit]
+Description=Charge-05 Axon UART3 startup recovery
+After=charge05-fb-monitor.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/charge05-uart-recovery
+TimeoutStartSec=45
