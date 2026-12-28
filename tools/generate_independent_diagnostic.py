@@ -26,7 +26,7 @@ pinlib('ADS_Module_10',[(i,n) for i,n in enumerate(['V','G','SCL','SDA','ADDR','
 pinlib('Axon_Header_5',[(i,n) for i,n in enumerate(['3V3','GND','I2C_SCL','I2C_SDA','UART2_RX'],1)])
 pinlib('ATtiny404_SOIC14',[(i,n) for i,n in enumerate(['VCC','PA4','PA5','PA6','PA7','PB3','PB2_TX','PB1','PB0','PA0_UPDI','PA1_AIN1','PA2_AIN2','PA3','GND'],1)])
 pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIG'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor')
-fp2='Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal';fpc='Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm';fpj=lambda n:f'Connector_PinHeader_2.54mm:PinHeader_1x{n:02d}_P2.54mm_Vertical'
+fp2='Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal';fpc='Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm';fpc_bulk='Capacitor_THT:CP_Radial_D5.0mm_P2.00mm';fpj=lambda n:f'Connector_PinHeader_2.54mm:PinHeader_1x{n:02d}_P2.54mm_Vertical'
 
 # Layout v3: functional columns, explicit local signal paths, remote labels only
 # at block boundaries. All coordinates on the 1.27 mm KiCad grid.
@@ -97,8 +97,9 @@ sym('Diag_5V_2','J3',426.72,58.42,'EXTERNAL REGULATED 5V',fpj(2))
 connect('5V',421.64,63.5);connect('GND',421.64,68.58)
 sym('Capacitor','C10',480.06,63.5,'100nF',fpc)
 connect('5V',474.98,63.5);connect('GND',485.14,63.5,7.62)
-sym('Capacitor','C11',480.06,86.36,'10uF',fpc)
+sym('Capacitor','C11',480.06,86.36,'10uF',fpc_bulk)
 connect('5V',474.98,86.36);connect('GND',485.14,86.36,7.62)
+text('C11 POLARITY: +5V LEFT / GND RIGHT',439.42,99.06)
 sym('UPDI_2','J4',426.72,106.68,'UPDI programming',fpj(2))
 connect('UPDI',421.64,111.76);connect('GND',421.64,116.84)
 sym('Resistor','R50',480.06,142.24,'1k',fp2)
@@ -126,7 +127,7 @@ text('Power domains: diagnostic MCU 5V; ADS and Axon 3V3',400.05,250.19)
 text('Shared GND is NOT galvanic isolation.',400.05,261.62)
 text('CC_SET is a provisional alias; verify physical CC node before wiring.',400.05,273.05)
 text('AUX_0_24V: provisional divider, do not attach unqualified signals.',400.05,284.48)
-text('REV A2 | LAYOUT ONLY | KEEP DUT DISCONNECTED UNTIL QUALIFIED',400.05,295.91)
+text('REV A2 | OFFLINE CANDIDATE | KEEP DUT DISCONNECTED UNTIL QUALIFIED',400.05,295.91)
 body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "Charge-05 independent diagnostic: direct local input chains") (rev "A2 - LAYOUT REVIEW")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
 out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/Independent-Diagnostic-A1.kicad_sch';out.write_text(body)
 libpath=out.parent / 'Diag.kicad_sym'

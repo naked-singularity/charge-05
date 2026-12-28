@@ -4,15 +4,17 @@ Run from monitor directory with PySide6 and pyqtgraph installed. Device ticks
 are nominal slots, not calibrated time; ADC codes are not volts.
 """
 import csv
+import tempfile
 from collections import defaultdict, deque
 from pathlib import Path
 
 from PySide6 import QtCore, QtWidgets, QtNetwork
 import pyqtgraph as pg
 from monitor.opi.independent_diag_plot import extrema_envelope
+from monitor.opi.independent_diag_archive import archive_jsonl
 
 # Nominal front-end ratios, NOT calibrated and NOT protective measurements.
-FAST_CHANNELS = {4: ('VOUT', 5.7), 5: ('ACS_RAW', 1.0),
+FAST_CHANNELS = {4: ('VOUT', 12.2 / 2.2), 5: ('ACS_RAW', 1.0),
                  6: ('CV_CMD', 1.0), 7: ('ADJ_SENSE', 5.7),
                  1: ('GATE', 5.7), 2: ('VDD_MAIN', 1.0)}
 ADS_CHANNELS = {0: ('V_SET', 1.0), 1: ('CV_NEG', 1.0),
@@ -31,6 +33,11 @@ class Scope(QtWidgets.QWidget):
         self.previous_sequence = None
         self.pending = bytearray()
         self.curves = {}
+        self.capture_dir = tempfile.TemporaryDirectory(prefix='charge05-independent-')
+        self.capture_path = Path(self.capture_dir.name) / 'capture.jsonl'
+        self.capture_stream = None
+        self.capture_size = 0
+        self.capture_limit = 256 * 1024 * 1024  # prevent unbounded disk growth
         self.socket = QtNetwork.QTcpSocket(self)
         self.socket.readyRead.connect(self.receive)
         self.socket.connectToHost(host, port)
@@ -44,9 +51,13 @@ class Scope(QtWidgets.QWidget):
         self.trigger_enabled = QtWidgets.QCheckBox('Freeze on trigger')
         self.export = QtWidgets.QPushButton('Export CSV')
         self.export.clicked.connect(self.save_csv)
+        self.record = QtWidgets.QPushButton('Start raw capture')
+        self.record.clicked.connect(self.toggle_capture)
+        self.archive = QtWidgets.QPushButton('Export ZIP')
+        self.archive.clicked.connect(self.save_zip)
         self.resume = QtWidgets.QPushButton('Resume')
         self.resume.clicked.connect(self.resume_capture)
-        for widget in (self.status, self.trigger, self.trigger_enabled, self.resume, self.export):
+        for widget in (self.status, self.trigger, self.trigger_enabled, self.resume, self.export, self.record, self.archive):
             toolbar.addWidget(widget)
         layout.addLayout(toolbar)
         self.plot = pg.PlotWidget(title='Fast channels — nominal volts, uncalibrated')
@@ -66,6 +77,35 @@ class Scope(QtWidgets.QWidget):
         self.timer.timeout.connect(self.refresh)
         self.timer.start(100)
 
+    def toggle_capture(self):
+        if self.capture_stream is None:
+            self.capture_path.write_bytes(b'')
+            self.capture_stream = self.capture_path.open('ab')
+            self.capture_size = 0
+            self.record.setText('Stop raw capture')
+        else:
+            self.stop_capture()
+
+    def stop_capture(self):
+        if self.capture_stream is not None:
+            self.capture_stream.close()
+            self.capture_stream = None
+            self.record.setText('Start raw capture')
+
+    def save_zip(self):
+        self.stop_capture()
+        if not self.capture_path.is_file() or not self.capture_path.stat().st_size:
+            QtWidgets.QMessageBox.information(self, 'Diagnostic capture', 'No raw JSONL data recorded')
+            return
+        filename, _ = QtWidgets.QFileDialog.getSaveFileName(self, 'Export diagnostic archive', '', 'ZIP (*.zip)')
+        if filename:
+            archive_jsonl(self.capture_path, filename)
+
+    def closeEvent(self, event):
+        self.stop_capture()
+        self.capture_dir.cleanup()
+        super().closeEvent(event)
+
     def resume_capture(self):
         self.frozen = False
         self.trigger_end = None
@@ -79,6 +119,12 @@ class Scope(QtWidgets.QWidget):
         while b'\n' in self.pending:
             line, _, rest = self.pending.partition(b'\n')
             self.pending = bytearray(rest)
+            if self.capture_stream is not None:
+                if self.capture_size + len(line) + 1 <= self.capture_limit:
+                    self.capture_stream.write(line + b'\n')
+                    self.capture_size += len(line) + 1
+                else:
+                    self.stop_capture()
             try:
                 row = json.loads(line)
             except (ValueError, UnicodeError):
@@ -135,6 +181,8 @@ class Scope(QtWidgets.QWidget):
                 value = row.get('volts')
                 if isinstance(channel, int) and isinstance(stamp, int) and isinstance(value, (int, float)):
                     self.ads_history[channel].append((stamp, value))
+            if self.frozen and self.capture_stream is not None:
+                self.stop_capture()
 
     def refresh(self):
         for channel, samples in self.history.items():
@@ -145,7 +193,7 @@ class Scope(QtWidgets.QWidget):
                 display = extrema_envelope(samples)
                 x = [((slot - base + 2**31) % 2**32 - 2**31) / 28011.2 for slot, _ in display]
                 ratio = FAST_CHANNELS.get(channel, ('', 1.0))[1]
-                self.curves[channel].setData(x, [v * 5.0 / 1024.0 * ratio for _, v in samples], connect='finite')
+                self.curves[channel].setData(x, [v * 5.0 / 1024.0 * ratio for _, v in display], connect='finite')
         for channel, samples in self.ads_history.items():
             if channel not in self.ads_curves:
                 self.ads_curves[channel] = self.ads_plot.plot(name=ADS_CHANNELS.get(channel, (f'ADS {channel}', 1))[0])

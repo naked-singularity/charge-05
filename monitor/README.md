@@ -110,3 +110,7 @@ python3 monitor/scripts/analyze_cv_capture.py path/to/session.zip --output cv-he
 ```
 
 This reports 13 V tracking shortfall and the available channel medians, not proven actuator saturation. For the 64-conversion PA7 min/max windows there are blind intervals; no continuous raw-ADC mode is claimed.
+
+## Independent diagnostic (read-only, offline candidate)
+
+Settings > Diagnostic scope opens a separate read-only view on TCP localhost:8766. The independent diagnostic service is opt-in and never replaces UART3/control service. The scope has **Start raw capture / Stop raw capture** and **Export ZIP**: the former stores incoming JSONL losslessly in a bounded temporary file (256MiB cap), the latter archives original JSONL, raw per-sample CSV and metadata. Capture is stopped when the threshold-triggered view freezes. Export ZIP **before closing the scope**; temporary raw data is removed on close. No automatic upload, bench control or service deployment. Source and safety checklist: [preassembly dossier](../docs/rev.2/analog-cc-cv/independent-diagnostic-preassembly.md).

@@ -75,3 +75,9 @@ A2 KiCad CLI ERC: 0 errors / 0 warnings; XML netlist contract PASS for six fast 
 ## 2026-12-28 removal of unnecessary placeholder resistors
 
 At the user's request, R11/R21/R31/R61/R62/R63/R66 (0R links) and R12/R22/R32 (disconnected DNP footprints) were removed from the generated KiCad schematic. All seven 0R positions are replaced by continuous wires; the three unconnected DNP components are removed outright. Existing series 4.7k resistors, 1nF capacitors, and functional dividers remain unchanged. The original 54-component candidate is reduced to **44 components**. This is a simplification of equivalent electrical paths, not a qualification of the signal ranges or the provisional CC_SET physical tap. The KiCad generator and netlist pin contract were updated together.
+
+## 2026-12-28 preassembly offline verification checkpoint
+
+The reproducible 44-position KiCad BOM, complete connector/pin wiring map, analog range/bandwidth/ADC/USART budget, inventory comparison and safe post-assembly test order are in [preassembly dossier](independent-diagnostic-preassembly.md). Source `VS_PA7` divider is R10=10k/R15=2.2k, so the Qt VOUT nominal ratio is corrected from 5.7 to 12.2/2.2. The 10uF supply capacitor C11 now uses a provisional polarized radial THT footprint and the schematic explicitly marks +5V/GND polarity; verify the actual package before fitting. The Qt envelope X/Y mismatch is fixed and tested; optional raw JSONL capture and ZIP export were added, with a 256MiB capture cap. The ZIP exporter streams CSV rather than buffering the full dataset. Synthetic read-only UART2/ADS1015 TCP integration was tested without accessing hardware.
+
+**Actual blockers before physical mounting:** 1nF ×10 required but only 3 catalogued, and the physical ADS breakout pin layout, supply, adapters, connector bodies, and component values must be checked. This is not hardware qualification or permission to connect the DUT.

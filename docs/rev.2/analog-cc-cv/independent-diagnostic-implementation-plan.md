@@ -101,3 +101,5 @@
 - 2026-12-28: KiCad layout reworked to A2 with functional blocks, local direct wires and visible junctions. Independent netlist equivalence 54 components / 48 nets PASS, ERC 0 violations, PDF visual inspection PASS. This is an aesthetic/maintainability improvement only, not physical qualification.
 
 - 2026-12-28: by user request removed seven 0R links (replaced with wires) and three unused DNP divider resistors. Updated generated KiCad schematic, pin-contract checker, PDF and A2 implementation documentation; 54 -> 44 components. Existing 4.7k/1nF and active dividers preserved.
+
+- 2026-12-28: preassembly offline dossier and KiCad BOM published; updated C11 candidate radial footprint/polarity, corrected VOUT scale to actual CCCV-A2 R10/R15, fixed Qt envelope bug, added raw JSONL capture/ZIP export, streaming archive, mock UART2+ADS1015 TCP integration test. See [preassembly dossier](independent-diagnostic-preassembly.md). **No physical build, firmware upload, DUT connection or actual SPS measurement**; shortage of seven 1nF caps and breakout/connector/package verification remain.

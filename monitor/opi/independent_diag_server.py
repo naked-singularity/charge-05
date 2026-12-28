@@ -42,7 +42,7 @@ def ads_reader(outbox, stop):
             pass
 
 
-def serve(port=8766, with_ads=False):
+def serve(port=8766, with_ads=False, stop_event=None):
     selector = selectors.DefaultSelector()
     server = socket.socket()
     server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -53,14 +53,14 @@ def serve(port=8766, with_ads=False):
     clients = {}  # socket -> bounded pending bytes; partial writes cannot truncate JSONL
     max_pending = 512 * 1024
     ads_queue = queue.Queue(maxsize=4096)
-    stop = threading.Event()
+    stop = stop_event if stop_event is not None else threading.Event()
     worker = None
     try:
         with DiagnosticUART() as uart:
             if with_ads:
                 worker = threading.Thread(target=ads_reader, args=(ads_queue, stop), daemon=True)
                 worker.start()
-            while True:
+            while not stop.is_set():
                 for key, _ in selector.select(timeout=0):
                     if key.fileobj is server:
                         conn, _ = server.accept()
