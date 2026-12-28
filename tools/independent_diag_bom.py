@@ -22,7 +22,7 @@ def export(xml_path, csv_path):
             raise ValueError(f'incomplete component: {ref}')
         groups[(value, footprint)].append(ref)
     with Path(csv_path).open('w', encoding='utf-8', newline='') as file:
-        writer = csv.writer(file)
+        writer = csv.writer(file, lineterminator='\n')
         writer.writerow(('references', 'quantity', 'value', 'KiCad_footprint', 'assembly_note'))
         for (value, footprint), refs in sorted(groups.items()):
             refs.sort(key=lambda ref: (ref[0], int(ref[1:])))
