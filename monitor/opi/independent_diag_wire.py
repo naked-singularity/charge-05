@@ -1,0 +1,71 @@
+"""Independent diagnostic UART v1 frame decoder (no control commands)."""
+from dataclasses import dataclass
+import struct
+
+SYNC = b"\xa5\x5a"
+HEADER = struct.Struct("<BBHIHB")
+MAX_COUNT = 32
+
+
+def crc16(data):
+    crc = 0xffff
+    for value in data:
+        crc ^= value << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x1021 if crc & 0x8000 else 0)) & 0xffff
+    return crc
+
+
+@dataclass(frozen=True)
+class Frame:
+    channel: int
+    sequence: int
+    tick: int
+    period: int
+    samples: tuple
+
+
+class Decoder:
+    def __init__(self):
+        self.buffer = bytearray()
+        self.crc_errors = 0
+        self.invalid = 0
+        self.gaps = 0
+        self.last_sequence = None
+
+    def feed(self, chunk):
+        self.buffer.extend(chunk)
+        output = []
+        while True:
+            pos = self.buffer.find(SYNC)
+            if pos < 0:
+                self.buffer[:] = self.buffer[-1:] if self.buffer.endswith(b"\xa5") else b""
+                break
+            del self.buffer[:pos]
+            if len(self.buffer) < 2 + HEADER.size:
+                break
+            version, channel, seq, tick, period, count = HEADER.unpack_from(self.buffer, 2)
+            if version != 1 or not 1 <= count <= MAX_COUNT:
+                self.invalid += 1
+                del self.buffer[0]
+                continue
+            length = 2 + HEADER.size + 2 * count + 2
+            if len(self.buffer) < length:
+                break
+            body = bytes(self.buffer[2:length - 2])
+            received, = struct.unpack_from('<H', self.buffer, length - 2)
+            if crc16(body) != received:
+                self.crc_errors += 1
+                del self.buffer[0]
+                continue
+            values = struct.unpack_from('<' + 'H' * count, self.buffer, 2 + HEADER.size)
+            if any(value > 1023 for value in values):
+                self.invalid += 1
+                del self.buffer[:length]
+                continue
+            if self.last_sequence is not None:
+                self.gaps += (seq - self.last_sequence - 1) & 0xffff
+            self.last_sequence = seq
+            output.append(Frame(channel, seq, tick, period, values))
+            del self.buffer[:length]
+        return output
