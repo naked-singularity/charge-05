@@ -42,6 +42,22 @@ if d.name=='CV-A2':
         assert any(set(group.split())<=set(p) for _,p in nets),group
     print('CV layout',warn)
     sys.exit(0)
+if d.name=='CCCV-A1':
+    # KiCad-exported electrical netlist is authoritative; do not infer connections
+    # from nearby text or matching label names alone.
+    for group in (
+        'U1.5 R28.2 R29.1 C13.1',
+        'U1.6 R31.2 R32.1 C14.1',
+        'U1.7 D3.2',
+        'U1.1 D2.2',
+        'D2.1 D3.1 U1.13',
+        'U3.9 R28.1',
+        'U1.4 U2.3 U3.1',
+    ):
+        if not any(set(group.split())<=set(p) for _,p in nets):
+            raise AssertionError('CCCV-A1 net mismatch: '+group)
+    print('CCCV-A1 netlist audit complete; stability and safety not verified')
+    sys.exit(0)
 for group in ('U3.7 R20.1 J7.1','R20.2 J7.4','U3.2 R12.2','U3.11 R14.2','R1.2 R2.1 R4.1 R12.1'):
     assert any(set(group.split())<=set(p) for _,p in nets),group
 print('field review',warn[:12])
