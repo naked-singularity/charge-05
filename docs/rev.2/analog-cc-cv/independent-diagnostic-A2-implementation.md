@@ -19,7 +19,7 @@ The existing controller's observer already measures these nodes; the independent
 | CC_SET | J13.1 / J13.2 GND | R33 4.7k, C3 1nF | ADS1015 A2 / J2.9 | 500 sps target |
 | AUX_0_24V | J14.1 / J14.2 GND | R41 100k / R42 10k, R43 4.7k, C4 1nF | ADS1015 A3 / J2.10 | 500 sps target |
 
-MCU: J3 external regulated 5V/GND, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7 TX open-drain with R50 1k to Axon 3V3. J1 **logical** pins: 1 3V3 (Axon physical 1), 2 GND (physical 6), 3 SCL (physical 5), 4 SDA (physical 3), 5 UART2 RX (physical 11). ADS breakout J2: 1 3V3, 2 GND, 3 SCL, 4 SDA, 5 ADDR=GND, 6 ALERT NC, 7..10 A0..A3. No Axon UART2 TX needed. Separate power is **not** galvanic isolation.
+MCU: J5 external 12V/0.5A DC to U2 LM7805CV with C12=330nF/C14=10uF input, C13=100nF output; J3 regulated 5V/GND output, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7 TX open-drain with R50 1k to Axon 3V3. J1 **logical** pins: 1 3V3 (Axon physical 1), 2 GND (physical 6), 3 SCL (physical 5), 4 SDA (physical 3), 5 UART2 RX (physical 11). ADS breakout J2: 1 3V3, 2 GND, 3 SCL, 4 SDA, 5 ADDR=GND, 6 ALERT NC, 7..10 A0..A3. No Axon UART2 TX needed. Separate power is **not** galvanic isolation.
 
 ## Preliminary electrical calculations and remaining hardware gates
 

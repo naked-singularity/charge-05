@@ -1,12 +1,15 @@
 references,quantity,value,KiCad_footprint,assembly_note
 R41,1,100k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 C10,1,100nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
+C13,1,100nF (104),Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 "R42,R74,R75",3,10k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 "C1,C4,C26",3,10nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 C11,1,10uF,Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,"Verify value, voltage and package before assembly"
+C14,1,10uF 50V,Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,"Verify value, voltage and package before assembly"
 R50,1,1k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 "C21,C22,C25",3,1nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 "C2,C3,C23,C24",4,2.2nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
+C12,1,330nF (334),Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 "R13,R23,R33,R43,R81,R82,R83,R84,R85,R86",10,4.7k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 "R64,R65",2,47k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 J22,1,ACS_RAW INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
@@ -16,9 +19,11 @@ J14,1,AUX_0_24V INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical
 J1,1,AXON HEADER VERIFY PINS,Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J13,1,CC_SET INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J12,1,CV_NEG INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
-J3,1,EXTERNAL REGULATED 5V,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
+J5,1,EXTERNAL 12V DC / 0.5A,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J25,1,GATE INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J2,1,HW-ADS1015 breakout OFFBOARD,Connector_PinHeader_2.54mm:PinHeader_1x10_P2.54mm_Vertical,Connector to external ADS1015 breakout; breakout is a separate existing module
+U2,1,LM7805CV,Package_TO_SOT_THT:TO-220-3_Vertical,"Verify value, voltage and package before assembly"
+J3,1,REGULATED 5V OUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J4,1,UPDI programming,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J26,1,VDD_MAIN INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J21,1,VS_PA7 INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
