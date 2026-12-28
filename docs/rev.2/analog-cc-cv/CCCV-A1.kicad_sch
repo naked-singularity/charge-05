@@ -111,7 +111,6 @@
 (label "CV_POS" (at 181.61 232.24 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "20eb49cb-5359-55f4-806e-6ed94b897b46"))
 (label "ADJ_SENSE" (at 160.02 50.8 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "2877a09c-3f2b-5151-becc-64760ea9a9b9"))
 (label "GATE" (at 252.73 87.63 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "3c75ce21-3cd3-593b-8742-9f4ef9d4939e"))
-(label "CC_SENSE" (at 215.9 142.24 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "5519c588-bd65-5e5b-8658-e6151b8889ff"))
 (label "ADJ_SENSE" (at 43.18 140.97 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "5d55c920-f393-5185-95ed-6f25bf5a77a0"))
 (label "GND" (at 33.02 96.52 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "6e49050a-6780-5342-8e51-76f7d3985002"))
 (label "PSU_PLUS_FUSED" (at 15.24 46.99 0) (effects (font (size 1.016 1.016)) (justify left bottom)) (uuid "73028f2d-4fde-5550-ab6e-6b346ea78c9a"))
