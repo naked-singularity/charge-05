@@ -23,23 +23,19 @@ class CCCVSourceTests(unittest.TestCase):
         for ref in ("U1", "U2", "U3", "R8", "R24", "C10", "C12"):
             self.assertIn(f'(property "Reference" "{ref}"', self.sch)
 
-    def test_cc_inputs_and_diodes_direct_wired(self):
-        # No detached CC_SENSE, CC_SET, CV_OUT or CC_OUT label stubs.
-        for name in ("CC_SENSE", "CC_SET", "CV_OUT", "CC_OUT"):
-            self.assertNotIn(f'(label "{name}"', self.sch)
-        for segment in (
-            "(xy 175 185) (xy 210 185)",
-            "(xy 210 142.24) (xy 215.9 142.24)",
-            "(xy 235 205) (xy 219.71 205)",
-            "(xy 219.71 205) (xy 219.71 147.32)",
-            "(xy 188.81 215) (xy 208.28 215)",
-            "(xy 208.28 215) (xy 208.28 234.78)",
-            "(xy 233.81 120) (xy 245 120)",
-            "(xy 245 144.78) (xy 242.57 144.78)",
-        ):
-            self.assertIn(segment, self.sch)
+    def test_cc_pin_labels(self):
+        self.assertIn('(label "CC_SENSE" (at 215.9 142.24', self.sch)
+        self.assertIn('(label "CC_SET" (at 219.71 147.32', self.sch)
+        self.assertIn('(label "CC_OUT" (at 242.57 144.78', self.sch)
+        self.assertNotIn('(label "B_FOLLOW"', self.sch)
+
+    def test_diode_or_anodes_cathodes(self):
         for ref in ("D2", "D3"):
             self.assertIn(f'(property "Reference" "{ref}"', self.sch)
+        for y in (235, 190):
+            self.assertIn(f'(wire (pts (xy 231.19 {y}) (xy 225 {y}))', self.sch)
+            self.assertIn(f'(wire (pts (xy 238.81 {y}) (xy 250 {y}))', self.sch)
+        self.assertEqual(len(re.findall(r'\(label "V_CMD" \(at 225 (235|190) 0', self.sch)), 2)
 
     def test_acs_branch_and_fixed_reference(self):
         for ref, val in (("R28", "10k ACS"), ("R29", "10k ACS"),
@@ -50,19 +46,19 @@ class CCCVSourceTests(unittest.TestCase):
         self.assertIn('(label "ADC_I" (at 422 116', self.sch)
         self.assertIn('(no_connect (at 364.92 74)', self.sch)
         self.assertIn('(label "VDD_5V" (at 285 176.19', self.sch)
-        self.assertIn('(wire (pts (xy 235 205) (xy 219.71 205))', self.sch)
+        self.assertIn('(label "CC_SET" (at 285 215', self.sch)
 
     def test_cc_components_grouped_near_amplifiers(self):
         # A2 is large; these coordinates keep the small CC networks local
         # to U1B at (231.14,144.78), and the diode selector between CC/CV.
         for ref, x, y in (
-            ("D2", 185, 215), ("D3", 230, 120),
+            ("D2", 235, 235), ("D3", 235, 190),
             ("R28", 175, 170), ("R29", 175, 200),
-            ("C13", 205, 200), ("R30", 235, 170),
-            ("R31", 235, 190), ("R32", 235, 220),
-            ("C14", 265, 220),
+            ("C13", 205, 200), ("R30", 285, 180),
+            ("R31", 285, 200), ("R32", 285, 230),
+            ("C14", 315, 230),
         ):
-            pattern = rf'\(symbol \(lib_id "[^"]+"\) \(at {x} {y} 0\).*?\(property "Reference" "{ref}"'
+            pattern = rf'\\(symbol \\(lib_id "[^"]+"\\) \\(at {x} {y} 0\\).*?\\(property "Reference" "{ref}"'
             self.assertRegex(self.sch, pattern, msg=f"{ref} must stay in its local CC/CV group")
         self.assertNotIn('(at 440 320 0)', self.sch)
         self.assertNotIn('(at 510 305 0)', self.sch)
