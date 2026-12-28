@@ -10,14 +10,16 @@
 
 #define RING_SIZE 16u
 #define RING_MASK (RING_SIZE - 1u)
-#define SAMPLE_COUNT 8u
-#define ADC_CHANNEL 1u
-
-typedef struct { uint16_t value; uint32_t slot; } sample_t;
+#define SAMPLE_COUNT 4u
+#define CHANNEL_COUNT 2u
+static const uint8_t channels[CHANNEL_COUNT] = {1u, 2u};
+static volatile uint8_t next_channel;
+typedef struct { uint16_t value; uint32_t slot; uint8_t channel; } sample_t;
 static volatile sample_t ring[RING_SIZE];
 static volatile uint8_t head, tail, busy;
 static volatile uint32_t slot_counter;
 static volatile uint32_t conversion_slot;
+static volatile uint8_t conversion_channel;
 static volatile uint16_t missed;
 static uint16_t sequence;
 static uint16_t crc;
@@ -27,6 +29,9 @@ ISR(TCB0_INT_vect) {
     if (!busy && (uint8_t)((head + 1u) & RING_MASK) != tail) {
         busy = 1;
         conversion_slot = slot_counter;
+        conversion_channel = channels[next_channel];
+        ADC0.MUXPOS = conversion_channel;
+        next_channel ^= 1u;
         ADC0.INTFLAGS = ADC_RESRDY_bm;
         ADC0.COMMAND = ADC_STCONV_bm;
     } else if (missed != 0xffffu) {
@@ -38,6 +43,7 @@ ISR(ADC0_RESRDY_vect) {
     /* Timestamp identifies timer slot initiating conversion, not ADC aperture. */
     ring[head].value = ADC0.RES;
     ring[head].slot = conversion_slot;
+    ring[head].channel = conversion_channel;
     head = (uint8_t)((head + 1u) & RING_MASK);
     busy = 0;
     ADC0.INTFLAGS = ADC_RESRDY_bm;
@@ -60,6 +66,7 @@ static uint8_t pop(sample_t *s) {
     if (tail != head) {
         s->value = ring[tail].value;
         s->slot = ring[tail].slot;
+        s->channel = ring[tail].channel;
         tail = (uint8_t)((tail + 1u) & RING_MASK);
         got = 1;
     }
@@ -72,7 +79,7 @@ int main(void) {
     USART0.BAUD = 80;
     USART0.CTRLB = USART_TXEN_bm;
     ADC0.CTRLC = ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
-    ADC0.MUXPOS = ADC_CHANNEL;
+    ADC0.MUXPOS = channels[0];
     ADC0.INTCTRL = ADC_RESRDY_bm;
     ADC0.CTRLA = ADC_ENABLE_bm;
     TCB0.CCMP = 1999; /* 10 kHz nominal at 20 MHz */
@@ -80,31 +87,34 @@ int main(void) {
     TCB0.INTCTRL = TCB_CAPT_bm;
     TCB0.CTRLA = TCB_ENABLE_bm | TCB_CLKSEL_CLKDIV1_gc;
     sei();
-    sample_t carry = {0, 0};
-    uint8_t have_carry = 0;
     for (;;) {
-        sample_t samples[SAMPLE_COUNT];
-        uint8_t n = 0;
-        if (have_carry) {
-            samples[n++] = carry;
-            have_carry = 0;
-        }
-        while (n < SAMPLE_COUNT) {
+        /* Two interleaved channels, 4 values each per block. Preserve
+         * slot/channel metadata; split packets on missing sample slots. */
+        sample_t samples[CHANNEL_COUNT][SAMPLE_COUNT];
+        uint8_t counts[CHANNEL_COUNT] = {0, 0};
+        while (counts[0] < SAMPLE_COUNT || counts[1] < SAMPLE_COUNT) {
             sample_t s;
             if (!pop(&s)) continue;
-            if (n && s.slot != samples[n - 1u].slot + 1u) {
-                /* Preserve the first post-gap sample in the next packet. */
-                carry = s;
-                have_carry = 1;
-                break;
-            }
-            samples[n++] = s;
+            uint8_t ch = (s.channel == channels[0]) ? 0 : 1;
+            if (counts[ch] < SAMPLE_COUNT)
+                samples[ch][counts[ch]++] = s;
         }
-        tx(0xa5); tx(0x5a); crc = 0xffff;
-        data(1); data(ADC_CHANNEL); word(sequence++);
-        dword(samples[0].slot);
-        word(1); data(n);
-        for (uint8_t i = 0; i < n; ++i) word(samples[i].value);
-        tx((uint8_t)crc); tx((uint8_t)(crc >> 8));
+        for (uint8_t ch = 0; ch < CHANNEL_COUNT; ++ch) {
+            uint8_t start = 0;
+            while (start < SAMPLE_COUNT) {
+                uint8_t end = start + 1u;
+                while (end < SAMPLE_COUNT &&
+                       samples[ch][end].slot == samples[ch][end - 1u].slot + CHANNEL_COUNT)
+                    ++end;
+                tx(0xa5); tx(0x5a); crc = 0xffff;
+                data(1); data(channels[ch]); word(sequence++);
+                dword(samples[ch][start].slot);
+                word(CHANNEL_COUNT); data(end - start);
+                for (uint8_t i = start; i < end; ++i)
+                    word(samples[ch][i].value);
+                tx((uint8_t)crc); tx((uint8_t)(crc >> 8));
+                start = end;
+            }
+        }
     }
 }

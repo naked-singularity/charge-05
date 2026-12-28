@@ -32,7 +32,7 @@ class Decoder:
         self.invalid = 0
         self.gaps = 0
         self.last_sequence = None
-        self.last_end_tick = None
+        self.last_end_tick = {}
         self.sample_gaps = 0
         self.tick_discontinuities = 0
 
@@ -69,13 +69,13 @@ class Decoder:
             if self.last_sequence is not None:
                 self.gaps += (seq - self.last_sequence - 1) & 0xffff
             self.last_sequence = seq
-            if self.last_end_tick is not None:
-                delta = (tick - self.last_end_tick) & 0xffffffff
+            if channel in self.last_end_tick:
+                delta = (tick - self.last_end_tick[channel]) & 0xffffffff
                 if delta != period:
                     self.tick_discontinuities += 1
                     if delta > period and delta % period == 0 and delta < 0x80000000:
                         self.sample_gaps += delta // period - 1
-            self.last_end_tick = (tick + (count - 1) * period) & 0xffffffff
+            self.last_end_tick[channel] = (tick + (count - 1) * period) & 0xffffffff
             output.append(Frame(channel, seq, tick, period, values))
             del self.buffer[:length]
         return output

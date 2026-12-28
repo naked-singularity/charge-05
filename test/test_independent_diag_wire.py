@@ -37,6 +37,17 @@ class TestDiagnosticWire(unittest.TestCase):
         self.assertEqual(decoder.sample_gaps, 2)
         self.assertEqual(decoder.tick_discontinuities, 1)
 
+    def test_interleaved_channel_clocks(self):
+        decoder = Decoder()
+        def channel_frame(channel, seq, tick):
+            body = HEADER.pack(1, channel, seq, tick, 2, 2) + struct.pack('<HH', 11, 12)
+            return SYNC + body + struct.pack('<H', crc16(body))
+        frames = (channel_frame(1, 0, 1) + channel_frame(2, 1, 2) +
+                  channel_frame(1, 2, 5) + channel_frame(2, 3, 6))
+        self.assertEqual(len(decoder.feed(frames)), 4)
+        self.assertEqual(decoder.tick_discontinuities, 0)
+        self.assertEqual(decoder.sample_gaps, 0)
+
     def test_contiguous_frames(self):
         decoder = Decoder()
         decoder.feed(packet(1, (7, 8), tick=100))

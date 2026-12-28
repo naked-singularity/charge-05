@@ -283,6 +283,13 @@ class ObserverHistory(History):
 
 
 class Dashboard(QtWidgets.QWidget):
+    def open_diagnostic_scope(self):
+        from independent_scope import Scope
+        if self.diagnostic_scope is None:
+            self.diagnostic_scope=Scope()
+        self.diagnostic_scope.show()
+        self.diagnostic_scope.raise_()
+
     def __init__(self,args,state,path,settings=None):
         super().__init__()
         self.settings=settings if settings is not None else QtCore.QSettings("Charge-05","Monitor")
@@ -315,6 +322,9 @@ class Dashboard(QtWidgets.QWidget):
         self.session_menu=self.menu_bar.addMenu("Session")
         self.tests_menu=self.menu_bar.addMenu("Tests")
         self.settings_menu=self.menu_bar.addMenu("Settings")
+        self.diagnostic_scope=None
+        self.diagnostic_action=self.settings_menu.addAction("Diagnostic scope")
+        self.diagnostic_action.triggered.connect(self.open_diagnostic_scope)
         for menu in (self.session_menu,self.tests_menu,self.settings_menu):
             menu.setToolTipsVisible(True)
         self.graph_box=QtWidgets.QGroupBox("Graphs")
