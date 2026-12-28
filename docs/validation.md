@@ -373,3 +373,5 @@ Final software checkpoint: [CI49529126922](https://github.com/naked-singularity/
 - 2026-12-28 CCCV-A2 stage 5: read-only CC echo and PWM in Qt and terminal; Qt smoke 21 PASS, codec 3 PASS, dual parser 2 PASS. No live CC dispatch, deployment or hardware tests.
 
 - 2026-12-28 CCCV-A2 stage 6: four KiCad-exported electrical topology regressions PASS; replaced stale XY assertions. Verified no U1B output-to-pin6 feedback: CC compensation not yet implemented. No schematic, firmware, hardware or safety-limit changes.
+
+- 2026-12-28: CV-A2 dynamics offline analyzer for existing connected CV test reports, 3 tests PASS; 14 CV sequencer regressions PASS. No hardware commands, upload, bridge deployment, new software limits or safety changes.
