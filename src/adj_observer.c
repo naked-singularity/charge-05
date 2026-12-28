@@ -9,14 +9,38 @@ static unsigned char crc;
 #endif
 #ifdef CV_ISOLATED
 static unsigned target_mv=CV_TARGET_MV;
+#ifdef CCCV_DUAL
+// Separate experimental current command, in mA. 0xa6, hi, lo, CRC8;
+// voltage command 0xa5 is preserved. No current-limit safety claim.
+static unsigned cc_target_ma=0;
+#endif
 static void poll_set(void){
- static unsigned char state,hi,lo,check;
+ static unsigned char state,hi,lo,check,command;
  while(USART0.STATUS & USART_RXCIF_bm){
   unsigned char flags=USART0.RXDATAH,x=USART0.RXDATAL;
   if(flags&(USART_FERR_bm|USART_BUFOVF_bm|USART_PERR_bm)){state=0;continue;}
-  if(!state){if(x==0xa5){state=1;check=x;}continue;}
+  if(!state){
+#ifdef CCCV_DUAL
+   if(x==0xa5 || x==0xa6){command=x;state=1;check=x;}
+#else
+   if(x==0xa5){state=1;check=x;}
+#endif
+   continue;
+  }
   if(state==3){
-   if(check==x) target_mv=((unsigned)hi<<8)|lo;
+   if(check==x){
+   unsigned value=((unsigned)hi<<8)|lo;
+#ifdef CCCV_DUAL
+   if(command==0xa6){if(value<=5000)cc_target_ma=value;}
+   else
+#endif
+
+#ifdef CCCV_DUAL
+   if(value>=10000 && value<=14200) target_mv=value;
+#else
+   target_mv=value;
+#endif
+   }
    state=0;continue;
   }
   if(state++==1)hi=x;else lo=x;
@@ -142,9 +166,22 @@ int main(void){
  _delay_ms(2);
  PORTA.PIN2CTRL=PORTA.PIN3CTRL=PORT_ISC_INPUT_DISABLE_gc;
  PORTA.PIN7CTRL=PORT_ISC_INPUT_DISABLE_gc;
+ #ifdef CCCV_DUAL
+ // PB0 is WO0; PA5 remains ADC AIN5. No split-mode or PORTMUX.
+ PORTB.OUTCLR=PIN0_bm|PIN1_bm;
+#else
  PORTB.OUTCLR=PIN1_bm;
+#endif
  TCA0.SINGLE.PER=4095;
- TCA0.SINGLE.CTRLB=TCA_SINGLE_WGMODE_SINGLESLOPE_gc|TCA_SINGLE_CMP1EN_bm;
+ TCA0.SINGLE.CTRLB=TCA_SINGLE_WGMODE_SINGLESLOPE_gc|TCA_SINGLE_CMP1EN_bm
+#ifdef CCCV_DUAL
+ |TCA_SINGLE_CMP0EN_bm
+#endif
+ ;
+#ifdef CCCV_DUAL
+ TCA0.SINGLE.CMP0=0;
+ unsigned cc_duty=0;
+#endif
  unsigned duty=0,ref=0;
 #endif
  unsigned seq=0;
@@ -176,9 +213,26 @@ int main(void){
    duty=requested>4096?4096:requested;
    if(!TCA0.SINGLE.CTRLA){
     TCA0.SINGLE.CMP1=duty;
+#ifdef CCCV_DUAL
+    TCA0.SINGLE.CMP0=380;
+#endif
+    #ifdef CCCV_DUAL
+    // Compare values are initialized before enabling both PWM outputs.
+    PORTB.DIRSET=PIN0_bm|PIN1_bm;
+#else
     PORTB.DIRSET=PIN1_bm;
+#endif
     TCA0.SINGLE.CTRLA=TCA_SINGLE_ENABLE_bm;
    }else TCA0.SINGLE.CMP1BUF=duty;
+#ifdef CCCV_DUAL
+   // R30=20k(VDD), R31=40k(PWM), R32=12.2k(GND), RPD optional.
+   // Nominal current command mapping; zero/gain calibration still required.
+   // 0 mA -> ~380/4096; 5000 mA -> ~2095/4096.
+   unsigned long cc_counts=(380UL+((unsigned long)cc_target_ma*1715UL+2500UL)/5000UL);
+   if(cc_counts>4095)cc_counts=4095;
+   cc_duty=(unsigned)cc_counts;
+   TCA0.SINGLE.CMP0BUF=cc_duty;
+#endif
   }
   struct cv_burst burst;
   unsigned char burst_ready=TCA0.SINGLE.CTRLA;
@@ -190,6 +244,9 @@ int main(void){
 #ifdef CV_ISOLATED
   tx(',');number(ref);tx(',');number(duty);tx(',');number(vs);tx(',');number(vn);tx(',');number(echo);
   if(burst_ready) cv_adc_tx(&burst);
+#ifdef CCCV_DUAL
+  tx(',');number(cc_target_ma);tx(',');number(cc_duty);
+#endif
 #endif
   unsigned check=crc;tx(',');number(check);tx('\n');
 #else
