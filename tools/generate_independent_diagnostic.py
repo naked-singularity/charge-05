@@ -70,7 +70,8 @@ def probe(ref,name,y,first_ref,div_ref,series_ref,cap_ref,div,value):
     line(184.15,cy,241.3,cy)
     ry=round(cy+12.7,2)
     branch(215.9,cy,226.06,ry)
-    sym('Capacitor',cap_ref,231.14,ry,'1nF',fpc)
+    cap_values={'C21':'1nF','C22':'1nF','C25':'1nF','C23':'2.2nF','C24':'2.2nF','C2':'2.2nF','C3':'2.2nF','C26':'10nF','C1':'10nF','C4':'10nF'}
+    sym('Capacitor',cap_ref,231.14,ry,cap_values[cap_ref],fpc)
     line(236.22,ry,245.11,ry)
     local_label('GND',245.11,ry)
     local_label('FAST_'+name if ref.startswith('J2') else 'ADS'+str(int(ref[1:])-11),241.3,cy)
@@ -87,24 +88,44 @@ for i,(name,div) in enumerate(fast):
 
 # Microcontroller sits immediately right of the fast measurement paths.
 sym('ATtiny404_SOIC14','U1',322.58,66.04,'ATtiny404-SS 5V','Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
-for i,n in enumerate(['5V','FAST_VS_PA7','FAST_ACS_RAW','FAST_V_CMD','FAST_ADJ_SENSE',None,'UART2_RX',None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
+for i,n in enumerate([None,'FAST_VS_PA7','FAST_ACS_RAW','FAST_V_CMD','FAST_ADJ_SENSE',None,None,None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
     x,y=317.5,round(66.04+5.08*i,2)
-    if n is None:nc(x,y)
+    if n is None:
+        if i not in (1,7):nc(x,y)
     else:connect(n,x,y)
 text('ATtiny404: pin numbers shown in SOIC-14 symbol',298.45,53.34)
-# Power, decoupling, UPDI, UART remain near the MCU, not on an unrelated row.
+# Keep both supply capacitors directly on a common local 5V/GND pair
+# beside U1; connect the 5V branch directly to U1 VCC (pin 1).
+# The GND rail remains a shared power label at U1 pin14, not a remote
+# standalone block. PB2 pull-up R50 is wired directly to U1 pin7.
+sym('Capacitor','C10',283.21,48.26,'100nF',fpc)
+sym('Capacitor','C11',283.21,60.96,'10uF',fpc_bulk)
+# C10/C11 5V ends on common left rail.
+line(278.13,48.26,269.24,48.26)
+line(278.13,60.96,269.24,60.96)
+line(269.24,48.26,269.24,71.12)
+line(269.24,71.12,317.5,71.12)
+junction(269.24,60.96);junction(269.24,71.12)
+local_label('5V',269.24,48.26)
+# GND ends on shared short rail; U1 GND uses the common ground label.
+line(288.29,48.26,298.45,48.26)
+line(288.29,60.96,298.45,60.96)
+line(298.45,48.26,298.45,60.96)
+junction(298.45,60.96)
+local_label('GND',298.45,60.96)
+text('C11 +5V LEFT / GND RIGHT',263.0,40.64)
+# External regulated 5V supply, adjacent to local MCU supply chain.
 sym('Diag_5V_2','J3',426.72,58.42,'EXTERNAL REGULATED 5V',fpj(2))
 connect('5V',421.64,63.5);connect('GND',421.64,68.58)
-sym('Capacitor','C10',480.06,63.5,'100nF',fpc)
-connect('5V',474.98,63.5);connect('GND',485.14,63.5,7.62)
-sym('Capacitor','C11',480.06,86.36,'10uF',fpc_bulk)
-connect('5V',474.98,86.36);connect('GND',485.14,86.36,7.62)
-text('C11 POLARITY: +5V LEFT / GND RIGHT',439.42,99.06)
 sym('UPDI_2','J4',426.72,106.68,'UPDI programming',fpj(2))
 connect('UPDI',421.64,111.76);connect('GND',421.64,116.84)
-sym('Resistor','R50',480.06,142.24,'1k',fp2)
-connect('3V3',474.98,142.24);connect('UART2_RX',485.14,142.24,7.62)
-text('PB2 pin7 OD TX; 3V3 pull-up; UART2 RX on Axon',406.4,157.48)
+# PB2 pin 7 = x317.5/y101.6. Direct wire to R50 instead of labels on both ends.
+sym('Resistor','R50',285.75,101.6,'1k',fp2)
+line(290.83,101.6,317.5,101.6)
+local_label('UART2_RX',307.34,101.6)
+line(280.67,101.6,269.24,101.6)
+local_label('3V3',269.24,101.6)
+text('PB2 pin7 OD TX; R50 to Axon 3V3',370.84,157.48)
 
 text('SLOW ACQUISITION  |  FOUR DUT INPUTS -> ADS1015',35.56,249.0)
 slow=[('V_SET',False),('CV_NEG',False),('CC_SET',False),('AUX_0_24V',True)]

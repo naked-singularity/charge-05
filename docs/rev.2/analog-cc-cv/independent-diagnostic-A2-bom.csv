@@ -2,9 +2,11 @@ references,quantity,value,KiCad_footprint,assembly_note
 R41,1,100k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 C10,1,100nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 "R42,R74,R75",3,10k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
+"C1,C4,C26",3,10nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 C11,1,10uF,Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,"Verify value, voltage and package before assembly"
 R50,1,1k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
-"C1,C2,C3,C4,C21,C22,C23,C24,C25,C26",10,1nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
+"C21,C22,C25",3,1nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
+"C2,C3,C23,C24",4,2.2nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 "R13,R23,R33,R43,R81,R82,R83,R84,R85,R86",10,4.7k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 "R64,R65",2,47k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 J22,1,ACS_RAW INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
