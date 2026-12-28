@@ -48,6 +48,21 @@ class CCCVSourceTests(unittest.TestCase):
         self.assertIn('(label "VDD_5V" (at 285 176.19', self.sch)
         self.assertIn('(label "CC_SET" (at 285 215', self.sch)
 
+    def test_cc_components_grouped_near_amplifiers(self):
+        # A2 is large; these coordinates keep the small CC networks local
+        # to U1B at (231.14,144.78), and the diode selector between CC/CV.
+        for ref, x, y in (
+            ("D2", 235, 235), ("D3", 235, 190),
+            ("R28", 175, 170), ("R29", 175, 200),
+            ("C13", 205, 200), ("R30", 285, 180),
+            ("R31", 285, 200), ("R32", 285, 230),
+            ("C14", 315, 230),
+        ):
+            pattern = rf'\\(symbol \\(lib_id "[^"]+"\\) \\(at {x} {y} 0\\).*?\\(property "Reference" "{ref}"'
+            self.assertRegex(self.sch, pattern, msg=f"{ref} must stay in its local CC/CV group")
+        self.assertNotIn('(at 440 320 0)', self.sch)
+        self.assertNotIn('(at 510 305 0)', self.sch)
+
     def test_no_duplicate_symbol_ids(self):
         uuids = re.findall(r'\(uuid "(b28c2026-cc05-4000-8000-[^"]+)"\)', self.sch)
         self.assertEqual(len(uuids), len(set(uuids)))
