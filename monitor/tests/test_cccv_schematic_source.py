@@ -35,7 +35,7 @@ class CCCVSourceTests(unittest.TestCase):
         for y in (235, 265):
             self.assertIn(f'(wire (pts (xy 306.19 {y}) (xy 300 {y}))', self.sch)
             self.assertIn(f'(wire (pts (xy 313.81 {y}) (xy 325 {y}))', self.sch)
-        self.assertEqual(len(re.findall(r'\\(label "V_CMD" \\(at 300 (235|265) 0', self.sch)), 2)
+        self.assertEqual(len(re.findall(r'\(label "V_CMD" \(at 300 (235|265) 0', self.sch)), 2)
 
     def test_acs_branch_and_fixed_reference(self):
         for ref, val in (("R28", "10k ACS"), ("R29", "10k ACS"),
@@ -47,7 +47,7 @@ class CCCVSourceTests(unittest.TestCase):
         self.assertIn('(label "CC_SET" (at 510 340', self.sch)
 
     def test_no_duplicate_symbol_ids(self):
-        uuids = re.findall(r'\\(uuid "([^"]+)"\\)', self.sch)
+        uuids = re.findall(r'\(uuid "([^"]+)"\)', self.sch)
         self.assertEqual(len(uuids), len(set(uuids)))
 
     def test_balanced_parentheses_outside_strings(self):
