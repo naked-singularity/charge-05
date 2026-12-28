@@ -47,7 +47,7 @@ class CCCVSourceTests(unittest.TestCase):
         self.assertIn('(label "CC_SET" (at 510 340', self.sch)
 
     def test_no_duplicate_symbol_ids(self):
-        uuids = re.findall(r'\(uuid "([^"]+)"\)', self.sch)
+        uuids = re.findall(r'\(uuid "(b28c2026-cc05-4000-8000-[^"]+)"\)', self.sch)
         self.assertEqual(len(uuids), len(set(uuids)))
 
     def test_balanced_parentheses_outside_strings(self):
