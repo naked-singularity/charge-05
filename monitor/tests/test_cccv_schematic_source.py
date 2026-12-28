@@ -43,6 +43,8 @@ class CCCVSourceTests(unittest.TestCase):
             self.assertRegex(self.sch, re.escape(f'(property "Reference" "{ref}"') + r'.{0,160}' +
                              re.escape(f'(property "Value" "{val}"'))
         self.assertIn('(label "ADC_I" (at 440 316.19', self.sch)
+        self.assertIn('(label "ADC_I" (at 422 116', self.sch)
+        self.assertIn('(no_connect (at 364.92 74)', self.sch)
         self.assertIn('(label "VDD_5V" (at 510 301.19', self.sch)
         self.assertIn('(label "CC_SET" (at 510 340', self.sch)
 
