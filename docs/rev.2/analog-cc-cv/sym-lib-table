@@ -1,4 +1,1 @@
-(sym_lib_table
-  (version 7)
-  (lib (name "Charge05") (type "KiCad") (uri "${KIPRJMOD}/Charge05.kicad_sym") (options "") (descr "Charge-05 experimental fixture"))
-)
+(sym_lib_table (lib (name "Diag")(type "KiCad")(uri "${KIPRJMOD}/Diag.kicad_sym")(options "")(descr "Independent diagnostic local symbols")))

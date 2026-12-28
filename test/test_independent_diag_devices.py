@@ -25,8 +25,8 @@ class DeviceTests(unittest.TestCase):
             stamp, raw, volts = adc.sample(2)
         self.assertGreater(stamp, 0)
         self.assertEqual(raw, -1)
-        self.assertEqual(volts, -0.001)
-        self.assertEqual(config[0], struct.pack('>BH', 1, 0x8000 | (6 << 12) | 0x0400 | 0x0100 | 0x00e0 | 3))
+        self.assertEqual(volts, -0.002)
+        self.assertEqual(config[0], struct.pack('>BH', 1, 0x8000 | (6 << 12) | 0x0200 | 0x0100 | 0x00e0 | 3))
 
     def test_ads_address_validation(self):
         with self.assertRaises(ValueError):

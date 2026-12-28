@@ -41,9 +41,9 @@ class ADS1015:
             raise RuntimeError('not open')
         if not 0 <= channel <= 3:
             raise ValueError('invalid channel')
-        # OS=1 single-shot, MUX=100+channel, PGA=+/-2.048V,
+        # OS=1 single-shot, MUX=100+channel, PGA=+/-4.096V,
         # MODE=1, DR=3300SPS, comparator disabled.
-        config = 0x8000 | ((4 + channel) << 12) | 0x0400 | 0x0100 | 0x00e0 | 0x0003
+        config = 0x8000 | ((4 + channel) << 12) | 0x0200 | 0x0100 | 0x00e0 | 0x0003
         os.write(self.fd, struct.pack('>BH', CONFIG, config))
         start = time.monotonic()
         while not (self._register(CONFIG) & 0x8000):
@@ -53,7 +53,7 @@ class ADS1015:
         raw = self._register(CONVERSION) >> 4
         if raw & 0x800:
             raw -= 4096
-        return time.monotonic_ns(), raw, raw * 0.001
+        return time.monotonic_ns(), raw, raw * 0.002
 
     def close(self):
         if self.fd is not None:

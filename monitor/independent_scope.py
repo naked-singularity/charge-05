@@ -46,7 +46,7 @@ class Scope(QtWidgets.QWidget):
         self.plot.addLegend()
         layout.addWidget(self.plot)
         self.ads_plot = pg.PlotWidget(title='ADS1015 — host monotonic time (separate clock)')
-        self.ads_plot.setLabel('left', 'ADS1015 volts (PGA +/-2.048 V)')
+        self.ads_plot.setLabel('left', 'ADS1015 volts (PGA +/-4.096 V)')
         self.ads_plot.setLabel('bottom', 'Seconds relative to latest ADS sample')
         self.ads_plot.addLegend()
         self.ads_curves = {}
