@@ -56,7 +56,7 @@ class CCCVSourceTests(unittest.TestCase):
         for ch in self.sch:
             if escaped:
                 escaped = False
-            elif ch == "\\\\" and quoted:
+            elif ch == "\\" and quoted:
                 escaped = True
             elif ch == '"':
                 quoted = not quoted
