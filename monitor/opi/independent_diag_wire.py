@@ -1,10 +1,12 @@
-"""Independent diagnostic UART v1 frame decoder (no control commands)."""
+"""Independent diagnostic UART v1 and 14-slot v2 cycle decoder."""
 from dataclasses import dataclass
 import struct
 
 SYNC = b"\xa5\x5a"
 HEADER = struct.Struct("<BBHIHB")
 MAX_COUNT = 32
+CYCLE_MUX = (4,5,4,5,4,5,4,5,4,5,6,7,1,2)
+CYCLE_HEADER = struct.Struct("<BHIH")
 
 
 def crc16(data):
@@ -22,6 +24,14 @@ class Frame:
     sequence: int
     tick: int
     period: int
+    samples: tuple
+
+
+@dataclass(frozen=True)
+class Cycle:
+    sequence: int
+    tick: int
+    dropped: int
     samples: tuple
 
 
@@ -45,6 +55,30 @@ class Decoder:
                 self.buffer[:] = self.buffer[-1:] if self.buffer.endswith(b"\xa5") else b""
                 break
             del self.buffer[:pos]
+            if len(self.buffer) < 3:
+                break
+            if self.buffer[2] == 2:
+                length = 2 + CYCLE_HEADER.size + 2 * len(CYCLE_MUX) + 2
+                if len(self.buffer) < length:
+                    break
+                version, seq, tick, dropped = CYCLE_HEADER.unpack_from(self.buffer, 2)
+                body = bytes(self.buffer[2:length-2])
+                received, = struct.unpack_from('<H', self.buffer, length-2)
+                if crc16(body) != received:
+                    self.crc_errors += 1
+                    del self.buffer[0]
+                    continue
+                values = struct.unpack_from('<'+'H'*len(CYCLE_MUX), self.buffer, 2+CYCLE_HEADER.size)
+                if any(value > 1023 for value in values):
+                    self.invalid += 1
+                    del self.buffer[:length]
+                    continue
+                if self.last_sequence is not None:
+                    self.gaps += (seq - self.last_sequence - 1) & 0xffff
+                self.last_sequence = seq
+                output.append(Cycle(seq, tick, dropped, tuple(zip(CYCLE_MUX, values))))
+                del self.buffer[:length]
+                continue
             if len(self.buffer) < 2 + HEADER.size:
                 break
             version, channel, seq, tick, period, count = HEADER.unpack_from(self.buffer, 2)

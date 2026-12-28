@@ -20,11 +20,23 @@ expect('5V',{('J3','1'),('U1','1'),('C10','1'),('C11','1')})
 expect('UART2_RX',{('U1','7'),('R50','2'),('J1','5')})
 expect('3V3',{('J1','1'),('J2','1'),('R50','1')})
 expect('UPDI',{('U1','10'),('J4','1')})
-for i in range(4):
+for i,signal in enumerate(('V_SET','CV_NEG','CC_SET','AUX_0_24V')):
  n=i+1
- expect(f'IN{i}',{(f'J{10+n}','1'),(f'R{n}1','1')})
- expect(f'DIV{i}',{(f'R{n}1','2'),(f'R{n}2','1'),(f'R{n}3','1')})
- expect(f'ADS{i}',{(f'R{n}3','2'),(f'C{n}','1'),('J2',str(7+i))}|({('U1',str(11+i))} if i<2 else set()))
+ expect(signal,{(f'J{10+n}','1'),(f'R{n}1','1')})
+ expect(f'DIV{i}',{(f'R{n}1','2'),(f'R{n}3','1')})
+ if i==3:
+  expect(f'DIV{i}',{(f'R{n}2','1')})
+  expect('GND',{(f'R{n}2','2')})
+ expect(f'ADS{i}',{(f'R{n}3','2'),(f'C{n}','1'),('J2',str(7+i))})
  assert ('J2',str(7+i)) not in nets['GND']
+for i,(signal,pin) in enumerate((('VOUT','2'),('ACS_RAW','3'),('CV_CMD','4'),('ADJ_SENSE','5'),('GATE','11'),('VDD_MAIN','12'))):
+ n=i+1
+ expect(signal,{(f'J{20+n}','1'),(f'R{60+n}','1')})
+ expect(f'FAST_PRE{i}',{(f'R{60+n}','2'),(f'R{80+n}','1')})
+ if i in (0,3):
+  expect(f'FAST_PRE{i}',{(f'R{70+n}','1')})
+  expect('GND',{(f'R{70+n}','2')})
+ expect(f'FAST_{signal}',{(f'R{80+n}','2'),(f'C{20+n}','1'),('U1',pin)})
+ expect('GND',{(f'J{20+n}','2'),(f'C{20+n}','2')})
 assert any(pins == {('J2','6')} and 'unconnected-' in name for name,pins in nets.items()), 'ALERT must remain NC'
-print('PASS: 4 divider/filter paths, ADS header, MCU pins, UPDI, UART2, 3V3/5V domains')
+print('PASS: six independent named fast channels, four ADS inputs, UPDI, UART2, power domains')

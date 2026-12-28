@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate off-board diagnostic wiring and four conditioned unipolar ADS inputs."""
+"""Generate Charge-05-specific independent diagnostic wiring and analog front ends."""
 from pathlib import Path
 from uuid import uuid4
 import sys
@@ -35,24 +35,28 @@ sym('Axon_Header_5','J1',55.88,27.94,'AXON HEADER VERIFY PINS',fpj(5))
 for i,n in enumerate(['3V3','GND','SCL','SDA','UART2_RX'],1):connect(n,50.8,round(27.94+5.08*i,2))
 text('ADS module: onboard 10k SDA/SCL pullups confirmed. NO EXTERNAL I2C PULLUPS.',100.33,17.78)
 text('ADDR grounded => 0x48; module IC identity not electrically verified.',100.33,22.86)
-# 4 low-energy 0..24V input channels. No external rail clamps: 1N4148 cannot enforce VDD+0.3V.
+# ADS1015 slow observation: V_SET, CV_NEG, CC_SET 0..3.3V; reserve 0..24V.
 # Do not connect to unknown transient nodes or live bench until rail and injection limits are qualified.
 for ch in range(4):
  y=round(100.33+ch*38.1,2); n=ch+1
- sym('Probe_2',f'J{10+n}',33.02,round(y-5.08,2),f'IN{ch} 0..24V',fpj(2))
- connect(f'IN{ch}',27.94,y);connect('GND',27.94,round(y+5.08,2))
- sym('Resistor',f'R{n}1',69.85,y,'100k 1%',fp2)
- connect(f'IN{ch}',64.77,y);connect(f'DIV{ch}',74.93,y,7.62)
- sym('Resistor',f'R{n}2',101.6,round(y+10.16,2),'10k 1%',fp2)
- connect(f'DIV{ch}',96.52,round(y+10.16,2));connect('GND',106.68,round(y+10.16,2),7.62)
+ signal=['V_SET','CV_NEG','CC_SET','AUX_0_24V'][ch]
+ sym('Probe_2',f'J{10+n}',33.02,round(y-5.08,2),signal+' INPUT',fpj(2))
+ connect(signal,27.94,y);connect('GND',27.94,round(y+5.08,2))
+ sym('Resistor',f'R{n}1',69.85,y,'0R' if ch<3 else '100k 1%',fp2)
+ connect(signal,64.77,y);connect(f'DIV{ch}',74.93,y,7.62)
+ sym('Resistor',f'R{n}2',101.6,round(y+10.16,2),'DNP' if ch<3 else '10k 1%',fp2)
+ if ch==3:
+  connect(f'DIV{ch}',96.52,round(y+10.16,2));connect('GND',106.68,round(y+10.16,2),7.62)
+ else:
+  nc(96.52,round(y+10.16,2));nc(106.68,round(y+10.16,2))
  sym('Resistor',f'R{n}3',130.81,y,'4.7k',fp2)
  connect(f'DIV{ch}',125.73,y);connect(f'ADS{ch}',135.89,y,7.62)
- sym('Capacitor',f'C{n}',161.29,round(y+10.16,2),'10nF',fpc)
+ sym('Capacitor',f'C{n}',161.29,round(y+10.16,2),'1nF',fpc)
  connect(f'ADS{ch}',156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
- text(f'CH{ch}: 100k / 10k divider, 4.7k isolation, 10nF; 0..24V ONLY',191.77,round(y+3,2))
-# MCU separate diagnostic power and UART2 TX open drain with 3V3 pullup; only 2 ADC channels provisioned.
+ text(f'ADS{ch} {signal}: '+('direct 0..3.3V ONLY' if ch<3 else '100k/10k 0..24V ONLY'),191.77,round(y+3,2))
+# MCU separate diagnostic power and UART2 TX open drain; all six fast inputs provisioned.
 sym('ATtiny404_SOIC14','U1',53.34,264.16,'ATtiny404-SS 5V', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
-for i,n in enumerate(['5V',None,None,None,None,None,'UART2_RX',None,None,'UPDI','ADS0','ADS1',None,'GND'],1):
+for i,n in enumerate(['5V','FAST_VOUT','FAST_ACS_RAW','FAST_CV_CMD','FAST_ADJ_SENSE',None,'UART2_RX',None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
  x,y=48.26,round(264.16+5.08*i,2)
  if n is None:nc(x,y)
  else:connect(n,x,y)
@@ -69,9 +73,24 @@ connect('5V',163.83,292.1);connect('GND',173.99,292.1,7.62)
 sym('Resistor','R50',229.87,274.32,'1k',fp2)
 connect('3V3',224.79,274.32);connect('UART2_RX',234.95,274.32,7.62)
 text('UART PB2 open drain, 1k pullup to Axon 3V3; verify 1Mbaud edges.',192.0,307.34)
-text('MCU AIN1/AIN2 share ADS0/ADS1 conditioned signals; verify ADC settling.',18.0,348.0)
-text('No direct DUT wiring. Shared GND is NOT galvanic isolation.',18.0,355.0)
-body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "Charge-05 independent diagnostic: ADS1015 + ATtiny404 + UART2") (rev "A1 - QUALIFICATION")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
+# Six dedicated fast input connectors and RC front ends; no shared ADC/ADS nets.
+for i,(name,pin,div) in enumerate([('VOUT',4,True),('ACS_RAW',5,False),('CV_CMD',6,False),('ADJ_SENSE',7,True),('GATE',1,False),('VDD_MAIN',2,False)]):
+ y=round(360.68+i*35.56,2); n=i+1
+ sym('Probe_2',f'J{20+n}',33.02,round(y-5.08,2),name+' INPUT',fpj(2))
+ connect(name,27.94,y);connect('GND',27.94,round(y+5.08,2))
+ sym('Resistor',f'R{60+n}',69.85,y,'39k 1%' if div else '0R',fp2)
+ connect(name,64.77,y);connect('FAST_PRE'+str(i),74.93,y,7.62)
+ if div:
+  sym('Resistor',f'R{70+n}',101.6,round(y+10.16,2),'10k 1%',fp2)
+  connect('FAST_PRE'+str(i),96.52,round(y+10.16,2));connect('GND',106.68,round(y+10.16,2),7.62)
+ sym('Resistor',f'R{80+n}',130.81,y,'4.7k',fp2)
+ connect('FAST_PRE'+str(i),125.73,y);connect('FAST_'+name,135.89,y,7.62)
+ sym('Capacitor',f'C{20+n}',161.29,round(y+10.16,2),'1nF',fpc)
+ connect('FAST_'+name,156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
+ text(f'FAST {name}: '+('39k/10k 0..20V nominal' if div else '0R link 0..5V nominal')+'; NO CLAMP',191.77,round(y+3,2))
+text('Fast ADC: PA4=VOUT, PA5=ACS, PA6=CV_CMD, PA7=ADJ, PA1=GATE, PA2=VDD.',18.0,340.0)
+text('Dedicated DUT connectors J21..J26. Shared GND is NOT galvanic isolation.',18.0,346.0)
+body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A1") (title_block (title "Charge-05 independent diagnostic: Charge-05 signals + ADS1015 + ATtiny404 + UART2") (rev "A2 - OFFLINE CANDIDATE")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
 out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/Independent-Diagnostic-A1.kicad_sch';out.write_text(body);print(out)
 
 libpath=out.parent / 'Diag.kicad_sym'

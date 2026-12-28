@@ -10,13 +10,20 @@ from pathlib import Path
 from PySide6 import QtCore, QtWidgets, QtNetwork
 import pyqtgraph as pg
 
+# Nominal front-end ratios, NOT calibrated and NOT protective measurements.
+FAST_CHANNELS = {4: ('VOUT', 4.9), 5: ('ACS_RAW', 1.0),
+                 6: ('CV_CMD', 1.0), 7: ('ADJ_SENSE', 4.9),
+                 1: ('GATE', 1.0), 2: ('VDD_MAIN', 1.0)}
+ADS_CHANNELS = {0: ('V_SET', 1.0), 1: ('CV_NEG', 1.0),
+                2: ('CC_SET', 1.0), 3: ('AUX_0_24V', 11.0)}
+
 
 class Scope(QtWidgets.QWidget):
     def __init__(self, host='127.0.0.1', port=8766):
         super().__init__()
         self.setWindowTitle('Independent diagnostics — uncalibrated')
         self.resize(1000, 650)
-        self.history = defaultdict(lambda: deque(maxlen=20000))
+        self.history = defaultdict(lambda: deque(maxlen=30000))
         self.ads_history = defaultdict(lambda: deque(maxlen=2000))
         self.last_slot = {}
         self.gaps = 0
@@ -40,9 +47,9 @@ class Scope(QtWidgets.QWidget):
         for widget in (self.status, self.trigger, self.trigger_enabled, self.resume, self.export):
             toolbar.addWidget(widget)
         layout.addLayout(toolbar)
-        self.plot = pg.PlotWidget(title='Raw ADC code / nominal sample slot')
-        self.plot.setLabel('left', 'ADC code (uncalibrated)')
-        self.plot.setLabel('bottom', 'MCU slot (10 kHz nominal)')
+        self.plot = pg.PlotWidget(title='Fast channels — nominal volts, uncalibrated')
+        self.plot.setLabel('left', 'Nominal volts (not calibrated)')
+        self.plot.setLabel('bottom', 'MCU slot (28.011 kHz nominal)')
         self.plot.addLegend()
         layout.addWidget(self.plot)
         self.ads_plot = pg.PlotWidget(title='ADS1015 — host monotonic time (separate clock)')
@@ -75,7 +82,24 @@ class Scope(QtWidgets.QWidget):
                 continue
             if self.frozen:
                 continue
-            if row.get('source') == 'attiny404':
+            if row.get('source') == 'attiny404_cycle':
+                tick = row.get('tick')
+                records = row.get('samples')
+                if not isinstance(tick, int) or not isinstance(records, list) or len(records) != 14:
+                    continue
+                self.gaps += max(0, int(row.get('dropped', 0)))
+                for index, record in enumerate(records):
+                    if not isinstance(record, list) or len(record) != 2:
+                        continue
+                    channel, value = record
+                    if not isinstance(channel, int) or not isinstance(value, int) or not 0 <= value <= 1023:
+                        continue
+                    slot = (tick + index) & 0xffffffff
+                    self.history[channel].append((slot, value))
+                    if self.trigger_enabled.isChecked() and value >= self.trigger.value():
+                        self.frozen = True
+                        break
+            elif row.get('source') == 'attiny404':
                 channel = row.get('channel')
                 tick = row.get('tick')
                 period = row.get('period')
@@ -104,18 +128,20 @@ class Scope(QtWidgets.QWidget):
     def refresh(self):
         for channel, samples in self.history.items():
             if channel not in self.curves:
-                self.curves[channel] = self.plot.plot(name=f'ATtiny ADC {channel}')
+                self.curves[channel] = self.plot.plot(name=FAST_CHANNELS.get(channel, (f'ADC {channel}', 1))[0])
             if samples:
                 base = samples[-1][0]
-                x = [((slot - base + 2**31) % 2**32 - 2**31) / 10000 for slot, _ in samples]
-                self.curves[channel].setData(x, [v for _, v in samples], connect='finite')
+                x = [((slot - base + 2**31) % 2**32 - 2**31) / 28011.2 for slot, _ in samples]
+                ratio = FAST_CHANNELS.get(channel, ('', 1.0))[1]
+                self.curves[channel].setData(x, [v * 5.0 / 1024.0 * ratio for _, v in samples], connect='finite')
         for channel, samples in self.ads_history.items():
             if channel not in self.ads_curves:
-                self.ads_curves[channel] = self.ads_plot.plot(name=f'ADS1015 A{channel}')
+                self.ads_curves[channel] = self.ads_plot.plot(name=ADS_CHANNELS.get(channel, (f'ADS {channel}', 1))[0])
             if samples:
                 base = samples[-1][0]
+                ratio = ADS_CHANNELS.get(channel, ('', 1.0))[1]
                 self.ads_curves[channel].setData([(stamp - base) / 1e9 for stamp, _ in samples],
-                                                 [value for _, value in samples])
+                                                 [value * ratio for _, value in samples])
         self.status.setText(f'{self.socket.state().name}: channels={len(self.history)} gaps={self.gaps} '
                             f'ADS={len(self.ads_history)} frozen={self.frozen}')
 

@@ -1,0 +1,42 @@
+# Independent-Diagnostic-A2 — Charge-05-specific module, implementation checkpoint
+
+Status: **offline engineering candidate, not approved for live DUT wiring or flashing**. This document supersedes the generic IN0..IN3 concept in `independent-diagnostic-A1-design.md`. The generated KiCad filename remains `Independent-Diagnostic-A1.kicad_sch` for compatibility; its title/revision identifies A2. Source of truth: `tools/generate_independent_diagnostic.py`. See [complete plan](independent-diagnostic-implementation-plan.md).
+
+## Physical diagnostic inputs
+
+The existing controller's observer already measures these nodes; the independent module does not modify that firmware or reuse its ADC pins. These are **additional parallel high-impedance taps** on the actual named nets, with explicit separate return terminals. All pin numbers below are diagnostic ATtiny404 **SOIC-14 physical pins**.
+
+| Charge-05 net | Diagnostic input connector | Front end | Diagnostic MCU pin / ADC mux | Target |
+|---|---|---|---|---|
+| VOUT | J21.1 signal / J21.2 GND | R61 39k / R71 10k, R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
+| ACS_RAW (ACS712 OUT before ADC_I filter) | J22.1 / J22.2 GND | R62 0R, R82 4.7k, C22 1nF | PA5 pin 3 / AIN5 | 10 ksps |
+| CV_CMD (existing observer V_CMD) | J23.1 / J23.2 GND | R63 0R, R83 4.7k, C23 1nF | PA6 pin 4 / AIN6 | 2 ksps |
+| ADJ_SENSE | J24.1 / J24.2 GND | R64 39k / R74 10k, R84 4.7k, C24 1nF | PA7 pin 5 / AIN7 | 2 ksps |
+| GATE | J25.1 / J25.2 GND | R65 0R, R85 4.7k, C25 1nF | PA1 pin 11 / AIN1 | 2 ksps |
+| VDD_MAIN | J26.1 / J26.2 GND | R66 0R, R86 4.7k, C26 1nF | PA2 pin 12 / AIN2 | 2 ksps |
+| V_SET | J11.1 / J11.2 GND | R11 0R, R13 4.7k, C1 1nF; R12 DNP | ADS1015 A0 / J2.7 | 500 sps target |
+| CV_NEG | J12.1 / J12.2 GND | R21 0R, R23 4.7k, C2 1nF; R22 DNP | ADS1015 A1 / J2.8 | 500 sps target |
+| CC_SET | J13.1 / J13.2 GND | R31 0R, R33 4.7k, C3 1nF; R32 DNP | ADS1015 A2 / J2.9 | 500 sps target |
+| AUX_0_24V | J14.1 / J14.2 GND | R41 100k / R42 10k, R43 4.7k, C4 1nF | ADS1015 A3 / J2.10 | 500 sps target |
+
+MCU: J3 external regulated 5V/GND, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7 TX open-drain with R50 1k to Axon 3V3. J1 **logical** pins: 1 3V3 (Axon physical 1), 2 GND (physical 6), 3 SCL (physical 5), 4 SDA (physical 3), 5 UART2 RX (physical 11). ADS breakout J2: 1 3V3, 2 GND, 3 SCL, 4 SDA, 5 ADDR=GND, 6 ALERT NC, 7..10 A0..A3. No Axon UART2 TX needed. Separate power is **not** galvanic isolation.
+
+## Preliminary electrical calculations and remaining hardware gates
+
+- VOUT and ADJ_SENSE 39k/10k: gain 10/49 = 0.204082; 20V -> 4.082V nominal on 5V ADC; nominal 5V input corresponds to 24.5V. 1% resistor worst-case output gain varies ~1.6% relative. Rth ~7.96k + 4.7k; with 1nF tau ~12.66us, fc ~12.57kHz. At 20V, input divider current ~0.408mA. These are *powered nominal* figures, not surge limits.
+- ACS_RAW, CV_CMD, GATE, VDD_MAIN: 4.7k series / 1nF -> tau 4.7us, fc ~33.9kHz **for low-impedance sources**; input 0..5V only while diagnostic MCU VCC is present. ACS_RAW at 0A nominal ~2.5V, 10A ~3.5V; avoid existing slow `ADC_I` branch, which has a separate filter.
+- ADS A0..A2: direct 0R + 4.7k / 1nF, nominal 0..3.3V **only**; do not connect signals above 3.3V, below GND, or while ADS unpowered. AUX uses 100k/10k ratio 1/11 with ~13.8us RC tau, powered 0..24V nominal; no surge clamp.
+- All paths lack verified transient, reverse-voltage and unpowered injection protection; the ADC input's internal protection structures are **not** an approved external clamp. Shared ground may disturb sensitive CV/CC feedback. Confirm true ranges of ADJ_SENSE, GATE, V_SET, CV_NEG, CC_SET, cable loading, return wiring, module supply sequencing and actual component inventory before connection. If real ranges differ, redesign the individual path, not the DUT.
+- The user reported 20V theoretical PSU maximum with OVP, **not** a measured guarantee of all node transients. The 5V VDD_MAIN signal is close to ADC VDD; external supply mismatch and VDD variation affect reference accuracy. There is no independent precision VREF yet; voltage figures are nominal and uncalibrated. An independent VREF/absolute accuracy budget and input safety qualification remain open.
+
+## Firmware and host protocol v2
+
+ATtiny404 scan is 14 timer slots per cycle at 20MHz/714 (~28,011.2 aggregate sps, ~2,000.8 cycles/s). Slot mux sequence: `4,5,4,5,4,5,4,5,4,5,6,7,1,2`; 5 VOUT and 5 ACS_RAW samples per 14 slots, other four one each. This is a **multiplexed** ADC; 10ksps means average per-channel density, **not uniform 100us spacing** (alternating 71.4us and longer 214.2us gaps). Firmware is an unqualified scheduling candidate and its CPU/ADC/USART concurrent timing must be instrumented before asserting lossless 28ksps.
+
+Wire v2 (little endian): sync `A5 5A`, version byte `02`, `seq:u16`, `tick:u32` first slot, `dropped:u16`, fourteen `adc:u16`, `crc16-ccitt-false:u16` over version through samples. 41 bytes/cycle -> ~82 kB/s at 2000 cycles/s; 1 Mbaud 8N1 theoretical max 100 kB/s. CRC/USART CPU overhead, 20MHz clock tolerance and UART edge integrity remain unqualified. Host decoder accepts both legacy v1 and v2. Axon JSONL v2 row has `source=attiny404_cycle`, sequence, tick, dropped and 14 `[mux,raw]` pairs; monitor plots raw codes against nominal 28.011k slots. ADS host timestamps are separate; no false cross-device phase claim.
+
+## Offline checks and blockers
+
+- KiCad ERC and XML netlist pin-contract tests are mandatory after each generator change; schematic visual review still needed.
+- AVR build and decoder regression must pass; host/Qt end-to-end and synthetic stream stress still needed.
+- **Not yet ready for assembly:** physical source taps and analog ranges have not been independently qualified, protection and VREF/accuracy not resolved, component inventory and mount instructions not final, high-speed throughput not measured. No physical operations performed.

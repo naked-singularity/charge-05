@@ -9,6 +9,7 @@ import socket
 import time
 
 from .independent_diag_device import DiagnosticUART
+from .independent_diag_wire import Cycle
 from .independent_ads1015 import ADS1015
 
 
@@ -33,10 +34,15 @@ def serve(port=8766, with_ads=False):
                         conn.setblocking(False)
                         clients.add(conn)
                 rows = []
-                for frame in uart.read(0.005):
-                    rows.append({'source': 'attiny404', 'channel': frame.channel,
-                                 'sequence': frame.sequence, 'tick': frame.tick,
-                                 'period': frame.period, 'samples': frame.samples})
+                for frame in uart.read(0.0002 if ads else 0.005):
+                    if isinstance(frame, Cycle):
+                        rows.append({'source': 'attiny404_cycle', 'sequence': frame.sequence,
+                                     'tick': frame.tick, 'dropped': frame.dropped,
+                                     'samples': frame.samples})
+                    else:
+                        rows.append({'source': 'attiny404', 'channel': frame.channel,
+                                     'sequence': frame.sequence, 'tick': frame.tick,
+                                     'period': frame.period, 'samples': frame.samples})
                 if ads and time.monotonic() >= next_ads:
                     stamp, code, volts = ads.sample(channel)
                     rows.append({'source': 'ads1015', 'channel': channel,

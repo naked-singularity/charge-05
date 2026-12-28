@@ -7,7 +7,7 @@ import csv
 from dataclasses import dataclass
 from pathlib import Path
 
-from .independent_diag_wire import Decoder
+from .independent_diag_wire import Cycle, Decoder
 
 
 @dataclass
@@ -43,13 +43,20 @@ def capture(stream, csv_path, chunk_size=4096, max_bytes=None):
             stats.bytes_received += len(chunk)
             for frame in decoder.feed(chunk):
                 stats.frames += 1
-                for index, value in enumerate(frame.samples):
-                    writer.writerow((frame.channel, frame.sequence,
-                                     (frame.tick + index * frame.period) & 0xffffffff, value))
-                    stats.samples += 1
+                if isinstance(frame, Cycle):
+                    stats.missing_slots += frame.dropped * 14
+                    for index, (channel, value) in enumerate(frame.samples):
+                        writer.writerow((channel, frame.sequence,
+                                         (frame.tick + index) & 0xffffffff, value))
+                        stats.samples += 1
+                else:
+                    for index, value in enumerate(frame.samples):
+                        writer.writerow((frame.channel, frame.sequence,
+                                         (frame.tick + index * frame.period) & 0xffffffff, value))
+                        stats.samples += 1
     stats.crc_errors = decoder.crc_errors
     stats.invalid_frames = decoder.invalid
     stats.missing_frames = decoder.gaps
-    stats.missing_slots = decoder.sample_gaps
+    stats.missing_slots += decoder.sample_gaps
     stats.tick_discontinuities = decoder.tick_discontinuities
     return stats
