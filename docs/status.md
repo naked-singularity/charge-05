@@ -420,3 +420,5 @@ Final software checkpoint: [CI49529126922](https://github.com/naked-singularity/
 - 28.12: [Inverted Axon PWM0 driver](rev.2/battery-surrogate-fixture.md#2812--c945-inverted-single-load-driver): software updated; Axon SSH unavailable, deployment and no-load verification pending.
 
 - 28.12: load-release recurrence after Axon ground correction, two archives analyzed: 14.955/14.895V sampled peaks, repeated raw ADC 547, one subsequent VDD collapse. Ground-only explanation superseded; CC compensation and loaded qualification remain open. See analog-cc-cv/2026-12-28-cccv-a2-design.md.
+
+- 28.12: [Independent diagnostic acquisition handoff](rev.2/analog-cc-cv/2026-12-28-independent-diagnostics-handoff.md): user agreed to pursue separate 5 V ATtiny404 binary UART and ADS1015 on Axon I2C; design targets only, no implementation or hardware qualification. Dedicated session pending.
