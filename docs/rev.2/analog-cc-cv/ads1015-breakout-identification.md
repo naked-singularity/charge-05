@@ -31,3 +31,7 @@ The user supplied a sharper component-side photograph on 2026-12-28. It shows a 
 - Expose A0..A3 as **protected low-voltage measurement connectors**, not direct links to 12–15 V output. Divider, RC, overvoltage protection and calibration must be designed per actual source and maximum transient; no values are yet approved.
 - The module's footprint is **not** a bare ADS1015 MSOP-10. For a perfboard harness use an appropriately numbered 1x10 2.54 mm mating connector and verify header pitch mechanically.
 - Do not connect until 3V3 I2C pullups and ADC die type have been checked. The current software driver assumes ADS1015 12-bit left-justified conversion, which would decode ADS1115 incorrectly.
+
+## Confirmed onboard I2C pullups — operator measurement
+
+Operator measured with module unpowered on 2026-12-28: `V` to `SDA` = **10 kOhm**, `V` to `SCL` = **10 kOhm**. Accept these as the installed onboard pullups; **do not add parallel external pullups** in the diagnostic schematic. When supplied from 3.3 V, their nominal low-level sink current is 0.33 mA per line. This establishes DC resistance, not rise time or physical Axon header mapping. Further pullup resistance measurement is not a prerequisite for the design stage.
