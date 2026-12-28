@@ -51,7 +51,7 @@ if d.name=='CCCV-A1':
         'U1.7 D3.2',
         'U1.1 D2.2',
         'D2.1 D3.1 R4.1 R12.1',
-        'U3.3 R28.1',
+        'U3.9 R28.1',
         'U1.4 U2.3 U3.1',
     ):
         if not any(set(group.split())<=set(p) for _,p in nets):
