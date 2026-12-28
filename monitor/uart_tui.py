@@ -68,6 +68,7 @@ def validate(line):
                     or not 0<=row['cc_pwm_counts']<=4095):
                 raise ValueError('CCCV dual frame')
             diag+=('cccv_dual','cc_target_ma','cc_pwm_counts')
+        if row.get('retained_adc_mode') is True: diag+=('retained_adc_mode',)
         if cv and isinstance(row.get('cv_check'),dict): diag+=('cv_check',)
         if cv and row.get('cv_adc_capable') is True:
             a=row['cv_adc']

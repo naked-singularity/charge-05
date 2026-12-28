@@ -33,19 +33,21 @@ for i,signal in enumerate(('V_SET','CV_NEG','CC_SET','AUX_0_24V')):
   expect('GND',{(f'R{n}2','2')})
  expect(f'ADS{i}',{(f'R{n}3','2'),(f'C{n}','1'),('J2',str(7+i))})
  assert ('J2',str(7+i)) not in nets['GND']
-for i,(signal,pin) in enumerate((('VS_PA7','2'),('ACS_RAW','3'),('V_CMD','4'),('ADJ_SENSE','5'),('GATE','11'),('VDD_MAIN','12'))):
- n=i+1
+for n,(signal,pin) in zip((1,3,4,5,6),(('VS_PA7','2'),('V_CMD','4'),('ADJ_SENSE','5'),('GATE','11'),('VDD_MAIN','12'))):
+ i=n-1
  expect(signal,{(f'J{20+n}','1')})
- if i in (3,4):
+ if n in (4,5):
   expect(signal,{(f'R{60+n}','1')})
   expect(f'FAST_PRE{i}',{(f'R{60+n}','2'),(f'R{80+n}','1')})
  else:
   expect(signal,{(f'J{20+n}','1'),(f'R{80+n}','1')})
- if i in (3,4):
+ if n in (4,5):
   expect(f'FAST_PRE{i}',{(f'R{70+n}','1')})
   expect('GND',{(f'R{70+n}','2')})
  expect(f'FAST_{signal}',{(f'R{80+n}','2'),(f'C{20+n}','1'),('U1',pin)})
  expect('GND',{(f'J{20+n}','2'),(f'C{20+n}','2')})
 assert any(pins == {('J2','6')} and 'unconnected-' in name for name,pins in nets.items()), 'ALERT must remain NC'
 assert not ({'R11','R21','R31','R61','R62','R63','R66','R12','R22','R32'} & {c.get('ref') for c in root.findall('./components/comp')}), 'obsolete placeholders remain'
-print('PASS: six independent named fast channels, four ADS inputs, UPDI, UART2, power domains')
+assert any(pins == {('U1','3')} and 'unconnected-' in name for name,pins in nets.items()), 'PA5 must remain NC'
+assert not any(ref in {c.get('ref') for c in root.findall('./components/comp')} for ref in ('J22','R82','C22')), 'ACS channel must be absent'
+print('PASS: five independent named fast channels, four ADS inputs, UPDI, UART2, power domains')

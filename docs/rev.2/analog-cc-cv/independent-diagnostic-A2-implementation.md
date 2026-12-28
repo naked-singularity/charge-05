@@ -1,6 +1,6 @@
 # Independent-Diagnostic-A2 — Charge-05-specific module, implementation checkpoint
 
-Status: **offline engineering candidate, not approved for live DUT wiring or flashing**. This document supersedes the generic IN0..IN3 concept in `independent-diagnostic-A1-design.md`. The generated KiCad filename remains `Independent-Diagnostic-A1.kicad_sch` for compatibility; its title/revision identifies A2. Source of truth: `tools/generate_independent_diagnostic.py`. See [complete plan](independent-diagnostic-implementation-plan.md).
+Status: **A3 supersedes earlier A2 wiring tables below**; offline engineering candidate, not approved for live DUT wiring or flashing**. This document supersedes the generic IN0..IN3 concept in `independent-diagnostic-A1-design.md`. The generated KiCad filename remains `Independent-Diagnostic-A1.kicad_sch` for compatibility; its title/revision identifies A2. Source of truth: `tools/generate_independent_diagnostic.py`. See [complete plan](independent-diagnostic-implementation-plan.md).
 
 ## Physical diagnostic inputs
 
@@ -85,3 +85,7 @@ The reproducible 44-position KiCad BOM, complete connector/pin wiring map, analo
 ## User-directed capacitor substitution and local power layout (2026-12-28)
 
 C21/C22/C25=1nF (three catalogued); C23/C24/C2/C3=2.2nF (four catalogued); C26/C1/C4=10nF (three catalogued). The substitutions retain high-speed channels VOUT and ACS_RAW at 1nF, preserve GATE at 1nF and minimize added capacitance on CV_NEG and CC error input. See [preassembly](independent-diagnostic-preassembly.md) for recalculated time constants. The actual ADS1015 header photo and measured 10k pullups are already documented and are not unknowns. R50 is directly wired to U1 PB2, C10/C11 share a short local power rail wired to U1 VCC. User owns perfboard mounting; transient discovery is the purpose of the instrument.
+
+## A3 superseding correction
+
+ACS712 and original R11/C9 filter remain on CV-A2, and its main MCU retains PA5 current and PA7 voltage. Independent J22/R82/C22 are removed, U1 PA5 is NC, and independent firmware/decoder use wire v3 with ten VOUT samples (instead of five VOUT plus five ACS). Original v2 decoder compatibility retained. New main firmware candidate `cv-retained-adc` samples only main PA5/PA7, emits explicit retained-ADC wire marker 77, and host parser distinguishes unavailable channels. Source of truth: current KiCad netlist, firmware, and regression tests; older channel tables above are historical.

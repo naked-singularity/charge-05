@@ -14,7 +14,7 @@ from monitor.opi.independent_diag_plot import extrema_envelope
 from monitor.opi.independent_diag_archive import archive_jsonl
 
 # Nominal front-end ratios, NOT calibrated and NOT protective measurements.
-FAST_CHANNELS = {4: ('VOUT', 12.2 / 2.2), 5: ('ACS_RAW', 1.0),
+FAST_CHANNELS = {4: ('VOUT', 12.2 / 2.2), 5: ('ACS_RAW (legacy v2 only)', 1.0),
                  6: ('CV_CMD', 1.0), 7: ('ADJ_SENSE', 5.7),
                  1: ('GATE', 5.7), 2: ('VDD_MAIN', 1.0)}
 ADS_CHANNELS = {0: ('V_SET', 1.0), 1: ('CV_NEG', 1.0),

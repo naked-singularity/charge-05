@@ -186,11 +186,23 @@ int main(void){
 #endif
  unsigned seq=0;
  while(1){
+  #ifdef CV_RETAINED_ADC
+  // CV-A2: PA5/physical pin3 ACS712, PA7/physical pin5 VS_PA7.
+  // Removed PA4/PA6/PA1/PA2/PA3 are not sampled. 0 is a wire placeholder,
+  // never a measured value; explicit wire marker 77 distinguishes this mode.
+  unsigned channels[]={5,7};
+#else
   unsigned channels[]={4,5,6,7,1};
+#endif
 #ifdef ADJ_DIAG
   unsigned v[5],lo=1023,hi=0,sum=0;
   ADC0.CTRLC=ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
+  #ifdef CV_RETAINED_ADC
+  v[0]=0; v[1]=sample(channels[0]); v[2]=0;
+  v[3]=sample(channels[1]); v[4]=0;
+#else
   for(unsigned i=0;i<5;i++) v[i]=sample(channels[i]);
+#endif
   ADC0.MUXPOS=7;
   for(unsigned i=0;i<65;i++){
    ADC0.INTFLAGS=ADC_RESRDY_bm;
@@ -203,7 +215,11 @@ int main(void){
   ADC0.CTRLC=ADC_PRESC_DIV32_gc | ADC_REFSEL_VDDREF_gc;
   unsigned slow=sample(7);
 #ifdef CV_ISOLATED
+  #ifdef CV_RETAINED_ADC
+  unsigned vs=0,vn=0,echo=target_mv;
+#else
   unsigned vs=sample(2),vn=sample(3),echo=target_mv;
+#endif
   unsigned now=sample(ADC_MUXPOS_INTREF_gc);
   static unsigned long avg;
   if(now && now<1023){
@@ -236,14 +252,22 @@ int main(void){
   }
   struct cv_burst burst;
   unsigned char burst_ready=TCA0.SINGLE.CTRLA;
+  #ifndef CV_RETAINED_ADC
   if(burst_ready) cv_adc_burst(&burst);
+#else
+  (void)burst_ready;
+#endif
 #endif
   crc=0;tx('@');number(seq++);
   for(unsigned i=0;i<5;i++){tx(',');number(v[i]);}
   tx(',');number(lo);tx(',');number(hi);tx(',');number(slow);
 #ifdef CV_ISOLATED
   tx(',');number(ref);tx(',');number(duty);tx(',');number(vs);tx(',');number(vn);tx(',');number(echo);
+  #ifndef CV_RETAINED_ADC
   if(burst_ready) cv_adc_tx(&burst);
+#else
+  tx(',');number(77); // explicit v5 retained-ADC mode marker
+#endif
 #ifdef CCCV_DUAL
   tx(',');number(cc_target_ma);tx(',');number(cc_duty);
 #endif

@@ -262,6 +262,8 @@ class ObserverHistory(History):
         t=now-self.origin
         gap=self.previous is None or (r['seq']-self.previous)%65536!=1 or now-self.last>=2
         p,a,g,c,d=[r[k+'_mv']/1000 for k in ('psu','acs','gate','cmd','adj')]
+        if r.get("retained_adc_mode"):
+            g=c=d=math.nan  # legacy ADC slots removed; never plot zeros as measurements
         raw=(p,a,g)
         if gap:
             self.append_column((t,)+(math.nan,)*12)
@@ -269,7 +271,7 @@ class ObserverHistory(History):
         else:
             alpha=-math.expm1(-(now-self.last)/0.4)
             self.ema=tuple(b+alpha*(v-b) for b,v in zip(self.ema,raw))
-        self.append_column((t,p,math.nan,math.nan,math.nan,a,g,c,*self.ema,d,r['adj_mv']-r['cmd_mv']))
+        self.append_column((t,p,math.nan,math.nan,math.nan,a,g,c,*self.ema,d,math.nan if r.get("retained_adc_mode") else r['adj_mv']-r['cmd_mv']))
         self.previous=r['seq']
         self.last=now
         while self.count and self.data[0,self.capacity+self.end-self.count]<t-300:
@@ -1029,6 +1031,8 @@ class Dashboard(QtWidgets.QWidget):
         self.setpoint.setEnabled(bool(cv and live and not busy and not closed_authorized))
         if paused: return
         p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
+        retained=bool(r.get('retained_adc_mode'))
+        if retained: c=d=g='— (ADC removed)'
         if cv and not getattr(self, "cv_setpoint_configured", False):
             self.cv_setpoint_configured=True
             self.setpoint.setRange(0,65.53)
@@ -1049,14 +1053,14 @@ class Dashboard(QtWidgets.QWidget):
         # Nominal ratiometric ACS712-20A estimate, not calibrated current.
         amps=(r["acs_mv"]/supply-.5)*50 if isinstance(supply,(int,float)) and supply>0 else None
         acs_display=a+(chr(10)+f"{amps:+.2f} A (est.)" if amps is not None else chr(10)+"— A")
-        values=[p,c,d,g,acs_display,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open / passive' if r.get('test_kind') in ('cv_passive_load','cv_passive_transient') else 'CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+        values=[p,c,d,g,acs_display,'— (ADC removed)' if retained else f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open / passive' if r.get('test_kind') in ('cv_passive_load','cv_passive_transient') else 'CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')
         # CV_POS is inferred from the nominal 10k/2.2k PSU divider;
         # it is not an independently sampled ADC channel.
         cv_pos=r['psu_mv']*2.2/12.2 if cv and isinstance(r.get('psu_mv'),(int,float)) else None
-        neg=r.get('neg_mv') if cv else None
+        neg=r.get('neg_mv') if cv and not retained else None
         def mv(value):
             return f"{value/1000:.3f} V" if isinstance(value,(int,float)) else "—"
         diagnostic={
@@ -1064,7 +1068,7 @@ class Dashboard(QtWidgets.QWidget):
             "cv_neg":mv(neg),
             "cv_pos":mv(cv_pos),
             "cv_diff":f"{cv_pos-neg:+.1f} mV (estimated)" if cv_pos is not None and isinstance(neg,(int,float)) else "—",
-            "cv_cmd":mv(r.get('cmd_mv') if cv else None),
+            "cv_cmd":mv(r.get('cmd_mv') if cv and not retained else None),
             "cc_target":f"{r['cc_target_ma']} mA (echo only)" if r.get("cccv_dual") is True else "—",
             "cc_pwm":f"{r['cc_pwm_counts']}/4096 (nominal)" if r.get("cccv_dual") is True else "—",
         }

@@ -9,12 +9,12 @@ Status: schematic and offline netlist verified; **physical rewiring not performe
 | `V_CMD` -> U3 PA4 (SOIC14 pin 2) | R12 10k and MCU diagnostic stub | U1A output, R4, CV command and local feedback |
 | `ADJ_SENSE` -> U3 PA6 (pin 4) | R13 10k and MCU stub | PSU ADJ feedback, R3/R7/R8 |
 | `GATE` -> U3 PA1 (pin 11) | R14 10k and MCU stub | S72 gate drive, R5/R6/J3 |
-| ACS712 OUT -> U3 PA5 (pin 3) | R11 1k, C9 2.2u and the diagnostic connection | U4 ACS712 supply/current path and exposed `ACS_RAW` signal for the independent diagnostic probe |
-| `VS_PA7` -> U3 PA7 (pin 5) | MCU branch only | R10 10k / R15 2.2k divider, R23 and U1A CV feedback |
+| ACS712 OUT -> U3 PA5 (pin 3) | **Retained unchanged by later user decision**: R11 1k, C9 2.2u, ADC_I | U4 ACS712 and main MCU PA5 current feedback |
+| `VS_PA7` -> U3 PA7 (pin 5) | **Retained by later user decision** | R10 10k / R15 2.2k divider, R23, U1A CV feedback and main MCU PA7 |
 | `V_SET` -> U3 PA2 (pin 12) | MCU branch only | R21/R22/C10/R24 analog setpoint circuit |
 | `CV_NEG` -> U3 PA3 (pin 13) | MCU branch only | U1A inverting input, R24/R25/C12 compensation |
 
-The **control UART3**, UPDI, CV PWM, load gate driver, power supplies and protection remain unchanged. The retained MCU now has seven unused ADC pins shown as NC. The existing firmware and Qt monitor still expect the old telemetry: until software is adapted, their former ADC values are **not valid measurements** and must not be used for protection or decisions. Do not assume a powered-on old controller is ready for loaded tests solely because this schematic was edited.
+The **control UART3**, UPDI, CV PWM, load gate driver, power supplies and protection remain unchanged. The retained MCU now has five unused ADC pins shown as NC. The existing firmware and Qt monitor still expect the old telemetry: until software is adapted, their former ADC values are **not valid measurements** and must not be used for protection or decisions. Do not assume a powered-on old controller is ready for loaded tests solely because this schematic was edited.
 
 ## Independent diagnostic power block
 
@@ -24,4 +24,8 @@ The 0.5A PSU rating is **not** a permissible continuous 7805 output current with
 
 ## Offline validation
 
-`kicad-cli sch erc` returned **0 errors** for each edited schematic (existing CV-A2 off-grid/library warnings remain; new power schematic has off-grid warnings). Independent XML-netlist comparison checks 441 retained CV-A2 pin-pair relations, seven removed MCU ADC connections, regulator input, output and ground. Run `python3 tools/verify_cv_diag_removal.py /tmp/cv-a2-before.xml /tmp/cv-a2-after.xml /tmp/diag-power3.xml` with fresh before/after exports for regression. KiCad PDF plots exported and visually inspected. No hardware energization, load test, firmware upload or rewiring performed.
+`kicad-cli sch erc` returned **0 errors** for each edited schematic (existing CV-A2 off-grid/library warnings remain; new power schematic has off-grid warnings). Independent XML-netlist comparison checks 441 retained CV-A2 pin-pair relations, five removed MCU ADC connections, regulator input, output and ground. Run `python3 tools/verify_cv_diag_removal.py /tmp/cv-a2-before.xml /tmp/cv-a2-after.xml /tmp/diag-power3.xml` with fresh before/after exports for regression. KiCad PDF plots exported and visually inspected. No hardware energization, load test, firmware upload or rewiring performed.
+
+## Superseding correction: main ADC retains current and voltage (2026-12-28)
+
+The user's later decision overrides the initial removal: original R11=1k/C9=2.2u/ADC_I to main MCU PA5 **pin 3** is restored exactly, and VS_PA7 remains connected to main MCU PA7 **pin 5**. The independent module's J22/R82/C22/PA5 channel is removed. Independent diagnostic UART wire v3 samples VS_PA7 ten times per 14-slot cycle and four other fast inputs once; no independent ACS samples are claimed. Main controller firmware profile `cv-retained-adc` keeps PA5 and PA7 measurements and PWM/USART control, omits removed ADC pins and emits explicit marker `77` (the decoder marks removed channels unavailable). Old firmware must not be used after physically disconnecting its other ADC inputs. No physical flashing performed.

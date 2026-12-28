@@ -19,3 +19,7 @@ All independent connectors have their own GND return. Existing DUT GND available
 **Reuse-first result:** the original observer's conditioned nodes and actual component values are now directly traceable. The new diagnostic schematic still includes candidate RC paths; before physical assembly, compare each against the existing source impedance and sensitivity. This document is a wiring *map*, not authorization to connect or operate the live bench. The only unresolved alias is CC_SET; selecting the inverting amplifier input is a proposal, not a verified user requirement.
 
 Offline reproduction: `kicad-cli sch export netlist --format kicadxml -o /tmp/cccv.xml docs/rev.2/analog-cc-cv/CCCV-A2.kicad_sch && python3 tools/audit_independent_dut_taps.py /tmp/cccv.xml`.
+
+## A3 correction
+
+`ACS_RAW` is no longer an independent module input; main CV-A2 U3 PA5 pin3 continues to read the original R11/C9-filtered `ADC_I`. `VS_PA7` continues to feed main U3 PA7 pin5 **and** independent J21 in parallel. Historical J22 references are not current wiring instructions.

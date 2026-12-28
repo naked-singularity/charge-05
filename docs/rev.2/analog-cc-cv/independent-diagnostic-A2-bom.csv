@@ -7,12 +7,11 @@ C13,1,100nF (104),Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, volt
 C11,1,10uF,Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,"Verify value, voltage and package before assembly"
 C14,1,10uF 50V,Capacitor_THT:CP_Radial_D5.0mm_P2.00mm,"Verify value, voltage and package before assembly"
 R50,1,1k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
-"C21,C22,C25",3,1nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
+"C21,C25",2,1nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 "C2,C3,C23,C24",4,2.2nF,Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
 C12,1,330nF (334),Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm,"Verify value, voltage and package before assembly"
-"R13,R23,R33,R43,R81,R82,R83,R84,R85,R86",10,4.7k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
+"R13,R23,R33,R43,R81,R83,R84,R85,R86",9,4.7k,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
 "R64,R65",2,47k 1%,Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal,"Verify value, voltage and package before assembly"
-J22,1,ACS_RAW INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 J24,1,ADJ_SENSE INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip
 U1,1,ATtiny404-SS 5V,Package_SO:SOIC-14_3.9x8.7mm_P1.27mm,"Verify value, voltage and package before assembly"
 J14,1,AUX_0_24V INPUT,Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical,Use as header/wire terminal; not a chip

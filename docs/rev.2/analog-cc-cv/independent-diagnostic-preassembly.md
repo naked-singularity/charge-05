@@ -1,6 +1,6 @@
 # Independent Diagnostic A2 — комплект подготовки к монтажу
 
-**Статус:** офлайн-сборка/проверки выполнены; **физический монтаж, прошивка и подключение к работающему DUT не выполнялись**. Рабочая схема: `Independent-Diagnostic-A1.kicad_sch` (историческое имя файла), PDF `Independent-Diagnostic-A2-layout.pdf`; автогенератор `tools/generate_independent_diagnostic.py`. Ведомость элементов: `independent-diagnostic-A2-bom.csv`, генерируется из XML netlist скриптом `tools/independent_diag_bom.py`. KiCad 10.0.9.
+**Статус:** **A3 заменяет устаревшие J22/ACS и BOM ниже; используйте раздел A3 в конце документа.** Офлайн-сборка/проверки выполнены; **физический монтаж, прошивка и подключение к работающему DUT не выполнялись**. Рабочая схема: `Independent-Diagnostic-A1.kicad_sch` (историческое имя файла), PDF `Independent-Diagnostic-A2-layout.pdf`; автогенератор `tools/generate_independent_diagnostic.py`. Ведомость элементов: `independent-diagnostic-A2-bom.csv`, генерируется из XML netlist скриптом `tools/independent_diag_bom.py`. KiCad 10.0.9.
 
 ## Электрическая карта и назначение разъёмов
 
@@ -66,3 +66,7 @@ C11 = 10µF между независимыми 5V и GND; в KiCad указан
 ## 12V power update
 
 Independent module now uses a dedicated LM7805CV from 12V/0.5A SMPS, not an external regulated 5V supply. See [power and CV-A2 diagnostic migration](2026-12-28-cv-a2-diagnostics-removal-and-7805.md) for exact pin numbers, 330nF/100nF/10uF bypass, thermal limits and isolation cautions. The DUT actually assembled is **CV-A2**; diagnostic connector labels must follow physical CV-A2 nets, not presume CCCV-A2 CC_SET exists.
+
+## A3 correction — ACS712 stays on CV-A2
+
+Supersedes earlier J22 and six-fast-channel instructions above. **Do not populate J22, R82 or C22**; diagnostic U1 PA5 (SOIC14 pin 3) is NC. Main CV-A2 U3 PA5 (pin 3) retains the original ACS712 path R11=1k/C9=2.2u, and U3 PA7 (pin 5) retains VS_PA7 voltage sensing. Independent fast input connectors are **J21, J23, J24, J25, J26**. Wire v3 (0x03) sends 10 VS_PA7 samples plus V_CMD, ADJ_SENSE, GATE, VDD_MAIN once per 14 slots; legacy v2 remains readable. Actual fast VOUT sampling is nominal ~20ksps but with a 5-slot gap; no independent ACS current data. J5 accepts separate 12V/0.5A supply to LM7805CV; J3 supplies regulated 5V. Main CV-A2 controller firmware `cv-retained-adc` is the offline build candidate; no upload or hardware tests. See [superseding wiring decision](2026-12-28-cv-a2-diagnostics-removal-and-7805.md).

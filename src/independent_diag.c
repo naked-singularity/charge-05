@@ -1,5 +1,5 @@
 /* Charge-05 independent diagnostic: 28ksps aggregate, fixed 14-slot scan.
- * Wire v2: A5 5A 02 seq:u16 tick:u32 dropped:u16 adc[14]:u16 CRC16.
+ * Wire v3: A5 5A 03 seq:u16 tick:u32 dropped:u16 adc[14]:u16 CRC16.
  * Each 14-slot cycle is 500us nominal at 20MHz; slots are NOT simultaneous.
  * No physical ADC/baudwidth qualification; read-only measurements only.
  */
@@ -9,10 +9,10 @@
 #include <stdint.h>
 
 #define SLOTS 14u
-/* 5 VOUT, 5 ACS_RAW, 1 each CV_CMD, ADJ_SENSE, GATE, VDD_MAIN.
- * ADC MUXPOS corresponds to PA4/PA5/PA6/PA7/PA1/PA2 respectively.
+/* 10 VS_PA7, 1 each V_CMD, ADJ_SENSE, GATE, VDD_MAIN; ACS stays on DUT MCU.
+ * ADC MUXPOS corresponds to PA4/PA6/PA7/PA1/PA2 respectively.
  */
-static const uint8_t mux[SLOTS] = {4,5,4,5,4,5,4,5,4,5,6,7,1,2};
+static const uint8_t mux[SLOTS] = {4,4,4,4,4,4,4,4,4,4,6,7,1,2};
 static volatile uint16_t frames[2][SLOTS];
 static volatile uint8_t state[2] = {1,0}; /* 0 free, 1 filling, 2 ready, 3 sending */
 static volatile uint8_t active, index_slot, conversion_busy, conversion_index, cycle_bad;
@@ -98,7 +98,7 @@ int main(void) {
         uint32_t start = frame_start[b];
         uint16_t loss = frame_dropped[b];
         tx(0xa5); tx(0x5a); crc = 0xffff;
-        data(2); word(sequence++); dword(start); word(loss);
+        data(3); word(sequence++); dword(start); word(loss);
         for (uint8_t i=0; i<SLOTS; ++i) word(frames[b][i]);
         tx((uint8_t)crc); tx((uint8_t)(crc>>8));
         cli(); state[b] = 0; sei();

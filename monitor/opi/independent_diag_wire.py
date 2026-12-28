@@ -5,7 +5,8 @@ import struct
 SYNC = b"\xa5\x5a"
 HEADER = struct.Struct("<BBHIHB")
 MAX_COUNT = 32
-CYCLE_MUX = (4,5,4,5,4,5,4,5,4,5,6,7,1,2)
+CYCLE_MUX = (4,5,4,5,4,5,4,5,4,5,6,7,1,2)  # legacy v2
+CYCLE_MUX_V3 = (4,4,4,4,4,4,4,4,4,4,6,7,1,2)  # ACS stays on DUT MCU
 CYCLE_HEADER = struct.Struct("<BHIH")
 
 
@@ -57,8 +58,9 @@ class Decoder:
             del self.buffer[:pos]
             if len(self.buffer) < 3:
                 break
-            if self.buffer[2] == 2:
-                length = 2 + CYCLE_HEADER.size + 2 * len(CYCLE_MUX) + 2
+            if self.buffer[2] in (2, 3):
+                cycle_mux = CYCLE_MUX_V3 if self.buffer[2] == 3 else CYCLE_MUX
+                length = 2 + CYCLE_HEADER.size + 2 * len(cycle_mux) + 2
                 if len(self.buffer) < length:
                     break
                 version, seq, tick, dropped = CYCLE_HEADER.unpack_from(self.buffer, 2)
@@ -68,7 +70,7 @@ class Decoder:
                     self.crc_errors += 1
                     del self.buffer[0]
                     continue
-                values = struct.unpack_from('<'+'H'*len(CYCLE_MUX), self.buffer, 2+CYCLE_HEADER.size)
+                values = struct.unpack_from('<'+'H'*len(cycle_mux), self.buffer, 2+CYCLE_HEADER.size)
                 if any(value > 1023 for value in values):
                     self.invalid += 1
                     del self.buffer[:length]
@@ -76,7 +78,7 @@ class Decoder:
                 if self.last_sequence is not None:
                     self.gaps += (seq - self.last_sequence - 1) & 0xffff
                 self.last_sequence = seq
-                output.append(Cycle(seq, tick, dropped, tuple(zip(CYCLE_MUX, values))))
+                output.append(Cycle(seq, tick, dropped, tuple(zip(cycle_mux, values))))
                 del self.buffer[:length]
                 continue
             if len(self.buffer) < 2 + HEADER.size:

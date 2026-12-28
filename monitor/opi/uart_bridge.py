@@ -64,6 +64,12 @@ def make_observer_parser():
             raw, _, rest = pending.partition(b'\n')
             pending[:] = rest
             extra={}
+            retained_adc=False
+            if diag_mode() and raw.count(b',')==15 and raw.split(b',')[-2]==b'77':
+                retained_adc=True
+                retained_original=raw
+                parts=raw.split(b',')
+                raw=b','.join(parts[:-2]+parts[-1:])
             if diag_mode():
                 # Dual-PWM observer appends current echo/counts before CRC.
                 dual=raw.count(b',') in (16,36)
@@ -97,7 +103,7 @@ def make_observer_parser():
                     continue
                 body,check=raw.rsplit(b',',1)
                 crc=0
-                crc_body=(dual_original if dual else original if adc_extended else raw).rsplit(b',',1)[0]
+                crc_body=(retained_original if retained_adc else dual_original if dual else original if adc_extended else raw).rsplit(b',',1)[0]
                 for x in crc_body:
                     crc^=x
                     for _ in range(8):
@@ -135,8 +141,10 @@ def make_observer_parser():
                 if dual:
                     extra.update(cccv_dual=True,cc_target_ma=cc_echo,cc_pwm_counts=cc_counts)
                 if extended:
-                    extra.update(vset_mv=round(int(vs)*k),neg_mv=round(int(vn)*k),echo_mv=int(echo))
-                extra.update(cv_isolated=True,ref_adc=ref,pwm_counts=duty,vdd_mv=round(k*1024))
+                    extra.update(vset_mv=0 if retained_adc else round(int(vs)*k),
+                                 neg_mv=0 if retained_adc else round(int(vn)*k),echo_mv=int(echo))
+                extra.update(cv_isolated=True,ref_adc=ref,pwm_counts=duty,vdd_mv=round(k*1024),
+                             retained_adc_mode=retained_adc)
                 if adc_fields is not None:
                     m,low,high,total,*pairs=adc_fields
                     codes,ticks=pairs[::2],pairs[1::2]
