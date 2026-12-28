@@ -65,3 +65,9 @@ The actual DUT netlist contract is [independent-diagnostic-DUT-tap-map.md](indep
 ## Offline schematic verification and raw archive
 
 A2 KiCad CLI ERC: 0 errors / 0 warnings; XML netlist contract PASS for six fast channels, four ADS, UART2, UPDI and power. This is connectivity, not physical qualification. `python3 -m monitor.opi.independent_diag_archive capture.jsonl capture.zip` packages existing read-only JSONL into ZIP with original JSONL, raw CSV and metadata. It does not start acquisition or calibrate volts. Eleven host tests and AVR build PASS.
+
+## Layout-only KiCad A2 cleanup (2026-12-28)
+
+- `tools/generate_independent_diagnostic.py` now produces a single A2 landscape sheet (KiCad 10.0.9) with two functional input banks: six fast channels grouped at top, four ADS1015 channels below. Each J2x/J1x connector is wired directly through its series resistors and local RC branch; local divider-to-ground and filter-to-ground branches use visible T junctions. ATtiny404 is next to fast channels, ADS breakout next to slow channels, separate 5V decoupling/UPDI/UART pullup beside MCU, and Axon interface to the right. Only remote ADC, shared power and bus signals use net labels. Connector value captions are hidden to avoid collision with actual pin names; BOM values remain intact.
+- Independent before/after XML netlist check: **54 components, 48 nets, identical component values, footprints and (reference, pin) memberships**. KiCad ERC `--exit-code-violations`: **0 violations**. `tools/verify_independent_diagnostic_netlist.py`: **PASS**. PDF exported with KiCad and rendered/inspected for overlaps. See [A2 schematic PDF](Independent-Diagnostic-A2-layout.pdf). The editable source is `Independent-Diagnostic-A1.kicad_sch` (legacy filename).
+- This was **layout only**: input safety, accuracy, CC_SET alias and physical build status are unchanged. The user's unrelated local KiCad `.kicad_pro` changes were not modified or staged.

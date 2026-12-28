@@ -6,93 +6,129 @@ import sys
 U=lambda:str(uuid4()); root=U(); parts=[]; libs=[]
 project='Independent-Diagnostic-A1'
 def pinlib(name,pins):
- s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end 38.1 {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
+ s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_2" else 38.1} {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
  for num,n in pins:
   y=-5.08*int(num);s+=f'(pin passive line (at -5.08 {y} 0) (length 5.08) (name "{n}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))'
  libs.append(s+'))')
 def two(name):
  libs.append(f'(symbol "Diag:{name}" (pin_numbers (hide yes)) (pin_names (hide yes)) (in_bom yes) (on_board yes) (property "Reference" "R" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start -2.54 1.27) (end 2.54 -1.27) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1" (pin passive line (at -5.08 0 0) (length 2.54) (name "1" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin passive line (at 5.08 0 180) (length 2.54) (name "2" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))))')
 def sym(name,ref,x,y,value,fp,foot=True):
- parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {x} {y-4} 0) (effects (font (size 1.27 1.27)))) (property "Value" "{value}" (at {x} {y+4} 0) (effects (font (size 1.27 1.27)))) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
+ hide_value = ' (hide yes)' if name in ('Probe_2','Axon_Header_5','ADS_Module_10','Diag_5V_2','UPDI_2') else ''
+ parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {x} {y-4} 0) (effects (font (size 1.27 1.27)))) (property "Value" "{value}" (at {x} {y+4} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
 def wire(x1,y1,x2,y2):
  parts.append(f'(wire (pts (xy {x1} {y1}) (xy {x2} {y2})) (stroke (width 0) (type default)) (uuid "{U()}"))')
 def label(n,x,y):parts.append(f'(label "{n}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "{U()}"))')
 def connect(n,x,y,dx=-7.62):wire(x,y,round(x+dx,2),y);label(n,round(x+dx,2),y)
 def nc(x,y):parts.append(f'(no_connect (at {x} {y}) (uuid "{U()}"))')
+def junction(x,y):parts.append(f'(junction (at {x} {y}) (diameter 0) (color 0 0 0 0) (uuid "{U()}"))')
 def text(n,x,y):parts.append(f'(text "{n}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (justify left)) (uuid "{U()}"))')
 pinlib('ADS_Module_10',[(i,n) for i,n in enumerate(['V','G','SCL','SDA','ADDR','ALERT','A0','A1','A2','A3'],1)])
 pinlib('Axon_Header_5',[(i,n) for i,n in enumerate(['3V3','GND','I2C_SCL','I2C_SDA','UART2_RX'],1)])
 pinlib('ATtiny404_SOIC14',[(i,n) for i,n in enumerate(['VCC','PA4','PA5','PA6','PA7','PB3','PB2_TX','PB1','PB0','PA0_UPDI','PA1_AIN1','PA2_AIN2','PA3','GND'],1)])
-pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIGNAL'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor')
+pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIG'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor')
 fp2='Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal';fpc='Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm';fpj=lambda n:f'Connector_PinHeader_2.54mm:PinHeader_1x{n:02d}_P2.54mm_Vertical'
-# ADS board and Axon physical interface; module pullups measured 10k to V.
-sym('ADS_Module_10','J2',165.1,27.94,'HW-ADS1015 breakout OFFBOARD',fpj(10))
-for i,n in enumerate(['3V3','GND','SCL','SDA','GND',None,'ADS0','ADS1','ADS2','ADS3'],1):
- x,y=160.02,round(27.94+5.08*i,2)
- if n is None:nc(x,y)
- else:connect(n,x,y)
-sym('Axon_Header_5','J1',55.88,27.94,'AXON HEADER VERIFY PINS',fpj(5))
-for i,n in enumerate(['3V3','GND','SCL','SDA','UART2_RX'],1):connect(n,50.8,round(27.94+5.08*i,2))
-text('ADS module: onboard 10k SDA/SCL pullups confirmed. NO EXTERNAL I2C PULLUPS.',100.33,17.78)
-text('ADDR grounded => 0x48; module IC identity not electrically verified.',100.33,22.86)
-# ADS1015 slow observation: V_SET, CV_NEG, CC_SET 0..3.3V; reserve 0..24V.
-# Do not connect to unknown transient nodes or live bench until rail and injection limits are qualified.
-for ch in range(4):
- y=round(100.33+ch*38.1,2); n=ch+1
- signal=['V_SET','CV_NEG','CC_SET','AUX_0_24V'][ch]
- sym('Probe_2',f'J{10+n}',33.02,round(y-5.08,2),signal+' INPUT',fpj(2))
- connect(signal,27.94,y);connect('GND',27.94,round(y+5.08,2))
- sym('Resistor',f'R{n}1',69.85,y,'0R' if ch<3 else '100k 1%',fp2)
- connect(signal,64.77,y);connect(f'DIV{ch}',74.93,y,7.62)
- sym('Resistor',f'R{n}2',101.6,round(y+10.16,2),'DNP' if ch<3 else '10k 1%',fp2)
- if ch==3:
-  connect(f'DIV{ch}',96.52,round(y+10.16,2));connect('GND',106.68,round(y+10.16,2),7.62)
- else:
-  nc(96.52,round(y+10.16,2));nc(106.68,round(y+10.16,2))
- sym('Resistor',f'R{n}3',130.81,y,'4.7k',fp2)
- connect(f'DIV{ch}',125.73,y);connect(f'ADS{ch}',135.89,y,7.62)
- sym('Capacitor',f'C{n}',161.29,round(y+10.16,2),'1nF',fpc)
- connect(f'ADS{ch}',156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
- text(f'ADS{ch} {signal}: '+('direct 0..3.3V ONLY' if ch<3 else '100k/10k 0..24V ONLY'),191.77,round(y+3,2))
-# MCU separate diagnostic power and UART2 TX open drain; all six fast inputs provisioned.
-sym('ATtiny404_SOIC14','U1',53.34,264.16,'ATtiny404-SS 5V', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
-for i,n in enumerate(['5V','FAST_VS_PA7','FAST_ACS_RAW','FAST_V_CMD','FAST_ADJ_SENSE',None,'UART2_RX',None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
- x,y=48.26,round(264.16+5.08*i,2)
- if n is None:nc(x,y)
- else:connect(n,x,y)
-sym('Diag_5V_2','J3',118.11,264.16,'EXTERNAL REGULATED 5V',fpj(2))
-connect('5V',113.03,269.24);connect('GND',113.03,274.32)
-sym('UPDI_2','J4',118.11,289.56,'UPDI programming',fpj(2))
-connect('UPDI',113.03,294.64);connect('GND',113.03,299.72)
-sym('Capacitor','C10',168.91,274.32,'100nF',fpc)
-connect('5V',163.83,274.32);connect('GND',173.99,274.32,7.62)
-sym('Capacitor','C11',168.91,292.1,'10uF',fpc)
-connect('5V',163.83,292.1);connect('GND',173.99,292.1,7.62)
-# Open-drain TX: MCU sinks only; R50 pulls the shared TX/RX net to Axon 3V3.
-# R50=1k => 3.3mA low-state sink; qualify rise time at 1Mbaud on actual cable.
-sym('Resistor','R50',229.87,274.32,'1k',fp2)
-connect('3V3',224.79,274.32);connect('UART2_RX',234.95,274.32,7.62)
-text('UART PB2 open drain, 1k pullup to Axon 3V3; verify 1Mbaud edges.',192.0,307.34)
-# Six dedicated fast input connectors and RC front ends; no shared ADC/ADS nets.
-for i,(name,pin,div) in enumerate([('VS_PA7',4,False),('ACS_RAW',5,False),('V_CMD',6,False),('ADJ_SENSE',7,True),('GATE',1,True),('VDD_MAIN',2,False)]):
- y=round(360.68+i*35.56,2); n=i+1
- sym('Probe_2',f'J{20+n}',33.02,round(y-5.08,2),name+' INPUT',fpj(2))
- connect(name,27.94,y);connect('GND',27.94,round(y+5.08,2))
- sym('Resistor',f'R{60+n}',69.85,y,'47k 1%' if div else '0R',fp2)
- connect(name,64.77,y);connect('FAST_PRE'+str(i),74.93,y,7.62)
- if div:
-  sym('Resistor',f'R{70+n}',101.6,round(y+10.16,2),'10k 1%',fp2)
-  connect('FAST_PRE'+str(i),96.52,round(y+10.16,2));connect('GND',106.68,round(y+10.16,2),7.62)
- sym('Resistor',f'R{80+n}',130.81,y,'4.7k',fp2)
- connect('FAST_PRE'+str(i),125.73,y);connect('FAST_'+name,135.89,y,7.62)
- sym('Capacitor',f'C{20+n}',161.29,round(y+10.16,2),'1nF',fpc)
- connect('FAST_'+name,156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
- text(f'FAST {name}: '+('47k/10k 0..20V nominal' if div else '0R link 0..5V nominal')+'; NO CLAMP',191.77,round(y+3,2))
-text('Fast ADC: PA4=VS_PA7 (VOUT), PA5=ACS, PA6=V_CMD, PA7=ADJ, PA1=GATE, PA2=VDD.',18.0,340.0)
-text('Dedicated DUT connectors J21..J26. Shared GND is NOT galvanic isolation.',18.0,346.0)
-body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A1") (title_block (title "Charge-05 independent diagnostic: Charge-05 signals + ADS1015 + ATtiny404 + UART2") (rev "A2 - OFFLINE CANDIDATE")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
-out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/Independent-Diagnostic-A1.kicad_sch';out.write_text(body);print(out)
 
+# Layout v3: functional columns, explicit local signal paths, remote labels only
+# at block boundaries. All coordinates on the 1.27 mm KiCad grid.
+# Sheet A2 landscape 594 x 420 mm, separated fast and slow lanes.
+def local_label(name,x,y):
+    label(name,x,y)
+
+def line(x1,y1,x2,y2):
+    wire(round(x1,2),round(y1,2),round(x2,2),round(y2,2))
+
+def branch(x,y,side_x,side_y):
+    line(x,y,x,side_y)
+    line(x,side_y,side_x,side_y)
+    junction(x,y)
+
+def probe(ref,name,y,first_ref,div_ref,series_ref,cap_ref,div,value):
+    # Input connector -> first resistor -> optional divider -> series R -> ADC.
+    # Local path is continuous; only the far ADC pin uses a remote label.
+    cy=round(y+5.08,2)
+    sym('Probe_2',ref,50.8,y,name+' INPUT',fpj(2))
+    line(45.72,cy,92.71,cy)
+    local_label(name,81.28,cy)
+    sym('Resistor',first_ref,97.79,cy,'47k 1%' if div and name!='AUX_0_24V' else ('100k 1%' if div else '0R'),fp2)
+    line(102.87,cy,142.24,cy)
+    local_label('FAST_PRE'+str(int(ref[1:])-21) if ref.startswith('J2') else 'DIV'+str(int(ref[1:])-11),142.24,cy)
+    if div:
+        # A T-junction from the real divider node to its ground leg.
+        ry=round(cy+12.7,2)
+        branch(129.54,cy,142.24,ry)
+        sym('Resistor',div_ref,147.32,ry,'10k 1%',fp2)
+        line(152.4,ry,161.29,ry)
+        local_label('GND',161.29,ry)
+    line(142.24,cy,173.99,cy)
+    sym('Resistor',series_ref,179.07,cy,'4.7k',fp2)
+    line(184.15,cy,241.3,cy)
+    ry=round(cy+12.7,2)
+    branch(215.9,cy,226.06,ry)
+    sym('Capacitor',cap_ref,231.14,ry,'1nF',fpc)
+    line(236.22,ry,245.11,ry)
+    local_label('GND',245.11,ry)
+    local_label('FAST_'+name if ref.startswith('J2') else 'ADS'+str(int(ref[1:])-11),241.3,cy)
+    # The return is intentionally local to the input connector.
+    line(45.72,round(y+10.16,2),53.34,round(y+10.16,2))
+    local_label('GND',53.34,round(y+10.16,2))
+
+text('FAST ACQUISITION  |  SIX DUT INPUTS -> ATtiny404 ADC',35.56,38.1)
+text('Input and filter chains are local; remote labels only at ADC pins.',35.56,45.72)
+fast=[('VS_PA7',False),('ACS_RAW',False),('V_CMD',False),('ADJ_SENSE',True),('GATE',True),('VDD_MAIN',False)]
+for i,(name,div) in enumerate(fast):
+    n=i+1
+    probe(f'J{20+n}',name,round(55.88+i*30.48,2),f'R{60+n}',f'R{70+n}',f'R{80+n}',f'C{20+n}',div,'')
+
+# Microcontroller sits immediately right of the fast measurement paths.
+sym('ATtiny404_SOIC14','U1',322.58,66.04,'ATtiny404-SS 5V','Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
+for i,n in enumerate(['5V','FAST_VS_PA7','FAST_ACS_RAW','FAST_V_CMD','FAST_ADJ_SENSE',None,'UART2_RX',None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
+    x,y=317.5,round(66.04+5.08*i,2)
+    if n is None:nc(x,y)
+    else:connect(n,x,y)
+text('ATtiny404: pin numbers shown in SOIC-14 symbol',298.45,53.34)
+# Power, decoupling, UPDI, UART remain near the MCU, not on an unrelated row.
+sym('Diag_5V_2','J3',426.72,58.42,'EXTERNAL REGULATED 5V',fpj(2))
+connect('5V',421.64,63.5);connect('GND',421.64,68.58)
+sym('Capacitor','C10',480.06,63.5,'100nF',fpc)
+connect('5V',474.98,63.5);connect('GND',485.14,63.5,7.62)
+sym('Capacitor','C11',480.06,86.36,'10uF',fpc)
+connect('5V',474.98,86.36);connect('GND',485.14,86.36,7.62)
+sym('UPDI_2','J4',426.72,106.68,'UPDI programming',fpj(2))
+connect('UPDI',421.64,111.76);connect('GND',421.64,116.84)
+sym('Resistor','R50',480.06,142.24,'1k',fp2)
+connect('3V3',474.98,142.24);connect('UART2_RX',485.14,142.24,7.62)
+text('PB2 pin7 OD TX; 3V3 pull-up; UART2 RX on Axon',406.4,157.48)
+
+text('SLOW ACQUISITION  |  FOUR DUT INPUTS -> ADS1015',35.56,249.0)
+slow=[('V_SET',False),('CV_NEG',False),('CC_SET',False),('AUX_0_24V',True)]
+for i,(name,div) in enumerate(slow):
+    n=i+1
+    probe(f'J{10+n}',name,round(264.16+i*38.1,2),f'R{n}1',f'R{n}2',f'R{n}3',f'C{n}',div,'')
+    if not div:
+        # DNP divider footprints exist in the baseline as explicit disconnected parts.
+        sym('Resistor',f'R{n}2',147.32,round(264.16+i*38.1+30.48,2),'DNP',fp2)
+        nc(142.24,round(264.16+i*38.1+30.48,2))
+        nc(152.4,round(264.16+i*38.1+30.48,2))
+
+sym('ADS_Module_10','J2',322.58,264.16,'HW-ADS1015 breakout OFFBOARD',fpj(10))
+for i,n in enumerate(['3V3','GND','SCL','SDA','GND',None,'ADS0','ADS1','ADS2','ADS3'],1):
+    x,y=317.5,round(264.16+5.08*i,2)
+    if n is None:nc(x,y)
+    else:connect(n,x,y)
+text('ADS1015: module pullups on SCL/SDA; ADDR=GND',299.72,327.66)
+
+text('AXON INTERFACE  |  UART2 + I2C0 (NO UART3 CHANGES)',400.05,175.26)
+sym('Axon_Header_5','J1',455.93,187.96,'AXON HEADER VERIFY PINS',fpj(5))
+for i,n in enumerate(['3V3','GND','SCL','SDA','UART2_RX'],1):connect(n,450.85,round(187.96+5.08*i,2))
+text('J1 physical Axon pins: 1, 6, 5, 3, 11',400.05,238.76)
+text('Power domains: diagnostic MCU 5V; ADS and Axon 3V3',400.05,250.19)
+text('Shared GND is NOT galvanic isolation.',400.05,261.62)
+text('CC_SET is a provisional alias; verify physical CC node before wiring.',400.05,273.05)
+text('AUX_0_24V: provisional divider, do not attach unqualified signals.',400.05,284.48)
+text('REV A2 | LAYOUT ONLY | KEEP DUT DISCONNECTED UNTIL QUALIFIED',400.05,295.91)
+body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "Charge-05 independent diagnostic: direct local input chains") (rev "A2 - LAYOUT REVIEW")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
+out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/Independent-Diagnostic-A1.kicad_sch';out.write_text(body)
 libpath=out.parent / 'Diag.kicad_sym'
 libpath.write_text('(kicad_symbol_lib (version 20231120) (generator "kicad_symbol_editor") ' + ' '.join(libs).replace('(symbol "Diag:', '(symbol "') + ')\n')
 (out.parent / 'sym-lib-table').write_text('(sym_lib_table (lib (name "Diag")(type "KiCad")(uri "${KIPRJMOD}/Diag.kicad_sym")(options "")(descr "Independent diagnostic local symbols")))\n')
+print(out)
