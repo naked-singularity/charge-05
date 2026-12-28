@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Generate Charge-05-specific independent diagnostic wiring and analog front ends."""
 from pathlib import Path
-from uuid import uuid4
+from uuid import uuid5, NAMESPACE_URL
 import sys
-U=lambda:str(uuid4()); root=U(); parts=[]; libs=[]
-project='Independent-Diagnostic-A1'
+_uid=0
+def U():
+ global _uid
+ _uid+=1
+ return str(uuid5(NAMESPACE_URL, f"charge-05/reticul-A1/{_uid}"))
+root=U(); parts=[]; libs=[]
+project='reticul-A1'
 def pinlib(name,pins):
  s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_2" else 38.1} {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
  for num,n in pins:
@@ -13,8 +18,9 @@ def pinlib(name,pins):
 def two(name):
  libs.append(f'(symbol "Diag:{name}" (pin_numbers (hide yes)) (pin_names (hide yes)) (in_bom yes) (on_board yes) (property "Reference" "R" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start -2.54 1.27) (end 2.54 -1.27) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1" (pin passive line (at -5.08 0 0) (length 2.54) (name "1" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin passive line (at 5.08 0 180) (length 2.54) (name "2" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))))')
 def sym(name,ref,x,y,value,fp,foot=True):
- hide_value = ' (hide yes)' if name in ('Probe_2','Axon_Header_5','ADS_Module_10','Diag_5V_2','Diag_12V_2','UPDI_2') else ''
- parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {x} {y-4} 0) (effects (font (size 1.27 1.27)))) (property "Value" "{value}" (at {x} {y+4} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
+ hide_ref = ' (hide yes)' if name == 'Power_Source' else ''
+ hide_value = ' (hide yes)' if name in ('Probe_2','Axon_Header_5','ADS_Module_10','Diag_5V_2','Diag_12V_2','UPDI_2','Power_Source') else ''
+ parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {x} {y-4} 0) (effects (font (size 1.27 1.27)){hide_ref})) (property "Value" "{value}" (at {x} {y+4} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
 def wire(x1,y1,x2,y2):
  parts.append(f'(wire (pts (xy {x1} {y1}) (xy {x2} {y2})) (stroke (width 0) (type default)) (uuid "{U()}"))')
 def label(n,x,y):parts.append(f'(label "{n}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "{U()}"))')
@@ -28,7 +34,7 @@ pinlib('ATtiny404_SOIC14',[(i,n) for i,n in enumerate(['VCC','PA4','PA5','PA6','
 pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Diag_12V_2',[(1,'12V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIG'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor')
 # Regulator pin mapping is the physical L7805CV TO-220 front-view IN/GND/OUT.
 libs.append('(symbol "Diag:LM7805CV" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "U" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "LM7805CV" (at 0 -6.35 0) (effects (font (size 1.27 1.27)))) (symbol "LM7805CV_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "LM7805CV_1_1" (pin power_in line (at -10.16 0 0) (length 3.81) (name "IN" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin power_in line (at 0 -10.16 90) (length 6.35) (name "GND" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27))))) (pin power_out line (at 10.16 0 180) (length 3.81) (name "OUT" (effects (font (size 1.27 1.27)))) (number "3" (effects (font (size 1.27 1.27)))))))')
-libs.append('(symbol "Diag:Power_Source" (in_bom no) (on_board no) (property "Reference" "#FLG" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "PWR_FLAG" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "Power_Source_0_1" (polyline (pts (xy -1.27 1.27) (xy 0 2.54) (xy 1.27 1.27)) (stroke (width 0.254) (type default)) (fill (type none)))) (symbol "Power_Source_1_1" (pin power_out line (at 0 0 90) (length 0) (name "PWR_FLAG" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))))')
+libs.append('(symbol "Diag:Power_Source" (pin_names (hide yes)) (in_bom no) (on_board no) (property "Reference" "#FLG" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "PWR_FLAG" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "Power_Source_0_1" (polyline (pts (xy -1.27 1.27) (xy 0 2.54) (xy 1.27 1.27)) (stroke (width 0.254) (type default)) (fill (type none)))) (symbol "Power_Source_1_1" (pin power_out line (at 0 0 90) (length 0) (name "PWR_FLAG" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))))')
 fp2='Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal';fpc='Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm';fpc_bulk='Capacitor_THT:CP_Radial_D5.0mm_P2.00mm';fpj=lambda n:f'Connector_PinHeader_2.54mm:PinHeader_1x{n:02d}_P2.54mm_Vertical'
 
 # Layout v3: functional columns, explicit local signal paths, remote labels only
@@ -95,7 +101,7 @@ for i,n in enumerate([None,'FAST_VS_PA7',None,'FAST_V_CMD','FAST_ADJ_SENSE',None
     if n is None:
         if i not in (1,7):nc(x,y)
     else:connect(n,x,y)
-text('PA5 NC: ACS712 remains on main CV-A2',365.76,55.88)
+text('PA5 NC: ACS712 remains on CV-A2',365.76,40.64)
 # Keep both supply capacitors directly on a common local 5V/GND pair
 # beside U1; connect the 5V branch directly to U1 VCC (pin 1).
 # The GND rail remains a shared power label at U1 pin14, not a remote
@@ -115,44 +121,46 @@ line(288.29,60.96,298.45,60.96)
 line(298.45,48.26,298.45,60.96)
 junction(298.45,60.96)
 local_label('GND',298.45,60.96)
-text('C11 +5V LEFT / GND RIGHT',262.89,33.02)
+text('C11: +5V left, GND right',262.89,27.94)
 # LM7805CV power group: snap all electrical pins and wires to 1.27mm grid.
-text('POWER: 12V SMPS -> LM7805CV -> 5V', 401.32, 289.56)
-sym('Diag_12V_2', 'J5', 426.72, 311.15, 'EXTERNAL 12V DC / 0.5A', fpj(2))
-sym('LM7805CV', 'U2', 477.52, 350.52, 'LM7805CV', 'Package_TO_SOT_THT:TO-220-3_Vertical')
-connect('12V_DIAG', 421.64, 316.23)
-connect('GND', 421.64, 321.31)
-line(450.85, 350.52, 467.36, 350.52)
-local_label('12V_DIAG', 450.85, 350.52)
-sym('Power_Source', '#FLG1', 450.85, 350.52, 'PWR_FLAG', '')
-sym('Capacitor', 'C12', 450.85, 367.03, '330nF (334)', fpc)
-sym('Capacitor', 'C14', 450.85, 379.73, '10uF 50V', fpc_bulk)
-line(445.77, 367.03, 440.69, 367.03)
-line(440.69, 367.03, 440.69, 350.52)
-line(440.69, 350.52, 450.85, 350.52)
-line(445.77, 379.73, 440.69, 379.73)
-line(440.69, 367.03, 440.69, 379.73)
-line(455.93, 367.03, 463.55, 367.03)
-line(455.93, 379.73, 463.55, 379.73)
-line(463.55, 367.03, 463.55, 379.73)
-local_label('GND', 463.55, 379.73)
-sym('Capacitor', 'C13', 510.54, 367.03, '100nF (104)', fpc)
-line(487.68, 350.52, 500.38, 350.52)
-line(500.38, 350.52, 510.54, 350.52)
-junction(500.38, 350.52)
-line(505.46, 367.03, 500.38, 367.03)
-line(500.38, 367.03, 500.38, 350.52)
-line(515.62, 367.03, 523.24, 367.03)
-local_label('GND', 523.24, 367.03)
-line(477.52, 360.68, 477.52, 367.03)
-local_label('GND', 477.52, 367.03)
-sym('Power_Source', '#FLG2', 477.52, 367.03, 'PWR_FLAG', '')
-local_label('5V', 510.54, 350.52)
-sym('Diag_5V_2', 'J3', 535.94, 345.44, 'REGULATED 5V OUT', fpj(2))
-line(510.54, 350.52, 530.86, 350.52)
-line(530.86, 355.6, 530.86, 367.03)
-local_label('GND', 530.86, 367.03)
-text('LM7805CV heat: P=7V x load current', 401.32, 332.74)
+text('POWER: 12V SMPS -> LM7805CV -> 5V', 401.32, 281.94)
+sym('Diag_12V_2', 'J5', 426.72, 290.83, 'EXTERNAL 12V DC / 0.5A', fpj(2))
+sym('LM7805CV', 'U2', 477.52, 330.2, 'LM7805CV', 'Package_TO_SOT_THT:TO-220-3_Vertical')
+connect('12V_DIAG', 421.64, 295.91)
+connect('GND', 421.64, 300.99)
+line(450.85, 330.2, 467.36, 330.2)
+local_label('12V_DIAG', 450.85, 330.2)
+sym('Power_Source', '#FLG1', 426.72, 323.85, 'PWR_FLAG', '')
+connect('12V_DIAG', 426.72, 323.85)
+sym('Capacitor', 'C12', 450.85, 346.71, '330nF (334)', fpc)
+sym('Capacitor', 'C14', 450.85, 359.41, '10uF 50V', fpc_bulk)
+line(445.77, 346.71, 440.69, 346.71)
+line(440.69, 346.71, 440.69, 330.2)
+line(440.69, 330.2, 450.85, 330.2)
+line(445.77, 359.41, 440.69, 359.41)
+line(440.69, 346.71, 440.69, 359.41)
+line(455.93, 346.71, 463.55, 346.71)
+line(455.93, 359.41, 463.55, 359.41)
+line(463.55, 346.71, 463.55, 359.41)
+local_label('GND', 463.55, 359.41)
+sym('Capacitor', 'C13', 510.54, 346.71, '100nF (104)', fpc)
+line(487.68, 330.2, 500.38, 330.2)
+line(500.38, 330.2, 510.54, 330.2)
+junction(500.38, 330.2)
+line(505.46, 346.71, 500.38, 346.71)
+line(500.38, 346.71, 500.38, 330.2)
+line(515.62, 346.71, 523.24, 346.71)
+local_label('GND', 523.24, 346.71)
+line(477.52, 340.36, 477.52, 346.71)
+local_label('GND', 477.52, 346.71)
+sym('Power_Source', '#FLG2', 520.7, 312.42, 'PWR_FLAG', '')
+connect('GND', 520.7, 312.42)
+local_label('5V', 510.54, 330.2)
+sym('Diag_5V_2', 'J3', 535.94, 325.12, 'REGULATED 5V OUT', fpj(2))
+line(510.54, 330.2, 530.86, 330.2)
+line(530.86, 335.28, 530.86, 346.71)
+local_label('GND', 530.86, 346.71)
+text('LM7805CV heat: P=7V x load current', 401.32, 312.42)
 sym('UPDI_2','J4',426.72,106.68,'UPDI programming',fpj(2))
 connect('UPDI',421.64,111.76);connect('GND',421.64,116.84)
 # PB2 pin 7 = x317.5/y101.6. Direct wire to R50 instead of labels on both ends.
@@ -161,7 +169,7 @@ line(290.83,101.6,317.5,101.6)
 local_label('UART2_RX',307.34,101.6)
 line(280.67,101.6,269.24,101.6)
 local_label('3V3',269.24,101.6)
-text('PB2 pin7 OD TX; R50 to Axon 3V3',370.84,157.48)
+text('PB2 pin7 OD TX; R50 to Axon 3V3',370.84,160.02)
 
 text('SLOW ACQUISITION  |  FOUR DUT INPUTS -> ADS1015',35.56,249.0)
 slow=[('V_SET',False),('CV_NEG',False),('CC_SET',False),('AUX_0_24V',True)]
@@ -184,9 +192,9 @@ text('Power domains: MCU 5V; ADS and Axon 3V3',400.05,236.22)
 text('Shared GND is NOT galvanic isolation.',400.05,246.38)
 text('CC_SET is provisional; verify DUT node.',400.05,256.54)
 text('AUX_0_24V: provisional; do not attach unqualified signals.',400.05,266.7)
-text('REV A3 | OFFLINE CANDIDATE | KEEP DUT DISCONNECTED',400.05,276.86)
-body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "Charge-05 independent diagnostic: direct local input chains") (rev "A3 - RETAINED ADC")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
-out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/Independent-Diagnostic-A1.kicad_sch';out.write_text(body)
+text('reticul-A1 | PILOT BUILD: VERIFY BEFORE POWER',400.05,276.86)
+body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "reticul-A1 | Charge-05 independent diagnostics") (rev "A3 - RETAINED ADC")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
+out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/reticul-A1.kicad_sch';out.write_text(body)
 libpath=out.parent / 'Diag.kicad_sym'
 libpath.write_text('(kicad_symbol_lib (version 20231120) (generator "kicad_symbol_editor") ' + ' '.join(libs).replace('(symbol "Diag:', '(symbol "') + ')\n')
 (out.parent / 'sym-lib-table').write_text('(sym_lib_table (lib (name "Diag")(type "KiCad")(uri "${KIPRJMOD}/Diag.kicad_sym")(options "")(descr "Independent diagnostic local symbols")))\n')

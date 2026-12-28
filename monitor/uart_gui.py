@@ -325,7 +325,7 @@ class Dashboard(QtWidgets.QWidget):
         self.tests_menu=self.menu_bar.addMenu("Tests")
         self.settings_menu=self.menu_bar.addMenu("Settings")
         self.diagnostic_scope=None
-        self.diagnostic_action=self.settings_menu.addAction("Diagnostic scope")
+        self.diagnostic_action=self.settings_menu.addAction("reticul scope")
         self.diagnostic_action.triggered.connect(self.open_diagnostic_scope)
         for menu in (self.session_menu,self.tests_menu,self.settings_menu):
             menu.setToolTipsVisible(True)

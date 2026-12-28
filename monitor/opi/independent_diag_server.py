@@ -1,4 +1,4 @@
-"""Opt-in read-only diagnostic feed; UART2 and ADS1015 are independent sources.
+"""Opt-in reticul read-only diagnostic feed; UART2 and ADS1015 are independent sources.
 
 Run on Axon only after approved wiring/overlay validation. SSH forward port 8766.
 Never opens UART3 or sends control commands to Charge-05.

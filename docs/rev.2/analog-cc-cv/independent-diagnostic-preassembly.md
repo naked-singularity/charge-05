@@ -1,6 +1,6 @@
 # Independent Diagnostic A2 — комплект подготовки к монтажу
 
-**Статус:** **A3 заменяет устаревшие J22/ACS и BOM ниже; используйте раздел A3 в конце документа.** Офлайн-сборка/проверки выполнены; **физический монтаж, прошивка и подключение к работающему DUT не выполнялись**. Рабочая схема: `Independent-Diagnostic-A1.kicad_sch` (историческое имя файла), PDF `Independent-Diagnostic-A2-layout.pdf`; автогенератор `tools/generate_independent_diagnostic.py`. Ведомость элементов: `independent-diagnostic-A2-bom.csv`, генерируется из XML netlist скриптом `tools/independent_diag_bom.py`. KiCad 10.0.9.
+**Статус:** **A3 заменяет устаревшие J22/ACS и BOM ниже; используйте раздел A3 в конце документа.** Офлайн-сборка/проверки выполнены; **физический монтаж, прошивка и подключение к работающему DUT не выполнялись**. Рабочая схема: `reticul-A1.kicad_sch` (историческое имя файла), PDF `reticul-A1.pdf`; автогенератор `tools/generate_independent_diagnostic.py`. Ведомость элементов: `reticul-A1-bom.csv`, генерируется из XML netlist скриптом `tools/independent_diag_bom.py`. KiCad 10.0.9.
 
 ## Электрическая карта и назначение разъёмов
 

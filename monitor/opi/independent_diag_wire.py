@@ -1,4 +1,4 @@
-"""Independent diagnostic UART v1 and 14-slot v2 cycle decoder."""
+"""reticul UART v1 legacy and 14-slot v2/v3 cycle decoder."""
 from dataclasses import dataclass
 import struct
 

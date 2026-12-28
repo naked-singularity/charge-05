@@ -1,6 +1,6 @@
 # CV-A2 diagnostic migration and independent 12V -> 5V supply
 
-Status: schematic and offline netlist verified; **physical rewiring not performed**. The existing physical bench still has the old diagnostic connections until the operator removes them. Source of truth: `CV-A2.kicad_sch` (the actually assembled CV-only bench), not CCCV-A2. The new power block is in `Independent-Diagnostic-A1.kicad_sch`.
+Status: schematic and offline netlist verified; **physical rewiring not performed**. The existing physical bench still has the old diagnostic connections until the operator removes them. Source of truth: `CV-A2.kicad_sch` (the actually assembled CV-only bench), not CCCV-A2. The new power block is in `reticul-A1.kicad_sch`.
 
 ## Removed from CV-A2
 

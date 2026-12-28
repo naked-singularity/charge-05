@@ -1,6 +1,6 @@
 # Independent-Diagnostic-A2 — Charge-05-specific module, implementation checkpoint
 
-Status: **A3 supersedes earlier A2 wiring tables below**; offline engineering candidate, not approved for live DUT wiring or flashing**. This document supersedes the generic IN0..IN3 concept in `independent-diagnostic-A1-design.md`. The generated KiCad filename remains `Independent-Diagnostic-A1.kicad_sch` for compatibility; its title/revision identifies A2. Source of truth: `tools/generate_independent_diagnostic.py`. See [complete plan](independent-diagnostic-implementation-plan.md).
+Status: **A3 supersedes earlier A2 wiring tables below**; offline engineering candidate, not approved for live DUT wiring or flashing**. This document supersedes the generic IN0..IN3 concept in `independent-diagnostic-A1-design.md`. The generated KiCad filename remains `reticul-A1.kicad_sch` for compatibility; its title/revision identifies A2. Source of truth: `tools/generate_independent_diagnostic.py`. See [complete plan](independent-diagnostic-implementation-plan.md).
 
 ## Physical diagnostic inputs
 
@@ -69,7 +69,7 @@ A2 KiCad CLI ERC: 0 errors / 0 warnings; XML netlist contract PASS for six fast 
 ## Layout-only KiCad A2 cleanup (2026-12-28)
 
 - `tools/generate_independent_diagnostic.py` now produces a single A2 landscape sheet (KiCad 10.0.9) with two functional input banks: six fast channels grouped at top, four ADS1015 channels below. Each J2x/J1x connector is wired directly through its series resistors and local RC branch; local divider-to-ground and filter-to-ground branches use visible T junctions. ATtiny404 is next to fast channels, ADS breakout next to slow channels, separate 5V decoupling/UPDI/UART pullup beside MCU, and Axon interface to the right. Only remote ADC, shared power and bus signals use net labels. Connector value captions are hidden to avoid collision with actual pin names; BOM values remain intact.
-- Independent before/after XML netlist check: **54 components, 48 nets, identical component values, footprints and (reference, pin) memberships**. KiCad ERC `--exit-code-violations`: **0 violations**. `tools/verify_independent_diagnostic_netlist.py`: **PASS**. PDF exported with KiCad and rendered/inspected for overlaps. See [A2 schematic PDF](Independent-Diagnostic-A2-layout.pdf). The editable source is `Independent-Diagnostic-A1.kicad_sch` (legacy filename).
+- Independent before/after XML netlist check: **54 components, 48 nets, identical component values, footprints and (reference, pin) memberships**. KiCad ERC `--exit-code-violations`: **0 violations**. `tools/verify_independent_diagnostic_netlist.py`: **PASS**. PDF exported with KiCad and rendered/inspected for overlaps. See [A2 schematic PDF](reticul-A1.pdf). The editable source is `reticul-A1.kicad_sch` (legacy filename).
 - This was **layout only**: input safety, accuracy, CC_SET alias and physical build status are unchanged. The user's unrelated local KiCad `.kicad_pro` changes were not modified or staged.
 
 ## 2026-12-28 removal of unnecessary placeholder resistors

@@ -24,7 +24,7 @@ ADS_CHANNELS = {0: ('V_SET', 1.0), 1: ('CV_NEG', 1.0),
 class Scope(QtWidgets.QWidget):
     def __init__(self, host='127.0.0.1', port=8766):
         super().__init__()
-        self.setWindowTitle('Independent diagnostics — uncalibrated')
+        self.setWindowTitle('reticul — independent diagnostics (uncalibrated)')
         self.resize(1000, 650)
         self.history = defaultdict(lambda: deque(maxlen=30000))
         self.ads_history = defaultdict(lambda: deque(maxlen=2000))
