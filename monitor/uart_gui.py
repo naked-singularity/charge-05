@@ -384,7 +384,7 @@ class Dashboard(QtWidgets.QWidget):
             side.addWidget(box)
         group("CURRENT VALUES",[("out","OUT"),("target","TARGET"),("current","CURRENT / SHORT"),("current_mean","CURRENT AVG / 10ms"),("power","POWER")],2,True)
         group("REGULATION",[("error","ERROR"),("pwm","PWM"),("mode","MODE"),("fault","FAULT"),("hold","TO HOLD / REHOLD")])
-        group("CONTROL VALUES",[("gate","TEMP / VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS"),("cv_vset","CV V_SET"),("cv_neg","CV_NEG (U1 pin 2)"),("cv_pos","CV_POS estimate (U1 pin 3)"),("cv_diff","CV_POS − CV_NEG"),("cv_cmd","CV_CMD (U1 pin 1)")])
+        group("CONTROL VALUES",[("gate","TEMP / VGS"),("acs","ACS_SUM / ADJ"),("adc","ADC / INTREF"),("vdd","VDD / CAL"),("effective","EFFECTIVE PWM"),("counters","SEQ / LOOP"),("flags","SETTLED / FLAGS"),("cv_vset","CV V_SET"),("cv_neg","CV_NEG (U1 pin 2)"),("cv_pos","CV_POS estimate (U1 pin 3)"),("cv_diff","CV_POS − CV_NEG"),("cv_cmd","CV_CMD (U1 pin 1)"),("cc_target","CC TARGET (unqualified)"),("cc_pwm","CC PWM (unqualified)")])
         group("ROLLING 5s",[("range_out","OUT"),("range_gate","TEMP / VGS"),("range_current","I / ADJ")])
         side.addStretch(1)
         scroll=QtWidgets.QScrollArea()
@@ -1055,12 +1055,14 @@ class Dashboard(QtWidgets.QWidget):
             "cv_pos":mv(cv_pos),
             "cv_diff":f"{cv_pos-neg:+.1f} mV (estimated)" if cv_pos is not None and isinstance(neg,(int,float)) else "—",
             "cv_cmd":mv(r.get('cmd_mv') if cv else None),
+            "cc_target":f"{r['cc_target_ma']} mA (echo only)" if r.get("cccv_dual") is True else "—",
+            "cc_pwm":f"{r['cc_pwm_counts']}/4096 (nominal)" if r.get("cccv_dual") is True else "—",
         }
         legacy_keys=["out","target","current","current_mean","power","error","pwm","mode","fault","hold","gate","acs","adc","vdd","effective","counters","flags","range_out","range_gate","range_current"]
         for key,value in zip(legacy_keys,values):
             set_value(self.values[key],value,'text' if live else 'dim')
         for key,value in diagnostic.items():
-            set_value(self.values[key],value,'text' if live and cv else 'dim')
+            set_value(self.values[key],value,'text' if live and (r.get('cccv_dual') is True if key.startswith('cc_') else cv) else 'dim')
         self.draw_history(s)
 
     def render(self):

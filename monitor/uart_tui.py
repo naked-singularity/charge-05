@@ -702,6 +702,8 @@ def draw(screen, state, endpoint, path, now, colors, paused=False):
     if row and row.get('observer'):
         for i,k in enumerate(('psu_mv','cmd_mv','adj_mv','gate_mv','acs_mv')):
             put(3+i,1,f"{k}: {row[k]} mV",colors['text'])
+        if row.get('cccv_dual') is True:
+            put(8,1,f"CC echo: {row['cc_target_ma']} mA | PWM: {row['cc_pwm_counts']}/4096 (unqualified)",colors['warn'])
         return
     split=w//2
     value_attr=colors["text"] if live else colors["dim"]

@@ -369,3 +369,5 @@ Final software checkpoint: [CI49529126922](https://github.com/naked-singularity/
 - 27.12 CV-A2 J2-connected physical evidence: [original ZIP-derived report](measurements/2026-12-27-cv-a2-j2-closed-tests.md): complete 32.157 s no-load four-stage 12/11/13/12 V staircase, medians 12.012/11.031/12.611/12.012 V; 13 V not reached. Load 12 V baseline 12.008 V; 20% command at +6.012553 s, 14.7 V diagnostic guard at +7.010724 s (ADC window max 14.710 V, min 11.435 V, frame mean ~12.035 V), terminated without 50% or load-off recovery stages, physical OFF not confirmed. No added CRC/gaps in both reports. ADC extrema are not oscilloscope-confirmed voltage. Physical safety prerequisites remain open; no new software/build tests or hardware approval claimed.
 
 - 28.12: inverted PWM0: 20 load fixture unit tests passed, helper bash syntax and diff check passed; physical verification pending.
+
+- 2026-12-28 CCCV-A2 stage 5: read-only CC echo and PWM in Qt and terminal; Qt smoke 21 PASS, codec 3 PASS, dual parser 2 PASS. No live CC dispatch, deployment or hardware tests.

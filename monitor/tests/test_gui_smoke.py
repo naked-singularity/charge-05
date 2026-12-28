@@ -767,6 +767,33 @@ class GUI(unittest.TestCase):
             finally:
                 w.close()
 
+    def test_cccv_observer_echo_is_read_only(self):
+        from uart_gui import Dashboard
+        args=SimpleNamespace(host="127.0.0.1",port=8765,snapshots=False)
+        state=LiveState()
+        state.connected=True
+        w=Dashboard(args,state,None,settings=self.settings)
+        try:
+            r=dict(observer=True,cv_isolated=True,seq=1,cmd_mv=520,
+                   acs_mv=2600,adj_mv=510,gate_mv=1700,psu_mv=12000,
+                   vdd_mv=5000,ref_adc=500,pwm_counts=1500,
+                   load_ready=False,load_pwm=False,load_pct=0,
+                   cccv_dual=True,cc_target_ma=2500,cc_pwm_counts=1237)
+            state.accept(r,time.monotonic())
+            w.render()
+            self.assertIn("2500 mA",w.values["cc_target"].text())
+            self.assertIn("1237/4096",w.values["cc_pwm"].text())
+            r.pop("cccv_dual")
+            r.pop("cc_target_ma")
+            r.pop("cc_pwm_counts")
+            state.accept(r,time.monotonic())
+            w.render()
+            self.assertEqual(w.values["cc_target"].text(),"—")
+            self.assertEqual(w.values["cc_pwm"].text(),"—")
+        finally:
+            w.archive_pool.shutdown()
+            w.close()
+
     def test_cv_adc_menu_capability(self):
         from test_uart_diag import extended_frame
         from uart_bridge import make_observer_parser
