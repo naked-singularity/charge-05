@@ -10,6 +10,10 @@ The candidate CC_SET uses a **fixed** VDD-derived divider R30=1k + R31=10k above
 
 The CC op amp currently has no proven compensation. Its saturating comparator behavior, diode handoff, sensor disconnect, power-up, supply failure, low-load voltage and current limit below passive PSU floor have **not** been validated. Do not connect a battery or inverter; do not mount this revision as a qualified CC limiter. The previously approved S72 inhibit remains a separate post-tuning stage.
 
+## Functional schematic placement
+
+The CC sensor conditioning R28/R29/C13 is placed immediately below-left of U1B; the CC threshold divider R30/R31/R32/C14 is placed below-right of U1B. The two 1N4148 selector diodes D2/D3 are grouped between the CV amplifier U1A and CC stage U1B, not on an isolated far-right area of the sheet. Local divider/RC feedback wires are continuous; remote signal labels remain only where necessary to join distinct functions. This is a layout-only change: values, pin assignment, and intended netlist connectivity must remain invariant. Static placement tests were added; a fresh KiCad ERC/netlist run is required to verify invariance.
+
 ## Mechanical/electrical verification
 
 The source was generated through the GitHub API and checked for balanced S-expression parentheses and presence of the new symbol/reference/label text. This **does not** prove KiCad parsing, pin connectivity, field overlap, electrical rules, simulation stability, inventory suitability or physical behavior. No `kicad-cli`, `pio`, or simulator executable is available in the present container; GitHub clone DNS also fails. The previous calculation-only host test is not hardware qualification. The schematic's experimental title and this document must not be interpreted as an ERC pass.
