@@ -65,6 +65,20 @@ def make_observer_parser():
             pending[:] = rest
             extra={}
             if diag_mode():
+                # Dual-PWM observer appends current echo/counts before CRC.
+                dual=raw.count(b',') in (16,36)
+                cc_echo=cc_counts=None
+                if dual:
+                    parts=raw.split(b',')
+                    if not all(re.fullmatch(rb'[0-9]{1,5}', x) for x in parts[-3:-1]):
+                        errors+=1
+                        continue
+                    cc_echo,cc_counts=map(int,parts[-3:-1])
+                    if cc_echo>5000 or cc_counts>4095:
+                        errors+=1
+                        continue
+                    dual_original=raw
+                    raw=b','.join(parts[:-3]+parts[-1:])
                 adc_extended=raw.count(b',')==34
                 adc_fields=None
                 if adc_extended:
@@ -83,7 +97,7 @@ def make_observer_parser():
                     continue
                 body,check=raw.rsplit(b',',1)
                 crc=0
-                crc_body=original.rsplit(b',',1)[0] if adc_extended else body
+                crc_body=(dual_original if dual else original if adc_extended else raw).rsplit(b',',1)[0]
                 for x in crc_body:
                     crc^=x
                     for _ in range(8):
@@ -118,6 +132,8 @@ def make_observer_parser():
                            psu_min_mv=round(lo*scale),psu_max_mv=round(hi*scale),
                            psu_pp_mv=round((hi-lo)*scale),psu_delta_mv=round((psu-slow)*scale))
             if is_cv:
+                if dual:
+                    extra.update(cccv_dual=True,cc_target_ma=cc_echo,cc_pwm_counts=cc_counts)
                 if extended:
                     extra.update(vset_mv=round(int(vs)*k),neg_mv=round(int(vn)*k),echo_mv=int(echo))
                 extra.update(cv_isolated=True,ref_adc=ref,pwm_counts=duty,vdd_mv=round(k*1024))

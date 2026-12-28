@@ -61,6 +61,13 @@ def validate(line):
                 raise ValueError('Incomplete diagnostic frame')
         else:
             diag=()
+        if row.get('cccv_dual') is True:
+            if (not cv or type(row.get('cc_target_ma')) is not int
+                    or not 0<=row['cc_target_ma']<=5000
+                    or type(row.get('cc_pwm_counts')) is not int
+                    or not 0<=row['cc_pwm_counts']<=4095):
+                raise ValueError('CCCV dual frame')
+            diag+=('cccv_dual','cc_target_ma','cc_pwm_counts')
         if cv and isinstance(row.get('cv_check'),dict): diag+=('cv_check',)
         if cv and row.get('cv_adc_capable') is True:
             a=row['cv_adc']
