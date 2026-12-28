@@ -25,3 +25,7 @@ ADS1015 maximum 3300 conversions/s aggregate, not per channel. Four channels yie
 ## Safety and verification
 
 No load-release experiments, uploads, service restarts, overlay edits, fuse changes or wiring operations performed. Previously observed 14.955/14.895 V sampled peaks and VDD collapse still block loaded tests. Software-only measurements are not physical qualification.
+
+## Operator clarification — Axon contacts (2026-12-28)
+
+Operator confirms that **only PA13, PA14 and the PWM contact are occupied** on Axon; all other physically accessible contacts are available for this diagnostic project. Treat this as confirmed wiring availability, superseding earlier uncertainty about whether other contacts are already occupied. This does **not** by itself verify header-to-SoC pin mapping, peripheral mux, electrical limits, baud stability, or actual I2C device nodes. Reserve PA13/PA14 (UART3) and PWM0 (PA5); use another available contact pair for diagnostic UART and PA11/PA12 for ADS1015 only after checking their actual header mapping. No physical rewiring or overlay changes performed.
