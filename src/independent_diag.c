@@ -75,7 +75,8 @@ static uint8_t pop(sample_t *s) {
 }
 int main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
-    PORTA.DIRSET = PIN6_bm; /* USART TX default route; verify SOIC pin. */
+    PORTMUX.CTRLB = 0; /* USART0 default TXD on PB2, SOIC-14 pin 7. */
+    PORTB.DIRSET = PIN2_bm;
     USART0.BAUD = 80;
     USART0.CTRLB = USART_TXEN_bm;
     ADC0.CTRLC = ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
