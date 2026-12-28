@@ -47,11 +47,17 @@ def probe(ref,name,y,first_ref,div_ref,series_ref,cap_ref,div,value):
     # Local path is continuous; only the far ADC pin uses a remote label.
     cy=round(y+5.08,2)
     sym('Probe_2',ref,50.8,y,name+' INPUT',fpj(2))
-    line(45.72,cy,92.71,cy)
-    local_label(name,81.28,cy)
-    sym('Resistor',first_ref,97.79,cy,'47k 1%' if div and name!='AUX_0_24V' else ('100k 1%' if div else '0R'),fp2)
-    line(102.87,cy,142.24,cy)
-    local_label('FAST_PRE'+str(int(ref[1:])-21) if ref.startswith('J2') else 'DIV'+str(int(ref[1:])-11),142.24,cy)
+    if div:
+        line(45.72,cy,92.71,cy)
+        local_label(name,81.28,cy)
+        sym('Resistor',first_ref,97.79,cy,'47k 1%' if name!='AUX_0_24V' else '100k 1%',fp2)
+        line(102.87,cy,142.24,cy)
+    else:
+        # Direct conductor replaces redundant 0R; retain the source net label.
+        line(45.72,cy,142.24,cy)
+        local_label(name,81.28,cy)
+    if div:
+        local_label('FAST_PRE'+str(int(ref[1:])-21) if ref.startswith('J2') else 'DIV'+str(int(ref[1:])-11),142.24,cy)
     if div:
         # A T-junction from the real divider node to its ground leg.
         ry=round(cy+12.7,2)
@@ -104,11 +110,6 @@ slow=[('V_SET',False),('CV_NEG',False),('CC_SET',False),('AUX_0_24V',True)]
 for i,(name,div) in enumerate(slow):
     n=i+1
     probe(f'J{10+n}',name,round(264.16+i*38.1,2),f'R{n}1',f'R{n}2',f'R{n}3',f'C{n}',div,'')
-    if not div:
-        # DNP divider footprints exist in the baseline as explicit disconnected parts.
-        sym('Resistor',f'R{n}2',147.32,round(264.16+i*38.1+30.48,2),'DNP',fp2)
-        nc(142.24,round(264.16+i*38.1+30.48,2))
-        nc(152.4,round(264.16+i*38.1+30.48,2))
 
 sym('ADS_Module_10','J2',322.58,264.16,'HW-ADS1015 breakout OFFBOARD',fpj(10))
 for i,n in enumerate(['3V3','GND','SCL','SDA','GND',None,'ADS0','ADS1','ADS2','ADS3'],1):

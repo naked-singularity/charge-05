@@ -22,8 +22,12 @@ expect('3V3',{('J1','1'),('J2','1'),('R50','1')})
 expect('UPDI',{('U1','10'),('J4','1')})
 for i,signal in enumerate(('V_SET','CV_NEG','CC_SET','AUX_0_24V')):
  n=i+1
- expect(signal,{(f'J{10+n}','1'),(f'R{n}1','1')})
- expect(f'DIV{i}',{(f'R{n}1','2'),(f'R{n}3','1')})
+ expect(signal,{(f'J{10+n}','1')})
+ if i==3:
+  expect(signal,{(f'R{n}1','1')})
+  expect(f'DIV{i}',{(f'R{n}1','2'),(f'R{n}3','1')})
+ else:
+  expect(signal,{(f'J{10+n}','1'),(f'R{n}3','1')})
  if i==3:
   expect(f'DIV{i}',{(f'R{n}2','1')})
   expect('GND',{(f'R{n}2','2')})
@@ -31,12 +35,17 @@ for i,signal in enumerate(('V_SET','CV_NEG','CC_SET','AUX_0_24V')):
  assert ('J2',str(7+i)) not in nets['GND']
 for i,(signal,pin) in enumerate((('VS_PA7','2'),('ACS_RAW','3'),('V_CMD','4'),('ADJ_SENSE','5'),('GATE','11'),('VDD_MAIN','12'))):
  n=i+1
- expect(signal,{(f'J{20+n}','1'),(f'R{60+n}','1')})
- expect(f'FAST_PRE{i}',{(f'R{60+n}','2'),(f'R{80+n}','1')})
+ expect(signal,{(f'J{20+n}','1')})
+ if i in (3,4):
+  expect(signal,{(f'R{60+n}','1')})
+  expect(f'FAST_PRE{i}',{(f'R{60+n}','2'),(f'R{80+n}','1')})
+ else:
+  expect(signal,{(f'J{20+n}','1'),(f'R{80+n}','1')})
  if i in (3,4):
   expect(f'FAST_PRE{i}',{(f'R{70+n}','1')})
   expect('GND',{(f'R{70+n}','2')})
  expect(f'FAST_{signal}',{(f'R{80+n}','2'),(f'C{20+n}','1'),('U1',pin)})
  expect('GND',{(f'J{20+n}','2'),(f'C{20+n}','2')})
 assert any(pins == {('J2','6')} and 'unconnected-' in name for name,pins in nets.items()), 'ALERT must remain NC'
+assert not ({'R11','R21','R31','R61','R62','R63','R66','R12','R22','R32'} & {c.get('ref') for c in root.findall('./components/comp')}), 'obsolete placeholders remain'
 print('PASS: six independent named fast channels, four ADS inputs, UPDI, UART2, power domains')

@@ -99,3 +99,5 @@
 - 2026-12-28: KiCad A2 ERC 0 errors / 0 warnings; XML netlist contract PASS for six fast/four ADS, UPDI/UART/power. Offline archive tool packages original JSONL, raw CSV and metadata in ZIP. 11 host tests PASS; AVR build PASS (1078 B flash / 87 B SRAM). Stages 1-11 remain open for wiring fitness, ranges, final BOM, actual timing and power protection; stages 12-14 require explicit physical approval.
 
 - 2026-12-28: KiCad layout reworked to A2 with functional blocks, local direct wires and visible junctions. Independent netlist equivalence 54 components / 48 nets PASS, ERC 0 violations, PDF visual inspection PASS. This is an aesthetic/maintainability improvement only, not physical qualification.
+
+- 2026-12-28: by user request removed seven 0R links (replaced with wires) and three unused DNP divider resistors. Updated generated KiCad schematic, pin-contract checker, PDF and A2 implementation documentation; 54 -> 44 components. Existing 4.7k/1nF and active dividers preserved.

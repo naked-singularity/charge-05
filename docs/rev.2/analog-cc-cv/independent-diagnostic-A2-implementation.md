@@ -8,15 +8,15 @@ The existing controller's observer already measures these nodes; the independent
 
 | Charge-05 net | Diagnostic input connector | Front end | Diagnostic MCU pin / ADC mux | Target |
 |---|---|---|---|---|
-| VOUT (`VS_PA7` DUT net) | J21.1 signal / J21.2 GND | R61 0R / R71 DNP, R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
-| ACS_RAW (ACS712 OUT before ADC_I filter) | J22.1 / J22.2 GND | R62 0R, R82 4.7k, C22 1nF | PA5 pin 3 / AIN5 | 10 ksps |
-| CV_CMD (`V_CMD` DUT net) | J23.1 / J23.2 GND | R63 0R, R83 4.7k, C23 1nF | PA6 pin 4 / AIN6 | 2 ksps |
+| VOUT (`VS_PA7` DUT net) | J21.1 signal / J21.2 GND | R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
+| ACS_RAW (ACS712 OUT before ADC_I filter) | J22.1 / J22.2 GND | R82 4.7k, C22 1nF | PA5 pin 3 / AIN5 | 10 ksps |
+| CV_CMD (`V_CMD` DUT net) | J23.1 / J23.2 GND | R83 4.7k, C23 1nF | PA6 pin 4 / AIN6 | 2 ksps |
 | ADJ_SENSE | J24.1 / J24.2 GND | R64 47k / R74 10k, R84 4.7k, C24 1nF | PA7 pin 5 / AIN7 | 2 ksps |
 | GATE | J25.1 / J25.2 GND | R65 47k / R75 10k, R85 4.7k, C25 1nF | PA1 pin 11 / AIN1 | 2 ksps |
-| VDD_MAIN | J26.1 / J26.2 GND | R66 0R, R86 4.7k, C26 1nF | PA2 pin 12 / AIN2 | 2 ksps |
-| V_SET | J11.1 / J11.2 GND | R11 0R, R13 4.7k, C1 1nF; R12 DNP | ADS1015 A0 / J2.7 | 500 sps target |
-| CV_NEG | J12.1 / J12.2 GND | R21 0R, R23 4.7k, C2 1nF; R22 DNP | ADS1015 A1 / J2.8 | 500 sps target |
-| CC_SET | J13.1 / J13.2 GND | R31 0R, R33 4.7k, C3 1nF; R32 DNP | ADS1015 A2 / J2.9 | 500 sps target |
+| VDD_MAIN | J26.1 / J26.2 GND | R86 4.7k, C26 1nF | PA2 pin 12 / AIN2 | 2 ksps |
+| V_SET | J11.1 / J11.2 GND | R13 4.7k, C1 1nF | ADS1015 A0 / J2.7 | 500 sps target |
+| CV_NEG | J12.1 / J12.2 GND | R23 4.7k, C2 1nF | ADS1015 A1 / J2.8 | 500 sps target |
+| CC_SET | J13.1 / J13.2 GND | R33 4.7k, C3 1nF | ADS1015 A2 / J2.9 | 500 sps target |
 | AUX_0_24V | J14.1 / J14.2 GND | R41 100k / R42 10k, R43 4.7k, C4 1nF | ADS1015 A3 / J2.10 | 500 sps target |
 
 MCU: J3 external regulated 5V/GND, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7 TX open-drain with R50 1k to Axon 3V3. J1 **logical** pins: 1 3V3 (Axon physical 1), 2 GND (physical 6), 3 SCL (physical 5), 4 SDA (physical 3), 5 UART2 RX (physical 11). ADS breakout J2: 1 3V3, 2 GND, 3 SCL, 4 SDA, 5 ADDR=GND, 6 ALERT NC, 7..10 A0..A3. No Axon UART2 TX needed. Separate power is **not** galvanic isolation.
@@ -25,13 +25,13 @@ MCU: J3 external regulated 5V/GND, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7
 
 - ADJ_SENSE and GATE 47k/10k: gain 10/57 = 0.175439; 20V -> 3.509V nominal on 5V ADC; nominal 5V input corresponds to 28.5V. 1% resistor worst-case output gain varies ~1.6% relative. Rth ~8.25k + 4.7k; with 1nF tau ~12.95us, fc ~12.29kHz. At 20V, input divider current ~0.351mA. These are *powered nominal* figures, not surge limits.
 - ACS_RAW, CV_CMD, VDD_MAIN: 4.7k series / 1nF -> tau 4.7us, fc ~33.9kHz **for low-impedance sources**; input 0..5V only while diagnostic MCU VCC is present. ACS_RAW at 0A nominal ~2.5V, 10A ~3.5V; avoid existing slow `ADC_I` branch, which has a separate filter.
-- ADS A0..A2: direct 0R + 4.7k / 1nF, nominal 0..3.3V **only**; do not connect signals above 3.3V, below GND, or while ADS unpowered. AUX uses 100k/10k ratio 1/11 with ~13.8us RC tau, powered 0..24V nominal; no surge clamp.
+- ADS A0..A2: direct wire + 4.7k / 1nF, nominal 0..3.3V **only**; do not connect signals above 3.3V, below GND, or while ADS unpowered. AUX uses 100k/10k ratio 1/11 with ~13.8us RC tau, powered 0..24V nominal; no surge clamp.
 - All paths lack verified transient, reverse-voltage and unpowered injection protection; the ADC input's internal protection structures are **not** an approved external clamp. Shared ground may disturb sensitive CV/CC feedback. Confirm true ranges of ADJ_SENSE, GATE, V_SET, CV_NEG, CC_SET, cable loading, return wiring, module supply sequencing and actual component inventory before connection. If real ranges differ, redesign the individual path, not the DUT.
 - The user reported 20V theoretical PSU maximum with OVP, **not** a measured guarantee of all node transients. The 5V VDD_MAIN signal is close to ADC VDD; external supply mismatch and VDD variation affect reference accuracy. There is no independent precision VREF yet; voltage figures are nominal and uncalibrated. An independent VREF/absolute accuracy budget and input safety qualification remain open.
 
 ## Component availability checked against `naked-singularity/components` main `9b10159`
 
-The current inventory records 47k, 10k, 4.7k and 1k THT resistor kits (20 each, seller-reported, actual pieces not verified). Therefore 47k/10k was selected for VOUT and ADJ instead of the earlier 39k example. 0R schematic links can be insulated wire jumpers. The 100k resistor inventory entry is ambiguous (`100m?`); **AUX divider R41 requires confirmation or an alternative**. The catalog does not confirm a stock of **ten 1nF capacitors** C1–C4/C21–C26; these are BOM procurement items, not claimed available. A PCB Parts JLCPCB lookup confirmed a commercially available 39k 0805 alternative (C25826), but it was not selected because 47k is already listed locally. No inventory reservations or quantity changes were made. This is a **provisional BOM**, not a physical stock verification.
+The current inventory records 47k, 10k, 4.7k and 1k THT resistor kits (20 each, seller-reported, actual pieces not verified). Therefore 47k/10k was selected for VOUT and ADJ instead of the earlier 39k example. The 100k resistor inventory entry is ambiguous (`100m?`); **AUX divider R41 requires confirmation or an alternative**. The catalog does not confirm a stock of **ten 1nF capacitors** C1–C4/C21–C26; these are BOM procurement items, not claimed available. A PCB Parts JLCPCB lookup confirmed a commercially available 39k 0805 alternative (C25826), but it was not selected because 47k is already listed locally. No inventory reservations or quantity changes were made. This is a **provisional BOM**, not a physical stock verification.
 
 ## Firmware and host protocol v2
 
@@ -49,7 +49,7 @@ Wire v2 (little endian): sync `A5 5A`, version byte `02`, `seq:u16`, `tick:u32` 
 
 The first A2 generator had two mismatched DUT net names (`VOUT` instead of existing `VS_PA7`, `CV_CMD` instead of `V_CMD`) and used a direct 0R/4.7k path for `GATE` without first confirming its maximum voltage. The corrected generator uses the existing *conditioned* `VS_PA7` sensing net (no second divider), actual `V_CMD`, and a provisional 47k/10k GATE divider. These corrections do **not** claim that the new analog front ends replicate the working observer: that comparison and measured range qualification remain open. See `AGENTS.md` reuse-first rule; avoid repeatedly revalidating unchanged existing firmware.
 
-**VOUT tap correction:** `VS_PA7` is already a *divided sensing node* on the existing DUT, not the raw PSU output. J21 uses that existing conditioned node directly through R61=0R/R81=4.7k/C21=1nF; R71 is DNP. The actual source-to-VOUT scaling must reuse the existing DUT divider and calibration, not add a second 47k/10k divider. This preserves the known working path and avoids unnecessary resolution loss.
+**VOUT tap correction:** `VS_PA7` is already a *divided sensing node* on the existing DUT, not the raw PSU output. J21 uses that existing conditioned node directly through R81=4.7k/C21=1nF; R71 is not populated. The actual source-to-VOUT scaling must reuse the existing DUT divider and calibration, not add a second 47k/10k divider. This preserves the known working path and avoids unnecessary resolution loss.
 
 ## 2026-12-28 offline acquisition/transport continuation
 
@@ -71,3 +71,7 @@ A2 KiCad CLI ERC: 0 errors / 0 warnings; XML netlist contract PASS for six fast 
 - `tools/generate_independent_diagnostic.py` now produces a single A2 landscape sheet (KiCad 10.0.9) with two functional input banks: six fast channels grouped at top, four ADS1015 channels below. Each J2x/J1x connector is wired directly through its series resistors and local RC branch; local divider-to-ground and filter-to-ground branches use visible T junctions. ATtiny404 is next to fast channels, ADS breakout next to slow channels, separate 5V decoupling/UPDI/UART pullup beside MCU, and Axon interface to the right. Only remote ADC, shared power and bus signals use net labels. Connector value captions are hidden to avoid collision with actual pin names; BOM values remain intact.
 - Independent before/after XML netlist check: **54 components, 48 nets, identical component values, footprints and (reference, pin) memberships**. KiCad ERC `--exit-code-violations`: **0 violations**. `tools/verify_independent_diagnostic_netlist.py`: **PASS**. PDF exported with KiCad and rendered/inspected for overlaps. See [A2 schematic PDF](Independent-Diagnostic-A2-layout.pdf). The editable source is `Independent-Diagnostic-A1.kicad_sch` (legacy filename).
 - This was **layout only**: input safety, accuracy, CC_SET alias and physical build status are unchanged. The user's unrelated local KiCad `.kicad_pro` changes were not modified or staged.
+
+## 2026-12-28 removal of unnecessary placeholder resistors
+
+At the user's request, R11/R21/R31/R61/R62/R63/R66 (0R links) and R12/R22/R32 (disconnected DNP footprints) were removed from the generated KiCad schematic. All seven 0R positions are replaced by continuous wires; the three unconnected DNP components are removed outright. Existing series 4.7k resistors, 1nF capacitors, and functional dividers remain unchanged. The original 54-component candidate is reduced to **44 components**. This is a simplification of equivalent electrical paths, not a qualification of the signal ranges or the provisional CC_SET physical tap. The KiCad generator and netlist pin contract were updated together.
