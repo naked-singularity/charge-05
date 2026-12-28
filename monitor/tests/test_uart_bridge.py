@@ -253,7 +253,7 @@ class CVPA3PhaseTest(unittest.TestCase):
                     crc^=char
                     for _ in range(8):
                         crc=((crc<<1)^(7 if crc&128 else 0))&255
-                rows=list(parse((body+','+str(crc)+'\\n').encode('ascii')))
+                rows=list(parse((body+','+str(crc)+'\n').encode('ascii')))
                 self.assertEqual(len(rows),1)
                 adc=rows[0]['cv_adc']
                 self.assertEqual((adc['mode'],adc['channel'],adc['sample_cycles'],adc['phase_bin']),
