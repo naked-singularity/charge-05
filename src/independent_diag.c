@@ -76,9 +76,15 @@ static uint8_t pop(sample_t *s) {
 int main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
     PORTMUX.CTRLB = 0; /* USART0 default TXD on PB2, SOIC-14 pin 7. */
-    PORTB.DIRSET = PIN2_bm;
-    USART0.BAUD = 80;
-    USART0.CTRLB = USART_TXEN_bm;
+    USART0.CTRLB = 0;
+    PORTB.DIRCLR = PIN2_bm; /* DS80000956: TX open-drain pin remains input. */
+    PORTB.OUTCLR = PIN2_bm;
+    PORTB.PIN2CTRL = 0; /* Never enable a 5V pull-up. */
+    USART0.CTRLA = 0;
+    USART0.CTRLC = USART_CHSIZE_8BIT_gc;
+    USART0.BAUD = 80; /* 1 Mbaud nominal at F_CPU=20MHz. */
+    USART0.CTRLB = USART_ODME_bm; /* ODME before TXEN: ATtiny404 erratum. */
+    USART0.CTRLB = USART_ODME_bm | USART_TXEN_bm;
     ADC0.CTRLC = ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
     ADC0.MUXPOS = channels[0];
     ADC0.INTCTRL = ADC_RESRDY_bm;

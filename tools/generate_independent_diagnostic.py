@@ -50,9 +50,9 @@ for ch in range(4):
  sym('Capacitor',f'C{n}',161.29,round(y+10.16,2),'10nF',fpc)
  connect(f'ADS{ch}',156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
  text(f'CH{ch}: 100k / 10k divider, 4.7k isolation, 10nF; 0..24V ONLY',191.77,round(y+3,2))
-# MCU separate diagnostic power and UART2 TX 5V->3V3 passive divider; only 2 ADC channels provisioned.
+# MCU separate diagnostic power and UART2 TX open drain with 3V3 pullup; only 2 ADC channels provisioned.
 sym('ATtiny404_SOIC14','U1',53.34,264.16,'ATtiny404-SS 5V', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
-for i,n in enumerate(['5V',None,None,None,None,None,'MCU_TX',None,None,'UPDI','ADS0','ADS1',None,'GND'],1):
+for i,n in enumerate(['5V',None,None,None,None,None,'UART2_RX',None,None,'UPDI','ADS0','ADS1',None,'GND'],1):
  x,y=48.26,round(264.16+5.08*i,2)
  if n is None:nc(x,y)
  else:connect(n,x,y)
@@ -64,12 +64,11 @@ sym('Capacitor','C10',168.91,274.32,'100nF',fpc)
 connect('5V',163.83,274.32);connect('GND',173.99,274.32,7.62)
 sym('Capacitor','C11',168.91,292.1,'10uF',fpc)
 connect('5V',163.83,292.1);connect('GND',173.99,292.1,7.62)
-# UART divider 1.2k top, 1.8k lower, output ~3.0V; capacitor not placed due to 1Mbaud edges.
-sym('Resistor','R50',229.87,274.32,'1.2k',fp2)
-connect('MCU_TX',224.79,274.32);connect('UART2_RX',234.95,274.32,7.62)
-sym('Resistor','R51',229.87,289.56,'1.8k',fp2)
-connect('UART2_RX',224.79,289.56);connect('GND',234.95,289.56,7.62)
-text('UART 5V->3V3 divider: verify 1Mbaud edges and power-off backfeed before use.',192.0,307.34)
+# Open-drain TX: MCU sinks only; R50 pulls the shared TX/RX net to Axon 3V3.
+# R50=1k => 3.3mA low-state sink; qualify rise time at 1Mbaud on actual cable.
+sym('Resistor','R50',229.87,274.32,'1k',fp2)
+connect('3V3',224.79,274.32);connect('UART2_RX',234.95,274.32,7.62)
+text('UART PB2 open drain, 1k pullup to Axon 3V3; verify 1Mbaud edges.',192.0,307.34)
 text('MCU AIN1/AIN2 share ADS0/ADS1 conditioned signals; verify ADC settling.',18.0,348.0)
 text('No direct DUT wiring. Shared GND is NOT galvanic isolation.',18.0,355.0)
 body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "Charge-05 independent diagnostic: ADS1015 + ATtiny404 + UART2") (rev "A1 - QUALIFICATION")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
