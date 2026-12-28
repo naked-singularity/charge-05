@@ -1,25 +1,44 @@
-/* Independent read-only acquisition prototype. NOT qualified for DUT wiring.
- * Wire: A5 5A, version, channel, seq LE, tick LE, period LE, count,
- * count x ADC code LE, CRC16/CCITT-FALSE LE over header+samples.
- * Timer tick is a nominal sample-slot counter, not calibrated wall time.
+/* Independent diagnostic prototype v2: timer-started ADC, ISR ring, UART TX.
+ * NOT qualified for wiring or transient measurement until timing verified.
+ * Wire v1 unchanged: A5 5A, version, channel, seq LE, tick LE,
+ * period LE, count, count x ADC u16 LE, CRC16/CCITT-FALSE LE.
  */
 #include <avr/io.h>
 #include <avr/interrupt.h>
 #include <avr/cpufunc.h>
 #include <stdint.h>
 
+#define RING_SIZE 16u
+#define RING_MASK (RING_SIZE - 1u)
 #define SAMPLE_COUNT 8u
-#define ADC_CHANNEL 1u /* PA1 AIN1; verify package pin and source before wiring */
-static volatile uint8_t pending;
+#define ADC_CHANNEL 1u
+
+typedef struct { uint16_t value; uint32_t slot; } sample_t;
+static volatile sample_t ring[RING_SIZE];
+static volatile uint8_t head, tail, busy;
+static volatile uint32_t slot_counter;
 static volatile uint16_t missed;
 static uint16_t sequence;
-static uint32_t tick;
 static uint16_t crc;
 
 ISR(TCB0_INT_vect) {
-    if (pending != 255) ++pending;
-    else ++missed;
+    ++slot_counter;
+    if (!busy && (uint8_t)((head + 1u) & RING_MASK) != tail) {
+        busy = 1;
+        ADC0.INTFLAGS = ADC_RESRDY_bm;
+        ADC0.COMMAND = ADC_STCONV_bm;
+    } else if (missed != 0xffffu) {
+        ++missed;
+    }
     TCB0.INTFLAGS = TCB_CAPT_bm;
+}
+ISR(ADC0_RESRDY_vect) {
+    /* Timestamp identifies timer slot initiating conversion, not ADC aperture. */
+    ring[head].value = ADC0.RES;
+    ring[head].slot = slot_counter;
+    head = (uint8_t)((head + 1u) & RING_MASK);
+    busy = 0;
+    ADC0.INTFLAGS = ADC_RESRDY_bm;
 }
 static void tx(uint8_t v) {
     while (!(USART0.STATUS & USART_DREIF_bm)) {}
@@ -32,43 +51,58 @@ static void data(uint8_t v) {
     tx(v);
 }
 static void word(uint16_t v) { data((uint8_t)v); data((uint8_t)(v >> 8)); }
-static uint16_t adc_read(void) {
-    ADC0.INTFLAGS = ADC_RESRDY_bm;
-    ADC0.COMMAND = ADC_STCONV_bm;
-    while (!(ADC0.INTFLAGS & ADC_RESRDY_bm)) {}
-    return ADC0.RES;
+static void dword(uint32_t v) { word((uint16_t)v); word((uint16_t)(v >> 16)); }
+static uint8_t pop(sample_t *s) {
+    uint8_t got = 0;
+    cli();
+    if (tail != head) {
+        s->value = ring[tail].value;
+        s->slot = ring[tail].slot;
+        tail = (uint8_t)((tail + 1u) & RING_MASK);
+        got = 1;
+    }
+    sei();
+    return got;
 }
 int main(void) {
     _PROTECTED_WRITE(CLKCTRL.MCLKCTRLB, 0);
-    /* USART default TX route PA6: verify physical SOIC pin before wiring. */
-    PORTA.DIRSET = PIN6_bm;
-    USART0.BAUD = 80; /* 20 MHz / (16 * 1 Mbaud) with fractional divisor */
+    PORTA.DIRSET = PIN6_bm; /* USART TX default route; verify SOIC pin. */
+    USART0.BAUD = 80;
     USART0.CTRLB = USART_TXEN_bm;
     ADC0.CTRLC = ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
     ADC0.MUXPOS = ADC_CHANNEL;
+    ADC0.INTCTRL = ADC_RESRDY_bm;
     ADC0.CTRLA = ADC_ENABLE_bm;
-    /* 20 MHz / (1999+1) = 10 kHz slot frequency. */
-    TCB0.CCMP = 1999;
+    TCB0.CCMP = 1999; /* 10 kHz nominal at 20 MHz */
     TCB0.CTRLB = TCB_CNTMODE_INT_gc;
     TCB0.INTCTRL = TCB_CAPT_bm;
     TCB0.CTRLA = TCB_ENABLE_bm | TCB_CLKSEL_CLKDIV1_gc;
     sei();
+    sample_t carry = {0, 0};
+    uint8_t have_carry = 0;
     for (;;) {
-        uint16_t samples[SAMPLE_COUNT];
-        for (uint8_t i = 0; i < SAMPLE_COUNT; ++i) {
-            while (!pending) {}
-            cli(); --pending; sei();
-            samples[i] = adc_read();
-            ++tick;
+        sample_t samples[SAMPLE_COUNT];
+        uint8_t n = 0;
+        if (have_carry) {
+            samples[n++] = carry;
+            have_carry = 0;
         }
-        /* No silent fake timestamp continuity on missed slots: report
-         * missed count in later protocol revision before hardware qualification. */
+        while (n < SAMPLE_COUNT) {
+            sample_t s;
+            if (!pop(&s)) continue;
+            if (n && s.slot != samples[n - 1u].slot + 1u) {
+                /* Preserve the first post-gap sample in the next packet. */
+                carry = s;
+                have_carry = 1;
+                break;
+            }
+            samples[n++] = s;
+        }
         tx(0xa5); tx(0x5a); crc = 0xffff;
         data(1); data(ADC_CHANNEL); word(sequence++);
-        word((uint16_t)(tick - SAMPLE_COUNT));
-        word((uint16_t)((tick - SAMPLE_COUNT) >> 16));
-        word(1); data(SAMPLE_COUNT);
-        for (uint8_t i = 0; i < SAMPLE_COUNT; ++i) word(samples[i]);
+        dword(samples[0].slot);
+        word(1); data(n);
+        for (uint8_t i = 0; i < n; ++i) word(samples[i].value);
         tx((uint8_t)crc); tx((uint8_t)(crc >> 8));
     }
 }
