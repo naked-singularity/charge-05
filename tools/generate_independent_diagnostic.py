@@ -78,7 +78,7 @@ for i,(name,pin,div) in enumerate([('VOUT',4,True),('ACS_RAW',5,False),('CV_CMD'
  y=round(360.68+i*35.56,2); n=i+1
  sym('Probe_2',f'J{20+n}',33.02,round(y-5.08,2),name+' INPUT',fpj(2))
  connect(name,27.94,y);connect('GND',27.94,round(y+5.08,2))
- sym('Resistor',f'R{60+n}',69.85,y,'39k 1%' if div else '0R',fp2)
+ sym('Resistor',f'R{60+n}',69.85,y,'47k 1%' if div else '0R',fp2)
  connect(name,64.77,y);connect('FAST_PRE'+str(i),74.93,y,7.62)
  if div:
   sym('Resistor',f'R{70+n}',101.6,round(y+10.16,2),'10k 1%',fp2)
@@ -87,7 +87,7 @@ for i,(name,pin,div) in enumerate([('VOUT',4,True),('ACS_RAW',5,False),('CV_CMD'
  connect('FAST_PRE'+str(i),125.73,y);connect('FAST_'+name,135.89,y,7.62)
  sym('Capacitor',f'C{20+n}',161.29,round(y+10.16,2),'1nF',fpc)
  connect('FAST_'+name,156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
- text(f'FAST {name}: '+('39k/10k 0..20V nominal' if div else '0R link 0..5V nominal')+'; NO CLAMP',191.77,round(y+3,2))
+ text(f'FAST {name}: '+('47k/10k 0..20V nominal' if div else '0R link 0..5V nominal')+'; NO CLAMP',191.77,round(y+3,2))
 text('Fast ADC: PA4=VOUT, PA5=ACS, PA6=CV_CMD, PA7=ADJ, PA1=GATE, PA2=VDD.',18.0,340.0)
 text('Dedicated DUT connectors J21..J26. Shared GND is NOT galvanic isolation.',18.0,346.0)
 body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A1") (title_block (title "Charge-05 independent diagnostic: Charge-05 signals + ADS1015 + ATtiny404 + UART2") (rev "A2 - OFFLINE CANDIDATE")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'

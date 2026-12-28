@@ -8,10 +8,10 @@ The existing controller's observer already measures these nodes; the independent
 
 | Charge-05 net | Diagnostic input connector | Front end | Diagnostic MCU pin / ADC mux | Target |
 |---|---|---|---|---|
-| VOUT | J21.1 signal / J21.2 GND | R61 39k / R71 10k, R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
+| VOUT | J21.1 signal / J21.2 GND | R61 47k / R71 10k, R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
 | ACS_RAW (ACS712 OUT before ADC_I filter) | J22.1 / J22.2 GND | R62 0R, R82 4.7k, C22 1nF | PA5 pin 3 / AIN5 | 10 ksps |
 | CV_CMD (existing observer V_CMD) | J23.1 / J23.2 GND | R63 0R, R83 4.7k, C23 1nF | PA6 pin 4 / AIN6 | 2 ksps |
-| ADJ_SENSE | J24.1 / J24.2 GND | R64 39k / R74 10k, R84 4.7k, C24 1nF | PA7 pin 5 / AIN7 | 2 ksps |
+| ADJ_SENSE | J24.1 / J24.2 GND | R64 47k / R74 10k, R84 4.7k, C24 1nF | PA7 pin 5 / AIN7 | 2 ksps |
 | GATE | J25.1 / J25.2 GND | R65 0R, R85 4.7k, C25 1nF | PA1 pin 11 / AIN1 | 2 ksps |
 | VDD_MAIN | J26.1 / J26.2 GND | R66 0R, R86 4.7k, C26 1nF | PA2 pin 12 / AIN2 | 2 ksps |
 | V_SET | J11.1 / J11.2 GND | R11 0R, R13 4.7k, C1 1nF; R12 DNP | ADS1015 A0 / J2.7 | 500 sps target |
@@ -23,11 +23,15 @@ MCU: J3 external regulated 5V/GND, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7
 
 ## Preliminary electrical calculations and remaining hardware gates
 
-- VOUT and ADJ_SENSE 39k/10k: gain 10/49 = 0.204082; 20V -> 4.082V nominal on 5V ADC; nominal 5V input corresponds to 24.5V. 1% resistor worst-case output gain varies ~1.6% relative. Rth ~7.96k + 4.7k; with 1nF tau ~12.66us, fc ~12.57kHz. At 20V, input divider current ~0.408mA. These are *powered nominal* figures, not surge limits.
+- VOUT and ADJ_SENSE 47k/10k: gain 10/57 = 0.175439; 20V -> 3.509V nominal on 5V ADC; nominal 5V input corresponds to 28.5V. 1% resistor worst-case output gain varies ~1.6% relative. Rth ~8.25k + 4.7k; with 1nF tau ~12.95us, fc ~12.29kHz. At 20V, input divider current ~0.351mA. These are *powered nominal* figures, not surge limits.
 - ACS_RAW, CV_CMD, GATE, VDD_MAIN: 4.7k series / 1nF -> tau 4.7us, fc ~33.9kHz **for low-impedance sources**; input 0..5V only while diagnostic MCU VCC is present. ACS_RAW at 0A nominal ~2.5V, 10A ~3.5V; avoid existing slow `ADC_I` branch, which has a separate filter.
 - ADS A0..A2: direct 0R + 4.7k / 1nF, nominal 0..3.3V **only**; do not connect signals above 3.3V, below GND, or while ADS unpowered. AUX uses 100k/10k ratio 1/11 with ~13.8us RC tau, powered 0..24V nominal; no surge clamp.
 - All paths lack verified transient, reverse-voltage and unpowered injection protection; the ADC input's internal protection structures are **not** an approved external clamp. Shared ground may disturb sensitive CV/CC feedback. Confirm true ranges of ADJ_SENSE, GATE, V_SET, CV_NEG, CC_SET, cable loading, return wiring, module supply sequencing and actual component inventory before connection. If real ranges differ, redesign the individual path, not the DUT.
 - The user reported 20V theoretical PSU maximum with OVP, **not** a measured guarantee of all node transients. The 5V VDD_MAIN signal is close to ADC VDD; external supply mismatch and VDD variation affect reference accuracy. There is no independent precision VREF yet; voltage figures are nominal and uncalibrated. An independent VREF/absolute accuracy budget and input safety qualification remain open.
+
+## Component availability checked against `naked-singularity/components` main `9b10159`
+
+The current inventory records 47k, 10k, 4.7k and 1k THT resistor kits (20 each, seller-reported, actual pieces not verified). Therefore 47k/10k was selected for VOUT and ADJ instead of the earlier 39k example. 0R schematic links can be insulated wire jumpers. The 100k resistor inventory entry is ambiguous (`100m?`); **AUX divider R41 requires confirmation or an alternative**. The catalog does not confirm a stock of **ten 1nF capacitors** C1–C4/C21–C26; these are BOM procurement items, not claimed available. A PCB Parts JLCPCB lookup confirmed a commercially available 39k 0805 alternative (C25826), but it was not selected because 47k is already listed locally. No inventory reservations or quantity changes were made. This is a **provisional BOM**, not a physical stock verification.
 
 ## Firmware and host protocol v2
 
