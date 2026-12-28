@@ -1,0 +1,73 @@
+"""Static regression for the experimental CCCV-A1 KiCad source.
+
+These checks do not substitute for KiCad ERC or an electrical netlist.
+"""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMATIC = ROOT / "docs/rev.2/analog-cc-cv/CCCV-A1.kicad_sch"
+BASELINE = ROOT / "docs/rev.2/analog-cc-cv/CV-A2.kicad_sch"
+
+
+class CCCVSourceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sch = SCHEMATIC.read_text(encoding="utf-8")
+        cls.cv = BASELINE.read_text(encoding="utf-8")
+
+    def test_distinct_schematic_and_unchanged_cv_symbols(self):
+        self.assertIn('(title "AZ324 CC/CV - REVIEW ONLY', self.sch)
+        self.assertIn('(title "AZ324 CV - REVIEW ONLY', self.cv)
+        for ref in ("U1", "U2", "U3", "R8", "R24", "C10", "C12"):
+            self.assertIn(f'(property "Reference" "{ref}"', self.sch)
+
+    def test_cc_pin_labels(self):
+        self.assertIn('(label "CC_SENSE" (at 215.9 142.24', self.sch)
+        self.assertIn('(label "CC_SET" (at 219.71 147.32', self.sch)
+        self.assertIn('(label "CC_OUT" (at 242.57 144.78', self.sch)
+        self.assertNotIn('(label "B_FOLLOW"', self.sch)
+
+    def test_diode_or_anodes_cathodes(self):
+        for ref in ("D2", "D3"):
+            self.assertIn(f'(property "Reference" "{ref}"', self.sch)
+        for y in (235, 265):
+            self.assertIn(f'(wire (pts (xy 306.19 {y}) (xy 300 {y}))', self.sch)
+            self.assertIn(f'(wire (pts (xy 313.81 {y}) (xy 325 {y}))', self.sch)
+        self.assertEqual(len(re.findall(r'\\(label "V_CMD" \\(at 300 (235|265) 0', self.sch)), 2)
+
+    def test_acs_branch_and_fixed_reference(self):
+        for ref, val in (("R28", "10k ACS"), ("R29", "10k ACS"),
+                         ("R30", "1k"), ("R31", "10k"), ("R32", "4.7k")):
+            self.assertRegex(self.sch, re.escape(f'(property "Reference" "{ref}"') + r'.{0,160}' +
+                             re.escape(f'(property "Value" "{val}"'))
+        self.assertIn('(label "ADC_I" (at 440 316.19', self.sch)
+        self.assertIn('(label "VDD_5V" (at 510 301.19', self.sch)
+        self.assertIn('(label "CC_SET" (at 510 340', self.sch)
+
+    def test_no_duplicate_symbol_ids(self):
+        uuids = re.findall(r'\\(uuid "([^"]+)"\\)', self.sch)
+        self.assertEqual(len(uuids), len(set(uuids)))
+
+    def test_balanced_parentheses_outside_strings(self):
+        depth = 0
+        quoted = escaped = False
+        for ch in self.sch:
+            if escaped:
+                escaped = False
+            elif ch == "\\\\" and quoted:
+                escaped = True
+            elif ch == '"':
+                quoted = not quoted
+            elif not quoted and ch == "(":
+                depth += 1
+            elif not quoted and ch == ")":
+                depth -= 1
+                self.assertGreaterEqual(depth, 0)
+        self.assertEqual(depth, 0)
+        self.assertFalse(quoted)
+
+
+if __name__ == "__main__":
+    unittest.main()
