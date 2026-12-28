@@ -15,3 +15,7 @@ Replaced the earlier foreground ADC polling with TCB0 10 kHz interrupt conversio
 ## Timestamp race correction and host continuity validation
 
 The ADC result ISR now records `conversion_slot`, latched in the timer ISR immediately before starting ADC, rather than reading a potentially advanced `slot_counter` at conversion completion. This removes one logical misattribution race but does not measure actual ADC aperture or interrupt latency. The host decoder now counts timestamp discontinuities and inferred missing sample slots separately from missing packet sequence numbers, including uint32 wrap. Five synthetic wire tests pass; AVR build passes at 944 B flash and 113 B static SRAM. No deployment. Next mandatory work: explicit overflow telemetry and fully qualified acquisition timing; multichannel pin map, BOM, KiCad schematic, ADS1015, Qt scope remain open.
+
+## Offline raw capture and CSV export
+
+Added `monitor/opi/independent_diag_capture.py`: accepts a caller-provided binary byte stream, decodes v1 frames incrementally, writes per-sample raw CSV (channel, sequence, uint32 slot, ADC code), and returns CRC, packet-gap and slot-gap counters. Supports finite bounded captures without opening a serial device or modifying Axon. Three new tests cover fragmented input, slot wrap, bounded capture and invalid arguments; combined 8 tests pass. This is a backend building block, **not** live UART integration or Qt oscilloscope. Device ticks are not wall-clock timestamps and 10 ksps remains unqualified. No deployment or hardware action.
