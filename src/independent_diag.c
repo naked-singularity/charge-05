@@ -25,7 +25,7 @@ ISR(TCB0_INT_vect) {
     ++tick;
     if (!conversion_busy) {
         conversion_index = index_slot;
-        ADC0.MUXPOS = mux[index_slot];
+        /* MUX was preselected after previous conversion for settling. */
         ADC0.INTFLAGS = ADC_RESRDY_bm;
         conversion_busy = 1;
         ADC0.COMMAND = ADC_STCONV_bm;
@@ -50,6 +50,7 @@ ISR(ADC0_RESRDY_vect) {
         } else if (dropped != 0xffffu) ++dropped;
         cycle_bad = 0;
     }
+    ADC0.MUXPOS = mux[index_slot]; /* settle during the remaining timer interval */
     conversion_busy = 0;
     ADC0.INTFLAGS = ADC_RESRDY_bm;
 }
@@ -79,6 +80,7 @@ int main(void) {
     USART0.CTRLB = USART_ODME_bm | USART_TXEN_bm;
     ADC0.CTRLC = ADC_PRESC_DIV16_gc | ADC_REFSEL_VDDREF_gc;
     ADC0.MUXPOS = mux[0];
+    ADC0.SAMPCTRL = 12; /* reuse existing S72 acquisition time; throughput must be verified */
     ADC0.INTCTRL = ADC_RESRDY_bm;
     ADC0.CTRLA = ADC_ENABLE_bm;
     TCB0.CCMP = 713; /* 20MHz/714 = 28011.2 samples/s nominal */

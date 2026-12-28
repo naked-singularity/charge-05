@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PySide6 import QtCore, QtWidgets, QtNetwork
 import pyqtgraph as pg
+from monitor.opi.independent_diag_plot import extrema_envelope
 
 # Nominal front-end ratios, NOT calibrated and NOT protective measurements.
 FAST_CHANNELS = {4: ('VOUT', 5.7), 5: ('ACS_RAW', 1.0),
@@ -27,6 +28,7 @@ class Scope(QtWidgets.QWidget):
         self.ads_history = defaultdict(lambda: deque(maxlen=2000))
         self.last_slot = {}
         self.gaps = 0
+        self.previous_sequence = None
         self.pending = bytearray()
         self.curves = {}
         self.socket = QtNetwork.QTcpSocket(self)
@@ -49,7 +51,7 @@ class Scope(QtWidgets.QWidget):
         layout.addLayout(toolbar)
         self.plot = pg.PlotWidget(title='Fast channels — nominal volts, uncalibrated')
         self.plot.setLabel('left', 'Nominal volts (not calibrated)')
-        self.plot.setLabel('bottom', 'MCU slot (28.011 kHz nominal)')
+        self.plot.setLabel('bottom', 'Seconds relative to latest MCU sample (nominal)')
         self.plot.addLegend()
         layout.addWidget(self.plot)
         self.ads_plot = pg.PlotWidget(title='ADS1015 — host monotonic time (separate clock)')
@@ -89,6 +91,11 @@ class Scope(QtWidgets.QWidget):
                 records = row.get('samples')
                 if not isinstance(tick, int) or not isinstance(records, list) or len(records) != 14:
                     continue
+                sequence = row.get('sequence')
+                if isinstance(sequence, int) and 0 <= sequence <= 65535:
+                    if self.previous_sequence is not None:
+                        self.gaps += (sequence - self.previous_sequence - 1) & 65535
+                    self.previous_sequence = sequence
                 self.gaps += max(0, int(row.get('dropped', 0)))
                 for index, record in enumerate(records):
                     if not isinstance(record, list) or len(record) != 2:
@@ -135,7 +142,8 @@ class Scope(QtWidgets.QWidget):
                 self.curves[channel] = self.plot.plot(name=FAST_CHANNELS.get(channel, (f'ADC {channel}', 1))[0])
             if samples:
                 base = samples[-1][0]
-                x = [((slot - base + 2**31) % 2**32 - 2**31) / 28011.2 for slot, _ in samples]
+                display = extrema_envelope(samples)
+                x = [((slot - base + 2**31) % 2**32 - 2**31) / 28011.2 for slot, _ in display]
                 ratio = FAST_CHANNELS.get(channel, ('', 1.0))[1]
                 self.curves[channel].setData(x, [v * 5.0 / 1024.0 * ratio for _, v in samples], connect='finite')
         for channel, samples in self.ads_history.items():

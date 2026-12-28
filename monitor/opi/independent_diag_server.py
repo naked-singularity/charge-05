@@ -10,6 +10,7 @@ import selectors
 import socket
 import threading
 import time
+from collections import deque
 
 from .independent_diag_device import DiagnosticUART
 from .independent_diag_wire import Cycle
@@ -49,7 +50,8 @@ def serve(port=8766, with_ads=False):
     server.listen(4)
     server.setblocking(False)
     selector.register(server, selectors.EVENT_READ)
-    clients = set()
+    clients = {}  # socket -> bounded pending bytes; partial writes cannot truncate JSONL
+    max_pending = 512 * 1024
     ads_queue = queue.Queue(maxsize=4096)
     stop = threading.Event()
     worker = None
@@ -63,7 +65,8 @@ def serve(port=8766, with_ads=False):
                     if key.fileobj is server:
                         conn, _ = server.accept()
                         conn.setblocking(False)
-                        clients.add(conn)
+                        clients[conn] = bytearray()
+                        selector.register(conn, selectors.EVENT_READ)
                 rows = []
                 for frame in uart.read(0.001):
                     if isinstance(frame, Cycle):
@@ -81,14 +84,37 @@ def serve(port=8766, with_ads=False):
                         break
                 for row in rows:
                     payload = (json.dumps(row, separators=(',', ':')) + '\n').encode()
-                    for conn in tuple(clients):
-                        try:
-                            if conn.send(payload) != len(payload):
-                                clients.remove(conn)
-                                conn.close()
-                        except (BlockingIOError, BrokenPipeError, ConnectionResetError, OSError):
-                            clients.remove(conn)
+                    for conn, pending in tuple(clients.items()):
+                        if len(pending) + len(payload) > max_pending:
+                            selector.unregister(conn)
+                            del clients[conn]
                             conn.close()
+                            continue
+                        pending.extend(payload)
+                        selector.modify(conn, selectors.EVENT_READ | selectors.EVENT_WRITE)
+                for key, mask in selector.select(timeout=0):
+                    if key.fileobj is server:
+                        continue
+                    conn = key.fileobj
+                    if conn not in clients:
+                        continue
+                    try:
+                        if mask & selectors.EVENT_READ:
+                            if not conn.recv(1, socket.MSG_PEEK):
+                                raise ConnectionResetError('client closed')
+                        if mask & selectors.EVENT_WRITE:
+                            pending = clients[conn]
+                            if pending:
+                                count = conn.send(pending)
+                                del pending[:count]
+                            if not pending:
+                                selector.modify(conn, selectors.EVENT_READ)
+                    except (BlockingIOError, InterruptedError):
+                        pass
+                    except (BrokenPipeError, ConnectionResetError, OSError):
+                        selector.unregister(conn)
+                        del clients[conn]
+                        conn.close()
     finally:
         stop.set()
         if worker:
