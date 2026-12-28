@@ -433,7 +433,7 @@ class Dashboard(QtWidgets.QWidget):
         control.setContentsMargins(6,8,6,6)
         control.setSpacing(5)
         self.setpoint=QtWidgets.QDoubleSpinBox()
-        self.setpoint.setDecimals(1)
+        self.setpoint.setDecimals(2)
         self.setpoint.setRange(10.0,14.5)
         self.setpoint.setSingleStep(0.1)
         self.setpoint.setSuffix(' V')
@@ -1019,12 +1019,12 @@ class Dashboard(QtWidgets.QWidget):
         self.setpoint.setEnabled(bool(cv and live and not busy and not closed_authorized))
         if paused: return
         p,c,d,g,a=[f"{r[k+'_mv']/1000:.3f} V" for k in ('psu','cmd','adj','gate','acs')]
-        if cv and self.setpoint.decimals()!=3:
-            self.setpoint.setDecimals(3)
-            self.setpoint.setRange(0,65.535)
-            self.setpoint.setSingleStep(.01)
+        if cv and not getattr(self, "cv_setpoint_configured", False):
+            self.cv_setpoint_configured=True
+            self.setpoint.setRange(0,65.53)
+            self.setpoint.setSingleStep(.1)
             self.setpoint.setToolTip('Isolated RC equivalent; PWM saturates at VDD × 183/55')
-            list(self.captions.values())[13].setText('VDD estimated')
+            self.captions["vdd"].setText('VDD estimated')
         self.setWindowTitle("Charge-05 · S72 monitor")
         # Status strip is the live source of target/load state, not the title.
         self.target_status.setText(
@@ -1035,7 +1035,11 @@ class Dashboard(QtWidgets.QWidget):
             f"LOAD  {load_pct}%" if live and isinstance(load_pct,(int,float))
             else "LOAD  —")
 
-        values=[p,c,d,g,a,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open / passive' if r.get('test_kind') in ('cv_passive_load','cv_passive_transient') else 'CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
+        supply=r.get("vdd_mv") if cv else r.get("vdd_assumed_mv")
+        # Nominal ratiometric ACS712-20A estimate, not calibrated current.
+        amps=(r["acs_mv"]/supply-.5)*50 if isinstance(supply,(int,float)) and supply>0 else None
+        acs_display=a+(chr(10)+f"{amps:+.2f} A (est.)" if amps is not None else chr(10)+"— A")
+        values=[p,c,d,g,acs_display,f"{r['adj_mv']-r['cmd_mv']:+d} mV",'ATtiny404','CV J2 open / passive' if r.get('test_kind') in ('cv_passive_load','cv_passive_transient') else 'CV closed J2' if cv and (r.get('cv_closed_capable') or r.get('test_kind') in ('cv_closed_no_load','cv_closed_load')) else 'CV J2 open' if cv else 'Passive',f"PWM {r['pwm_counts']}" if cv else 'Nominal',f"REF {r['ref_adc']}" if cv else 'ADC',g,a,d,f"{(r['vdd_mv'] if r.get('cv_isolated') else r['vdd_assumed_mv'])/1000:.3f} V",c,str(r['seq']),f"{s.gaps} / {s.invalid}"]
         for k in ('psu_mv','gate_mv','acs_mv'):
             lo,hi=s.bounds(k)
             values.append('--' if lo is None else f'{lo/1000:.3f} .. {hi/1000:.3f} V | PP {hi-lo} mV')

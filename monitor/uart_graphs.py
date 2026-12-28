@@ -141,6 +141,8 @@ def create_plots(pg,QtCore):
     error=widget.addPlot(row=2,col=1,title="Regulation error (OUT − TARGET)")
     plots=(voltage,current,power,pwm,temperature,error)
     for plot,unit in zip(plots,("V","A","W","%","°C","mV")):
+        # Avoid sub-ADC floating-point auto-ranges on constant traces.
+        plot.getViewBox().setLimits(minYRange=0.004)
         plot.showGrid(x=True,y=True,alpha=0.18)
         plot.setLabel("left",units=unit)
         plot.addLegend(offset=(8,8))
