@@ -61,3 +61,7 @@ The first A2 generator had two mismatched DUT net names (`VOUT` instead of exist
 ## Physical tap audit and time-alignment checkpoint
 
 The actual DUT netlist contract is [independent-diagnostic-DUT-tap-map.md](independent-diagnostic-DUT-tap-map.md); it identifies `VS_PA7`, `ACS_RAW`, `V_CMD`, `ADJ_SENSE`, `GATE`, `VDD_5V`, `V_SET`, `CV_NEG`, and the *proposed* `Net-(U1B--)` CC error input. The original design label `CC_SET` does not exist on the DUT; `CC_PWM` is a different net. J13 must not be treated as a verified CC_SET tap. Host UART rows now carry `host_receive_ns` (monotonic batch-receive timestamp) for coarse cross-device correlation with ADS `host_monotonic_ns`. It is not an ADC aperture timestamp and does not prove submillisecond alignment.
+
+## Offline schematic verification and raw archive
+
+A2 KiCad CLI ERC: 0 errors / 0 warnings; XML netlist contract PASS for six fast channels, four ADS, UART2, UPDI and power. This is connectivity, not physical qualification. `python3 -m monitor.opi.independent_diag_archive capture.jsonl capture.zip` packages existing read-only JSONL into ZIP with original JSONL, raw CSV and metadata. It does not start acquisition or calibrate volts. Eleven host tests and AVR build PASS.
