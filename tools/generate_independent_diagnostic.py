@@ -56,7 +56,7 @@ for ch in range(4):
  text(f'ADS{ch} {signal}: '+('direct 0..3.3V ONLY' if ch<3 else '100k/10k 0..24V ONLY'),191.77,round(y+3,2))
 # MCU separate diagnostic power and UART2 TX open drain; all six fast inputs provisioned.
 sym('ATtiny404_SOIC14','U1',53.34,264.16,'ATtiny404-SS 5V', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
-for i,n in enumerate(['5V','FAST_VOUT','FAST_ACS_RAW','FAST_CV_CMD','FAST_ADJ_SENSE',None,'UART2_RX',None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
+for i,n in enumerate(['5V','FAST_VS_PA7','FAST_ACS_RAW','FAST_V_CMD','FAST_ADJ_SENSE',None,'UART2_RX',None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
  x,y=48.26,round(264.16+5.08*i,2)
  if n is None:nc(x,y)
  else:connect(n,x,y)
@@ -74,7 +74,7 @@ sym('Resistor','R50',229.87,274.32,'1k',fp2)
 connect('3V3',224.79,274.32);connect('UART2_RX',234.95,274.32,7.62)
 text('UART PB2 open drain, 1k pullup to Axon 3V3; verify 1Mbaud edges.',192.0,307.34)
 # Six dedicated fast input connectors and RC front ends; no shared ADC/ADS nets.
-for i,(name,pin,div) in enumerate([('VOUT',4,True),('ACS_RAW',5,False),('CV_CMD',6,False),('ADJ_SENSE',7,True),('GATE',1,False),('VDD_MAIN',2,False)]):
+for i,(name,pin,div) in enumerate([('VS_PA7',4,False),('ACS_RAW',5,False),('V_CMD',6,False),('ADJ_SENSE',7,True),('GATE',1,True),('VDD_MAIN',2,False)]):
  y=round(360.68+i*35.56,2); n=i+1
  sym('Probe_2',f'J{20+n}',33.02,round(y-5.08,2),name+' INPUT',fpj(2))
  connect(name,27.94,y);connect('GND',27.94,round(y+5.08,2))
@@ -88,7 +88,7 @@ for i,(name,pin,div) in enumerate([('VOUT',4,True),('ACS_RAW',5,False),('CV_CMD'
  sym('Capacitor',f'C{20+n}',161.29,round(y+10.16,2),'1nF',fpc)
  connect('FAST_'+name,156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
  text(f'FAST {name}: '+('47k/10k 0..20V nominal' if div else '0R link 0..5V nominal')+'; NO CLAMP',191.77,round(y+3,2))
-text('Fast ADC: PA4=VOUT, PA5=ACS, PA6=CV_CMD, PA7=ADJ, PA1=GATE, PA2=VDD.',18.0,340.0)
+text('Fast ADC: PA4=VS_PA7 (VOUT), PA5=ACS, PA6=V_CMD, PA7=ADJ, PA1=GATE, PA2=VDD.',18.0,340.0)
 text('Dedicated DUT connectors J21..J26. Shared GND is NOT galvanic isolation.',18.0,346.0)
 body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A1") (title_block (title "Charge-05 independent diagnostic: Charge-05 signals + ADS1015 + ATtiny404 + UART2") (rev "A2 - OFFLINE CANDIDATE")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
 out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/Independent-Diagnostic-A1.kicad_sch';out.write_text(body);print(out)

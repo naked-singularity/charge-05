@@ -29,11 +29,11 @@ for i,signal in enumerate(('V_SET','CV_NEG','CC_SET','AUX_0_24V')):
   expect('GND',{(f'R{n}2','2')})
  expect(f'ADS{i}',{(f'R{n}3','2'),(f'C{n}','1'),('J2',str(7+i))})
  assert ('J2',str(7+i)) not in nets['GND']
-for i,(signal,pin) in enumerate((('VOUT','2'),('ACS_RAW','3'),('CV_CMD','4'),('ADJ_SENSE','5'),('GATE','11'),('VDD_MAIN','12'))):
+for i,(signal,pin) in enumerate((('VS_PA7','2'),('ACS_RAW','3'),('V_CMD','4'),('ADJ_SENSE','5'),('GATE','11'),('VDD_MAIN','12'))):
  n=i+1
  expect(signal,{(f'J{20+n}','1'),(f'R{60+n}','1')})
  expect(f'FAST_PRE{i}',{(f'R{60+n}','2'),(f'R{80+n}','1')})
- if i in (0,3):
+ if i in (3,4):
   expect(f'FAST_PRE{i}',{(f'R{70+n}','1')})
   expect('GND',{(f'R{70+n}','2')})
  expect(f'FAST_{signal}',{(f'R{80+n}','2'),(f'C{20+n}','1'),('U1',pin)})

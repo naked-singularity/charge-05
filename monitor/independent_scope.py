@@ -13,7 +13,7 @@ import pyqtgraph as pg
 # Nominal front-end ratios, NOT calibrated and NOT protective measurements.
 FAST_CHANNELS = {4: ('VOUT', 5.7), 5: ('ACS_RAW', 1.0),
                  6: ('CV_CMD', 1.0), 7: ('ADJ_SENSE', 5.7),
-                 1: ('GATE', 1.0), 2: ('VDD_MAIN', 1.0)}
+                 1: ('GATE', 5.7), 2: ('VDD_MAIN', 1.0)}
 ADS_CHANNELS = {0: ('V_SET', 1.0), 1: ('CV_NEG', 1.0),
                 2: ('CC_SET', 1.0), 3: ('AUX_0_24V', 11.0)}
 

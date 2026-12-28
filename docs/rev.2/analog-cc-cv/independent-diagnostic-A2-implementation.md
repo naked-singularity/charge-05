@@ -8,11 +8,11 @@ The existing controller's observer already measures these nodes; the independent
 
 | Charge-05 net | Diagnostic input connector | Front end | Diagnostic MCU pin / ADC mux | Target |
 |---|---|---|---|---|
-| VOUT | J21.1 signal / J21.2 GND | R61 47k / R71 10k, R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
+| VOUT (`VS_PA7` DUT net) | J21.1 signal / J21.2 GND | R61 0R / R71 DNP, R81 4.7k, C21 1nF | PA4 pin 2 / AIN4 | 10 ksps |
 | ACS_RAW (ACS712 OUT before ADC_I filter) | J22.1 / J22.2 GND | R62 0R, R82 4.7k, C22 1nF | PA5 pin 3 / AIN5 | 10 ksps |
-| CV_CMD (existing observer V_CMD) | J23.1 / J23.2 GND | R63 0R, R83 4.7k, C23 1nF | PA6 pin 4 / AIN6 | 2 ksps |
+| CV_CMD (`V_CMD` DUT net) | J23.1 / J23.2 GND | R63 0R, R83 4.7k, C23 1nF | PA6 pin 4 / AIN6 | 2 ksps |
 | ADJ_SENSE | J24.1 / J24.2 GND | R64 47k / R74 10k, R84 4.7k, C24 1nF | PA7 pin 5 / AIN7 | 2 ksps |
-| GATE | J25.1 / J25.2 GND | R65 0R, R85 4.7k, C25 1nF | PA1 pin 11 / AIN1 | 2 ksps |
+| GATE | J25.1 / J25.2 GND | R65 47k / R75 10k, R85 4.7k, C25 1nF | PA1 pin 11 / AIN1 | 2 ksps |
 | VDD_MAIN | J26.1 / J26.2 GND | R66 0R, R86 4.7k, C26 1nF | PA2 pin 12 / AIN2 | 2 ksps |
 | V_SET | J11.1 / J11.2 GND | R11 0R, R13 4.7k, C1 1nF; R12 DNP | ADS1015 A0 / J2.7 | 500 sps target |
 | CV_NEG | J12.1 / J12.2 GND | R21 0R, R23 4.7k, C2 1nF; R22 DNP | ADS1015 A1 / J2.8 | 500 sps target |
@@ -23,8 +23,8 @@ MCU: J3 external regulated 5V/GND, J4 UPDI/GND, U1 pin1 VCC, pin14 GND, PB2 pin7
 
 ## Preliminary electrical calculations and remaining hardware gates
 
-- VOUT and ADJ_SENSE 47k/10k: gain 10/57 = 0.175439; 20V -> 3.509V nominal on 5V ADC; nominal 5V input corresponds to 28.5V. 1% resistor worst-case output gain varies ~1.6% relative. Rth ~8.25k + 4.7k; with 1nF tau ~12.95us, fc ~12.29kHz. At 20V, input divider current ~0.351mA. These are *powered nominal* figures, not surge limits.
-- ACS_RAW, CV_CMD, GATE, VDD_MAIN: 4.7k series / 1nF -> tau 4.7us, fc ~33.9kHz **for low-impedance sources**; input 0..5V only while diagnostic MCU VCC is present. ACS_RAW at 0A nominal ~2.5V, 10A ~3.5V; avoid existing slow `ADC_I` branch, which has a separate filter.
+- ADJ_SENSE and GATE 47k/10k: gain 10/57 = 0.175439; 20V -> 3.509V nominal on 5V ADC; nominal 5V input corresponds to 28.5V. 1% resistor worst-case output gain varies ~1.6% relative. Rth ~8.25k + 4.7k; with 1nF tau ~12.95us, fc ~12.29kHz. At 20V, input divider current ~0.351mA. These are *powered nominal* figures, not surge limits.
+- ACS_RAW, CV_CMD, VDD_MAIN: 4.7k series / 1nF -> tau 4.7us, fc ~33.9kHz **for low-impedance sources**; input 0..5V only while diagnostic MCU VCC is present. ACS_RAW at 0A nominal ~2.5V, 10A ~3.5V; avoid existing slow `ADC_I` branch, which has a separate filter.
 - ADS A0..A2: direct 0R + 4.7k / 1nF, nominal 0..3.3V **only**; do not connect signals above 3.3V, below GND, or while ADS unpowered. AUX uses 100k/10k ratio 1/11 with ~13.8us RC tau, powered 0..24V nominal; no surge clamp.
 - All paths lack verified transient, reverse-voltage and unpowered injection protection; the ADC input's internal protection structures are **not** an approved external clamp. Shared ground may disturb sensitive CV/CC feedback. Confirm true ranges of ADJ_SENSE, GATE, V_SET, CV_NEG, CC_SET, cable loading, return wiring, module supply sequencing and actual component inventory before connection. If real ranges differ, redesign the individual path, not the DUT.
 - The user reported 20V theoretical PSU maximum with OVP, **not** a measured guarantee of all node transients. The 5V VDD_MAIN signal is close to ADC VDD; external supply mismatch and VDD variation affect reference accuracy. There is no independent precision VREF yet; voltage figures are nominal and uncalibrated. An independent VREF/absolute accuracy budget and input safety qualification remain open.
@@ -44,3 +44,9 @@ Wire v2 (little endian): sync `A5 5A`, version byte `02`, `seq:u16`, `tick:u32` 
 - KiCad ERC and XML netlist pin-contract tests are mandatory after each generator change; schematic visual review still needed.
 - AVR build and decoder regression must pass; host/Qt end-to-end and synthetic stream stress still needed. ADS1015 now has a separate host acquisition thread so UART blocking reads do not serialize the two sources; actual 500 sps/channel still requires measurement. Qt v2 VOUT threshold trigger retains nominal 2 s of post-event data and ~0.5 s prehistory in the 30k-sample/channel ring; raw CSV remains available. Displayed volts use nominal 5V MCU reference and divider ratios, **not calibrated**.
 - **Not yet ready for assembly:** physical source taps and analog ranges have not been independently qualified, protection and VREF/accuracy not resolved, component inventory and mount instructions not final, high-speed throughput not measured. No physical operations performed.
+
+## Reuse-first correction (2026-12-28)
+
+The first A2 generator had two mismatched DUT net names (`VOUT` instead of existing `VS_PA7`, `CV_CMD` instead of `V_CMD`) and used a direct 0R/4.7k path for `GATE` without first confirming its maximum voltage. The corrected generator uses the existing *conditioned* `VS_PA7` sensing net (no second divider), actual `V_CMD`, and a provisional 47k/10k GATE divider. These corrections do **not** claim that the new analog front ends replicate the working observer: that comparison and measured range qualification remain open. See `AGENTS.md` reuse-first rule; avoid repeatedly revalidating unchanged existing firmware.
+
+**VOUT tap correction:** `VS_PA7` is already a *divided sensing node* on the existing DUT, not the raw PSU output. J21 uses that existing conditioned node directly through R61=0R/R81=4.7k/C21=1nF; R71 is DNP. The actual source-to-VOUT scaling must reuse the existing DUT divider and calibration, not add a second 47k/10k divider. This preserves the known working path and avoids unnecessary resolution loss.
