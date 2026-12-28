@@ -23,7 +23,7 @@ def text(n,x,y):parts.append(f'(text "{n}" (at {x} {y} 0) (effects (font (size 1
 pinlib('ADS_Module_10',[(i,n) for i,n in enumerate(['V','G','SCL','SDA','ADDR','ALERT','A0','A1','A2','A3'],1)])
 pinlib('Axon_Header_5',[(i,n) for i,n in enumerate(['3V3','GND','I2C_SCL','I2C_SDA','UART2_RX'],1)])
 pinlib('ATtiny404_SOIC14',[(i,n) for i,n in enumerate(['VCC','PA4','PA5','PA6_TX','PA7','PB3','PB2','PB1','PB0','PA0_UPDI','PA1_AIN1','PA2_AIN2','PA3','GND'],1)])
-pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIGNAL'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor');two('Schottky_Clamp')
+pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIGNAL'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor')
 fp2='Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal';fpc='Capacitor_THT:C_Disc_D5.0mm_W2.5mm_P5.00mm';fpj=lambda n:f'Connector_PinHeader_2.54mm:PinHeader_1x{n:02d}_P2.54mm_Vertical'
 # ADS board and Axon physical interface; module pullups measured 10k to V.
 sym('ADS_Module_10','J2',165.1,27.94,'HW-ADS1015 breakout OFFBOARD',fpj(10))
@@ -35,7 +35,8 @@ sym('Axon_Header_5','J1',55.88,27.94,'AXON HEADER VERIFY PINS',fpj(5))
 for i,n in enumerate(['3V3','GND','SCL','SDA','UART2_RX'],1):connect(n,50.8,round(27.94+5.08*i,2))
 text('ADS module: onboard 10k SDA/SCL pullups confirmed. NO EXTERNAL I2C PULLUPS.',100.33,17.78)
 text('ADDR grounded => 0x48; module IC identity not electrically verified.',100.33,22.86)
-# 4 analog input channels: 100k/10k divider + 4.7k isolation + 10nF RC; low-voltage only.
+# 4 low-energy 0..24V input channels. No external rail clamps: 1N4148 cannot enforce VDD+0.3V.
+# Do not connect to unknown transient nodes or live bench until rail and injection limits are qualified.
 for ch in range(4):
  y=round(100.33+ch*38.1,2); n=ch+1
  sym('Probe_2',f'J{10+n}',33.02,round(y-5.08,2),f'IN{ch} 0..24V',fpj(2))
@@ -46,13 +47,9 @@ for ch in range(4):
  connect(f'DIV{ch}',96.52,round(y+10.16,2));connect('GND',106.68,round(y+10.16,2),7.62)
  sym('Resistor',f'R{n}3',130.81,y,'4.7k',fp2)
  connect(f'DIV{ch}',125.73,y);connect(f'ADS{ch}',135.89,y,7.62)
- sym('Schottky_Clamp',f'D{n}1',203.2,round(y+10.16,2),'BAT43', 'Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal')
- connect(f'ADS{ch}',198.12,round(y+10.16,2));connect('3V3',208.28,round(y+10.16,2),7.62)
- sym('Schottky_Clamp',f'D{n}2',203.2,round(y+20.32,2),'BAT43', 'Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal')
- connect('GND',198.12,round(y+20.32,2));connect(f'ADS{ch}',208.28,round(y+20.32,2),7.62)
  sym('Capacitor',f'C{n}',161.29,round(y+10.16,2),'10nF',fpc)
  connect(f'ADS{ch}',156.21,round(y+10.16,2));connect('GND',166.37,round(y+10.16,2),7.62)
- text(f'CH{ch}: 100k / 10k divider, 4.7k isolation, 10nF shunt; NOT surge-qualified',191.77,round(y+3,2))
+ text(f'CH{ch}: 100k / 10k divider, 4.7k isolation, 10nF; 0..24V ONLY',191.77,round(y+3,2))
 # MCU separate diagnostic power and UART2 TX 5V->3V3 passive divider; only 2 ADC channels provisioned.
 sym('ATtiny404_SOIC14','U1',53.34,264.16,'ATtiny404-SS 5V', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
 for i,n in enumerate(['5V',None,None,'MCU_TX',None,None,None,None,None,'UPDI','ADS0','ADS1',None,'GND'],1):
