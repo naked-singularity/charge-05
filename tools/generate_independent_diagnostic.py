@@ -12,7 +12,7 @@ def U():
 root=U(); parts=[]; libs=[]
 project='reticul-A1'
 def pinlib(name,pins):
- s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_1" else 38.1} {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
+ s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_1" else 38.1} {-38.1 if name=="ATtiny404_SOIC14" else -5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
  for num,n in pins:
   y=-5.08*int(num);s+=f'(pin passive line (at {43.18 if name=="ATtiny404_SOIC14" and int(num)>=8 else (30.48 if name=="Probe_1" else -5.08)} {(-5.08*(15-int(num)) if name=="ATtiny404_SOIC14" and int(num)>=8 else y)} {180 if (name=="ATtiny404_SOIC14" and int(num)>=8) or name=="Probe_1" else 0}) (length 5.08) (name "{n}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))'
  libs.append(s+'))')
@@ -21,7 +21,7 @@ def two(name):
 def sym(name,ref,x,y,value,fp,foot=True):
  hide_ref = ' (hide yes)' if name == 'Power_Source' else ''
  hide_value = ' (hide yes)' if name in ('Probe_2','Axon_Header_5','ADS_Module_10','Diag_5V_2','Diag_12V_2','UPDI_2','Power_Source') else ''
- parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {341.63 if ref=="U1" else (63.5 if name=="Probe_1" else x)} {55.88 if ref=="U1" else (319.405 if ref=="U2" else y-4)} 0) (effects (font (size 1.27 1.27)){hide_ref})) (property "Value" "{value}" (at {341.63 if ref=="U1" else (63.5 if name=="Probe_1" else x)} {151.13 if ref=="U1" else (368.3 if ref=="U2" else (y+15.24 if name=="Probe_1" else y+4))} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
+ parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {341.63 if ref=="U1" else (63.5 if name=="Probe_1" else x)} {61.595 if ref=="U1" else (321.945 if ref=="U2" else y-4)} 0) (effects (font (size 1.27 1.27)){hide_ref})) (property "Value" "{value}" (at {341.63 if ref=="U1" else (63.5 if name=="Probe_1" else x)} {108.585 if ref=="U1" else (343.535 if ref=="U2" else (y+15.24 if name=="Probe_1" else y+4))} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
 def wire(x1,y1,x2,y2):
  parts.append(f'(wire (pts (xy {x1} {y1}) (xy {x2} {y2})) (stroke (width 0) (type default)) (uuid "{U()}"))')
 def label(n,x,y):parts.append(f'(label "{n}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "{U()}"))')

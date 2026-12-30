@@ -50,10 +50,12 @@ for pin in range(1,15):
     assert abs(y-expected_y)<0.01, (pin,y)
     assert x == (-5.08 if pin <= 7 else 43.18), (pin,x)
     assert orientation == (0 if pin <= 7 else 180), (pin,orientation)
-assert property_position('U1','Reference')[1] < 66.04
-assert property_position('U1','Value')[1] > 142.24
-assert property_position('U2','Reference')[1] < 326.39
-assert property_position('U2','Value')[1] > 340.36
+assert '(rectangle (start 0 0) (end 38.1 -38.1)' in u1
+assert 2.54 <= 66.04-property_position('U1','Reference')[1] <= 6.35
+assert 2.54 <= property_position('U1','Value')[1]-104.14 <= 6.35
+assert 2.54 <= 326.39-property_position('U2','Reference')[1] <= 6.35
+# GND lead from U2 exits at y=340.36, below the body at 334.01.
+assert 2.54 <= property_position('U2','Value')[1]-340.36 <= 6.35
 probe = block('(symbol "Diag:Probe_1"',lambda x: True)
 assert '(at 30.48 -5.08 180)' in probe
 for ref in ('J11','J12','J13','J14','J21','J23','J24','J25','J26'):
