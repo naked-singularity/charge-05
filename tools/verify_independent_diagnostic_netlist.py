@@ -45,7 +45,8 @@ for n,(signal,pin) in zip((1,3,4,5,6),(('VS_PA7','2'),('V_CMD','4'),('ADJ_SENSE'
   expect(f'FAST_PRE{i}',{(f'R{70+n}','1')})
   expect('GND',{(f'R{70+n}','2')})
  expect(f'FAST_{signal}',{(f'R{80+n}','2'),(f'C{20+n}','1'),('U1',pin)})
- expect('GND',{(f'J{20+n}','2'),(f'C{20+n}','2')})
+ expect('GND',{(f'C{20+n}','2')})
+assert all((f'J{n}', '2') not in nets['GND'] for n in (11,12,13,14,21,23,24,25,26)), 'diagnostic tap must be single-pin'
 assert any(pins == {('J2','6')} and 'unconnected-' in name for name,pins in nets.items()), 'ALERT must remain NC'
 assert not ({'R11','R21','R31','R61','R62','R63','R66','R12','R22','R32'} & {c.get('ref') for c in root.findall('./components/comp')}), 'obsolete placeholders remain'
 assert any(pins == {('U1','3')} and 'unconnected-' in name for name,pins in nets.items()), 'PA5 must remain NC'

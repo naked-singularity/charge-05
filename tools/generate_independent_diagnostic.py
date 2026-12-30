@@ -3,6 +3,7 @@
 from pathlib import Path
 from uuid import uuid5, NAMESPACE_URL
 import sys
+import os
 _uid=0
 def U():
  global _uid
@@ -11,7 +12,7 @@ def U():
 root=U(); parts=[]; libs=[]
 project='reticul-A1'
 def pinlib(name,pins):
- s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_2" else 38.1} {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
+ s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_1" else 38.1} {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
  for num,n in pins:
   y=-5.08*int(num);s+=f'(pin passive line (at -5.08 {y} 0) (length 5.08) (name "{n}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))'
  libs.append(s+'))')
@@ -31,7 +32,10 @@ def text(n,x,y):parts.append(f'(text "{n}" (at {x} {y} 0) (effects (font (size 1
 pinlib('ADS_Module_10',[(i,n) for i,n in enumerate(['V','G','SCL','SDA','ADDR','ALERT','A0','A1','A2','A3'],1)])
 pinlib('Axon_Header_5',[(i,n) for i,n in enumerate(['3V3','GND','I2C_SCL','I2C_SDA','UART2_RX'],1)])
 pinlib('ATtiny404_SOIC14',[(i,n) for i,n in enumerate(['VCC','PA4','PA5','PA6','PA7','PB3','PB2_TX','PB1','PB0','PA0_UPDI','PA1_AIN1','PA2_AIN2','PA3','GND'],1)])
-pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Diag_12V_2',[(1,'12V'),(2,'GND')]);pinlib('Probe_2',[(1,'SIG'),(2,'GND')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor');two('Capacitor')
+pinlib('Diag_5V_2',[(1,'5V'),(2,'GND')]);pinlib('Diag_12V_2',[(1,'12V'),(2,'GND')]);pinlib('Probe_1',[(1,'SIG')]);pinlib('UPDI_2',[(1,'UPDI'),(2,'GND')]);two('Resistor')
+# Physical pins 1/2 remain horizontal at +/-5.08mm; the graphics must be
+# capacitor plates, not a second resistor rectangle.
+libs.append('(symbol "Diag:Capacitor" (pin_numbers (hide yes)) (pin_names (hide yes)) (in_bom yes) (on_board yes) (property "Reference" "C" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "Capacitor" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "Capacitor_0_1" (polyline (pts (xy -1.27 2.54) (xy -1.27 -2.54)) (stroke (width 0.254) (type default)) (fill (type none))) (polyline (pts (xy 1.27 2.54) (xy 1.27 -2.54)) (stroke (width 0.254) (type default)) (fill (type none)))) (symbol "Capacitor_1_1" (pin passive line (at -5.08 0 0) (length 3.81) (name "1" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin passive line (at 5.08 0 180) (length 3.81) (name "2" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))))')
 # Regulator pin mapping is the physical L7805CV TO-220 front-view IN/GND/OUT.
 libs.append('(symbol "Diag:LM7805CV" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "U" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "LM7805CV" (at 0 -6.35 0) (effects (font (size 1.27 1.27)))) (symbol "LM7805CV_0_1" (rectangle (start -6.35 3.81) (end 6.35 -3.81) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "LM7805CV_1_1" (pin power_in line (at -10.16 0 0) (length 3.81) (name "IN" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin power_in line (at 0 -10.16 90) (length 6.35) (name "GND" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27))))) (pin power_out line (at 10.16 0 180) (length 3.81) (name "OUT" (effects (font (size 1.27 1.27)))) (number "3" (effects (font (size 1.27 1.27)))))))')
 libs.append('(symbol "Diag:Power_Source" (pin_names (hide yes)) (in_bom no) (on_board no) (property "Reference" "#FLG" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "PWR_FLAG" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "Power_Source_0_1" (polyline (pts (xy -1.27 1.27) (xy 0 2.54) (xy 1.27 1.27)) (stroke (width 0.254) (type default)) (fill (type none)))) (symbol "Power_Source_1_1" (pin power_out line (at 0 0 90) (length 0) (name "PWR_FLAG" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))))')
@@ -55,7 +59,7 @@ def probe(ref,name,y,first_ref,div_ref,series_ref,cap_ref,div,value):
     # Input connector -> first resistor -> optional divider -> series R -> ADC.
     # Local path is continuous; only the far ADC pin uses a remote label.
     cy=round(y+5.08,2)
-    sym('Probe_2',ref,50.8,y,name+' INPUT',fpj(2))
+    sym('Probe_1',ref,50.8,y,name+' INPUT',fpj(1))
     if div:
         line(45.72,cy,92.71,cy)
         local_label(name,81.28,cy)
@@ -84,9 +88,7 @@ def probe(ref,name,y,first_ref,div_ref,series_ref,cap_ref,div,value):
     line(236.22,ry,245.11,ry)
     local_label('GND',245.11,ry)
     local_label('FAST_'+name if ref.startswith('J2') else 'ADS'+str(int(ref[1:])-11),241.3,cy)
-    # The return is intentionally local to the input connector.
-    line(45.72,round(y+10.16,2),53.34,round(y+10.16,2))
-    local_label('GND',53.34,round(y+10.16,2))
+    # One-pin diagnostic tap: GND is provided separately via power/interface.
 
 text('FAST ACQUISITION  |  FIVE DUT INPUTS -> ATtiny404 ADC',35.56,38.1)
 text('Input and filter chains are local; remote labels only at ADC pins.',35.56,45.72)
@@ -194,7 +196,9 @@ text('CC_SET is provisional; verify DUT node.',400.05,256.54)
 text('AUX_0_24V: provisional; do not attach unqualified signals.',400.05,266.7)
 text('reticul-A1 | PILOT BUILD: VERIFY BEFORE POWER',400.05,276.86)
 body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "reticul-A1 | Charge-05 independent diagnostics") (rev "A3 - RETAINED ADC")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
-out=Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv/reticul-A1.kicad_sch';out.write_text(body)
+outdir=Path(os.environ.get('RETICUL_OUTPUT_DIR', str(Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv')))
+outdir.mkdir(parents=True, exist_ok=True)
+out=outdir/'reticul-A1.kicad_sch';out.write_text(body)
 libpath=out.parent / 'Diag.kicad_sym'
 libpath.write_text('(kicad_symbol_lib (version 20231120) (generator "kicad_symbol_editor") ' + ' '.join(libs).replace('(symbol "Diag:', '(symbol "') + ')\n')
 (out.parent / 'sym-lib-table').write_text('(sym_lib_table (lib (name "Diag")(type "KiCad")(uri "${KIPRJMOD}/Diag.kicad_sym")(options "")(descr "Independent diagnostic local symbols")))\n')
