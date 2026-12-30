@@ -17,3 +17,4 @@ build/
 *.elf
 *.map
 *.kicad_prl
+*.kicad_*.lck
