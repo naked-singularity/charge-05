@@ -10,6 +10,7 @@ case "$mode" in
     kicad-cli sch erc --exit-code-violations -o "$tmp/reticul-erc.txt" docs/rev.2/analog-cc-cv/reticul-A1.kicad_sch
     kicad-cli sch export netlist --format kicadxml -o "$tmp/reticul.xml" docs/rev.2/analog-cc-cv/reticul-A1.kicad_sch
     python3 tools/verify_independent_diagnostic_netlist.py "$tmp/reticul.xml"
+    python3 tools/verify_reticul_layout.py docs/rev.2/analog-cc-cv/reticul-A1.kicad_sch
     kicad-cli sch erc -o "$tmp/cv-erc.txt" docs/rev.2/analog-cc-cv/CV-A2.kicad_sch
     "$pio" run -e cv-retained-adc
     "$pio" run -c platformio.independent-diag.ini -e independent-diag

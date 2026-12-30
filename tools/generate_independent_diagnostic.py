@@ -14,14 +14,14 @@ project='reticul-A1'
 def pinlib(name,pins):
  s=f'(symbol "Diag:{name}" (pin_names (offset 1.27)) (in_bom yes) (on_board yes) (property "Reference" "J" (at 0 5.08 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2.54 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start 0 0) (end {25.4 if name=="Probe_1" else 38.1} {-5.08*(len(pins)+1)}) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1"'
  for num,n in pins:
-  y=-5.08*int(num);s+=f'(pin passive line (at -5.08 {y} 0) (length 5.08) (name "{n}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))'
+  y=-5.08*int(num);s+=f'(pin passive line (at {43.18 if name=="ATtiny404_SOIC14" and int(num)>=8 else (30.48 if name=="Probe_1" else -5.08)} {(-5.08*(15-int(num)) if name=="ATtiny404_SOIC14" and int(num)>=8 else y)} {180 if (name=="ATtiny404_SOIC14" and int(num)>=8) or name=="Probe_1" else 0}) (length 5.08) (name "{n}" (effects (font (size 1.27 1.27)))) (number "{num}" (effects (font (size 1.27 1.27)))))'
  libs.append(s+'))')
 def two(name):
  libs.append(f'(symbol "Diag:{name}" (pin_numbers (hide yes)) (pin_names (hide yes)) (in_bom yes) (on_board yes) (property "Reference" "R" (at 0 4 0) (effects (font (size 1.27 1.27)))) (property "Value" "{name}" (at 0 2 0) (effects (font (size 1.27 1.27)))) (symbol "{name}_0_1" (rectangle (start -2.54 1.27) (end 2.54 -1.27) (stroke (width 0.254) (type default)) (fill (type background)))) (symbol "{name}_1_1" (pin passive line (at -5.08 0 0) (length 2.54) (name "1" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))) (pin passive line (at 5.08 0 180) (length 2.54) (name "2" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))))')
 def sym(name,ref,x,y,value,fp,foot=True):
  hide_ref = ' (hide yes)' if name == 'Power_Source' else ''
  hide_value = ' (hide yes)' if name in ('Probe_2','Axon_Header_5','ADS_Module_10','Diag_5V_2','Diag_12V_2','UPDI_2','Power_Source') else ''
- parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {x} {y-4} 0) (effects (font (size 1.27 1.27)){hide_ref})) (property "Value" "{value}" (at {x} {y+4} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
+ parts.append(f'(symbol (lib_id "Diag:{name}") (at {x} {y} 0) (unit 1) (in_bom yes) (on_board yes) (dnp no) (uuid "{U()}") (property "Reference" "{ref}" (at {341.63 if ref=="U1" else (63.5 if name=="Probe_1" else x)} {55.88 if ref=="U1" else (319.405 if ref=="U2" else y-4)} 0) (effects (font (size 1.27 1.27)){hide_ref})) (property "Value" "{value}" (at {341.63 if ref=="U1" else (63.5 if name=="Probe_1" else x)} {151.13 if ref=="U1" else (368.3 if ref=="U2" else (y+15.24 if name=="Probe_1" else y+4))} 0) (effects (font (size 1.27 1.27)){hide_value})) (property "Footprint" "{fp}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (hide yes))) (instances (project "{project}" (path "/{root}" (reference "{ref}") (unit 1)))))')
 def wire(x1,y1,x2,y2):
  parts.append(f'(wire (pts (xy {x1} {y1}) (xy {x2} {y2})) (stroke (width 0) (type default)) (uuid "{U()}"))')
 def label(n,x,y):parts.append(f'(label "{n}" (at {x} {y} 0) (effects (font (size 1.27 1.27)) (justify left bottom)) (uuid "{U()}"))')
@@ -61,13 +61,13 @@ def probe(ref,name,y,first_ref,div_ref,series_ref,cap_ref,div,value):
     cy=round(y+5.08,2)
     sym('Probe_1',ref,50.8,y,name+' INPUT',fpj(1))
     if div:
-        line(45.72,cy,92.71,cy)
+        line(81.28,cy,92.71,cy)
         local_label(name,81.28,cy)
         sym('Resistor',first_ref,97.79,cy,'47k 1%' if name!='AUX_0_24V' else '100k 1%',fp2)
         line(102.87,cy,142.24,cy)
     else:
         # Direct conductor replaces redundant 0R; retain the source net label.
-        line(45.72,cy,142.24,cy)
+        line(81.28,cy,142.24,cy)
         local_label(name,81.28,cy)
     if div:
         local_label('FAST_PRE'+str(int(ref[1:])-21) if ref.startswith('J2') else 'DIV'+str(int(ref[1:])-11),142.24,cy)
@@ -99,9 +99,13 @@ for n,(name,div) in zip((1,3,4,5,6),fast):
 # Microcontroller sits immediately right of the fast measurement paths.
 sym('ATtiny404_SOIC14','U1',322.58,66.04,'ATtiny404-SS 5V','Package_SO:SOIC-14_3.9x8.7mm_P1.27mm')
 for i,n in enumerate([None,'FAST_VS_PA7',None,'FAST_V_CMD','FAST_ADJ_SENSE',None,None,None,None,'UPDI','FAST_GATE','FAST_VDD_MAIN',None,'GND'],1):
-    x,y=317.5,round(66.04+5.08*i,2)
+    x,y=(317.5,round(66.04+5.08*i,2)) if i<=7 else (365.76,round(66.04+5.08*(15-i),2))
     if n is None:
         if i not in (1,7):nc(x,y)
+    elif i>=8:connect(n,x,y,7.62)
+    elif i in (2,4,5):
+        wire(x,y,309.88,y)
+        parts.append(f'(label "{n}" (at 309.88 {y} 0) (effects (font (size 1.27 1.27)) (justify right bottom)) (uuid "{U()}"))')
     else:connect(n,x,y)
 text('PA5 NC: ACS712 remains on CV-A2',365.76,40.64)
 # Keep both supply capacitors directly on a common local 5V/GND pair
@@ -198,7 +202,10 @@ text('reticul-A1 | PILOT BUILD: VERIFY BEFORE POWER',400.05,276.86)
 body=f'(kicad_sch (version 20250114) (generator "eeschema") (uuid "{root}") (paper "A2") (title_block (title "reticul-A1 | Charge-05 independent diagnostics") (rev "A3 - RETAINED ADC")) (lib_symbols {" ".join(libs)}) {" ".join(parts)} (embedded_fonts no))\n'
 outdir=Path(os.environ.get('RETICUL_OUTPUT_DIR', str(Path(__file__).resolve().parents[1]/'docs/rev.2/analog-cc-cv')))
 outdir.mkdir(parents=True, exist_ok=True)
-out=outdir/'reticul-A1.kicad_sch';out.write_text(body)
+out=outdir/'reticul-A1.kicad_sch'
+if out.exists() and not os.environ.get('RETICUL_ALLOW_OVERWRITE'):
+    raise SystemExit(f'Refusing to overwrite existing schematic: {out}. Set RETICUL_OUTPUT_DIR to a new scratch directory or RETICUL_ALLOW_OVERWRITE=1.')
+out.write_text(body)
 libpath=out.parent / 'Diag.kicad_sym'
 libpath.write_text('(kicad_symbol_lib (version 20231120) (generator "kicad_symbol_editor") ' + ' '.join(libs).replace('(symbol "Diag:', '(symbol "') + ')\n')
 (out.parent / 'sym-lib-table').write_text('(sym_lib_table (lib (name "Diag")(type "KiCad")(uri "${KIPRJMOD}/Diag.kicad_sym")(options "")(descr "Independent diagnostic local symbols")))\n')
